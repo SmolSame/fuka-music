@@ -8,15 +8,15 @@ use gpui::{App, Bounds, Hsla, PathBuilder, Pixels, Point, Window, canvas, div, p
 const LEVEL: f32 = 0.34;
 const SWELL: f32 = 0.2;
 /// How long a wave is, in heights of the fin, and the least and most it may be.
-const LENGTH: f32 = 1.7;
-const SHORTEST: Pixels = px(22.);
-const LONGEST: Pixels = px(46.);
+const LENGTH: f32 = 2.3;
+const SHORTEST: Pixels = px(32.);
+const LONGEST: Pixels = px(64.);
 /// How thick the line of water is, as a share of the fin's height, and the least and most.
 const LINE: f32 = 0.13;
 const THINNEST: Pixels = px(2.);
 const THICKEST: Pixels = px(3.);
 /// How far apart the points of the line are.
-const STEP: Pixels = px(2.);
+const STEP: Pixels = px(1.5);
 /// How high the waves stand while nothing plays, and the least they keep with the music in them.
 const AT_REST: f32 = 0.6;
 const LEAST: f32 = 0.35;
@@ -24,30 +24,34 @@ const LEAST: f32 = 0.35;
 const LIFT: f32 = 1.15;
 /// How much of its waves the water ahead of the fin has. The fin leaves them behind it.
 const AHEAD: f32 = 0.4;
-/// A second, shorter wave on top of the first, so no two look alike.
-const CHOP: f32 = 0.28;
-const CHOP_LENGTH: f32 = 0.43;
+/// A second, longer wave under the first, so no two look alike.
+const ROLL: f32 = 0.22;
+const ROLL_LENGTH: f32 = 1.73;
 /// How quickly the water runs past the fin, in waves a second.
-const FLOW: f32 = 0.85;
+const FLOW: f32 = 0.6;
 /// How deep the fin sinks at the bottom of each bob, as a share of its height, how quickly it bobs,
 /// and how far the beat pushes it up again.
 const SINK: f32 = 0.42;
-const BOB_PACE: f32 = 3.;
+const BOB_PACE: f32 = 2.5;
 const KICK: f32 = 0.3;
 /// How far the fin tips forward and back as it goes, in radians.
 const TIP: f32 = 0.16;
 /// How many of the lowest bands make the beat.
 const BEAT_BANDS: usize = 6;
+/// How far past the fin's middle its own colour goes on along the water, as a share of its height.
+const PROW: f32 = 0.45;
 /// How tall the fin stands in its own drawing, and where the middle of its foot is.
 const FIN: f32 = 62.;
 const FOOT: f32 = 32.;
 /// The fin from the tip down its front, under the water and up the edge behind with the nick in it.
 /// It swims to the right. Each curve is its control points and its end.
-const FRONT: [[(f32, f32); 3]; 2] = [
+const FRONT: [[(f32, f32); 3]; 3] = [
     [(22., -2.), (33., 14.), (38., 32.)],
     [(42., 48.), (51., 57.), (64., 62.)],
+    // runs on under the water, which can lie lower here than at the foot
+    [(70., 64.), (76., 67.), (82., 72.)],
 ];
-const BEHIND: [(f32, f32); 5] = [(64., 92.), (2., 92.), (3., 40.), (11., 32.), (4., 25.)];
+const BEHIND: [(f32, f32); 5] = [(82., 92.), (2., 92.), (3., 40.), (11., 32.), (4., 25.)];
 const BACK: [(f32, f32); 3] = [(5., 16.), (3., 8.), (0., 2.)];
 const TOP: (f32, f32) = (0., 2.);
 /// Into how many lines a curve of the fin is cut.
@@ -99,6 +103,8 @@ impl Surge {
         };
         let from = away.max(0.) as usize;
         let between = away.max(0.) - from as f32;
+        // eased, so the waves grow into one another without a corner
+        let between = between * between * (3. - 2. * between);
         at(from) + (at(from + 1) - at(from)) * between
     }
 
@@ -182,7 +188,7 @@ impl FinSea {
             level: bounds.center().y + self.tall * LEVEL,
             swell: self.tall * SWELL,
             length: (self.tall * LENGTH).clamp(SHORTEST, LONGEST),
-            wake: self.tall,
+            wake: self.tall * 1.6,
             fin,
             surge: &self.surge,
         };
@@ -191,7 +197,8 @@ impl FinSea {
         // each stretch in its own colour, cut where the fin is and where the ranges start and end
         let along = |share: f32| bounds.left() + bounds.size.width * share.clamp(0., 1.);
         let mut cuts = vec![bounds.left(), bounds.right()];
-        cuts.extend(fin);
+        let prow = fin.map(|fin| (fin + self.tall * PROW).min(bounds.right()));
+        cuts.extend(prow);
         cuts.extend(
             self.ranges
                 .iter()
@@ -208,9 +215,9 @@ impl FinSea {
                 .ranges
                 .iter()
                 .find(|(from, to, _)| middle > along(*from) && middle < along(*to));
-            let color = match (ranged, fin) {
+            let color = match (ranged, prow) {
                 (Some((_, _, color)), _) => *color,
-                (None, Some(fin)) if middle < fin => self.played,
+                (None, Some(prow)) if middle < prow => self.played,
                 _ => self.rest,
             };
             let mut path = PathBuilder::stroke(line);
@@ -280,7 +287,7 @@ impl Sea<'_> {
         let ends = ((x - self.left).min(self.right - x) / self.length).clamp(0., 1.);
         let run = self.surge.time * FLOW;
         let wave =
-            ((along + run) * TAU).sin() + CHOP * ((along / CHOP_LENGTH + run * 1.6) * TAU).sin();
+            ((along + run) * TAU).sin() + ROLL * ((along / ROLL_LENGTH + run * 0.7) * TAU).sin();
         let height = self.surge.height(away * 2.) * share * ends;
         point(x, self.level + self.swell * (wave * height))
     }

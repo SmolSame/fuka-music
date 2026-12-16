@@ -61,9 +61,9 @@ struct State {
     drawn_by: Option<EntityId>,
     /// How far the spectrum has come into view, from 0 hidden to 1 at full height.
     presence: SpringState,
-    /// How many ticks a step takes in a drive that redraws on each of them. `None` for one that
-    /// steps on every tick and redraws as the levels move.
-    frames: Option<u32>,
+    /// How many ticks a step takes in a drive that redraws on each of them, with the window in
+    /// use and without. `None` for one that steps on every tick and redraws as the levels move.
+    frames: Option<[u32; 2]>,
 }
 
 /// Eases the analyzer levels at most 120 times a second and redraws only when they move.
@@ -74,13 +74,13 @@ pub struct VisualizerDrive {
 }
 
 impl VisualizerDrive {
-    /// A drive that steps on every `frames`th tick of 120 a second, and redraws on each while
-    /// playing even when no level moved, for a drawing with a motion of its own. It steps half as
-    /// often while the listener is in another window.
-    pub fn restless(frames: u32) -> Self {
+    /// A drive that steps on every `frames`th tick of 120 a second, or every `away`th while the
+    /// listener is in another window. It redraws on each while playing even when no level moved,
+    /// for a drawing with a motion of its own.
+    pub fn restless(frames: u32, away: u32) -> Self {
         Self {
             state: Rc::new(RefCell::new(State {
-                frames: Some(frames),
+                frames: Some([frames, away]),
                 ..State::default()
             })),
         }
@@ -275,8 +275,8 @@ impl VisualizerDrive {
         let weak = Rc::downgrade(&self.state);
         let handle = window.window_handle();
         let frames = match self.state.borrow().frames {
-            Some(frames) if window.is_window_active() => frames,
-            Some(frames) => frames * 2,
+            Some([frames, _]) if window.is_window_active() => frames,
+            Some([_, away]) => away,
             None => 1,
         };
         let timer = super::animation::next(frames, cx);

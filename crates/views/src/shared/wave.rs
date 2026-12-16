@@ -9,9 +9,11 @@ use ui::{FinSea, Surge};
 
 use crate::shared::visualizer::VisualizerDrive;
 
-/// Every how many ticks of 120 a second the wave moves. Each time puts the window on screen again,
-/// which is most of what the wave costs, and 20 times a second still reads as swimming.
-const FRAMES: u32 = 6;
+/// Every how many ticks of 120 a second the wave moves, with the window in use and while the
+/// listener is in another. Each time puts the window on screen again, which is most of what the
+/// wave costs, so it is 40 times a second where it is looked at and 10 where it is not.
+const FRAMES: u32 = 3;
+const FRAMES_AWAY: u32 = 12;
 /// How long the fin takes to swim 63% of the way to a place it was sent to.
 const GLIDE: Duration = Duration::from_millis(140);
 /// The longest gap between two draws the fin still glides over.
@@ -27,7 +29,11 @@ const LOUD: Duration = Duration::from_millis(2500);
 const FAINT: f32 = 0.25;
 const QUIETEST: f32 = 0.01;
 /// Bends the levels so the beat stands out over what hums along under it.
-const PUNCH: f32 = 1.6;
+const PUNCH: f32 = 1.4;
+/// How long a wave takes to close 63% of the way up to the music and back down from it. Water is
+/// heavy: it swells with a beat and sinks slower than it rose.
+const RISE: Duration = Duration::from_millis(130);
+const FALL: Duration = Duration::from_millis(380);
 
 /// The wave as a view of its own, so the music moves it without the bar around it being drawn
 /// again. The scrubber hands it what to draw, and it adds the music.
@@ -43,11 +49,13 @@ pub(crate) struct WaveView {
     time: f32,
     /// The loudest each band was lately.
     loudest: Vec<f32>,
+    /// The level each band is drawn at, on its way to the one heard.
+    levels: Vec<f32>,
 }
 
 impl WaveView {
     pub fn new(playback: Entity<Playback>, cx: &mut Context<Self>) -> Self {
-        let drive = VisualizerDrive::restless(FRAMES);
+        let drive = VisualizerDrive::restless(FRAMES, FRAMES_AWAY);
         drive.draw_through(cx.entity_id());
         cx.observe(&playback, |_, _, cx| cx.notify()).detach();
         let settings = Sonora::global(cx).settings.clone();
@@ -60,6 +68,7 @@ impl WaveView {
             held: false,
             time: 0.,
             loudest: Vec::new(),
+            levels: Vec::new(),
         }
     }
 
@@ -134,7 +143,7 @@ impl Render for WaveView {
         };
         let at = self.glide(wave.fraction().unwrap_or_default(), life > 0.);
         let heard = self.drive.levels();
-        let mut levels: Vec<f32> = heard
+        let levels: Vec<f32> = heard
             .left
             .iter()
             .zip(&heard.right)
@@ -146,11 +155,17 @@ impl Render for WaveView {
             *loudest = (*loudest * fading).max(*level);
         }
         let faintest = self.loudest.iter().copied().fold(QUIETEST, f32::max) * FAINT;
-        for (level, loudest) in levels.iter_mut().zip(&self.loudest) {
-            *level = (*level / loudest.max(faintest)).powf(PUNCH);
+        self.levels.resize(levels.len(), 0.);
+        for ((drawn, level), loudest) in self.levels.iter_mut().zip(levels).zip(&self.loudest) {
+            let target = (level / loudest.max(faintest)).powf(PUNCH);
+            let pace = match target > *drawn {
+                true => RISE,
+                false => FALL,
+            };
+            *drawn += (target - *drawn) * (1. - (-since / pace.as_secs_f32()).exp());
         }
         div().size_full().child(wave.moved(at).surge(Surge {
-            levels,
+            levels: self.levels.clone(),
             time: self.time,
             life,
         }))
