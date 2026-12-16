@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val session by Fuka.session.collectAsStateWithLifecycle()
                     when (session) {
-                        is Session.In -> Shell()
+                        is Session.In, Session.Offline -> Shell()
                         else -> SignIn(session)
                     }
                 }
@@ -53,11 +53,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Fuka.visible = true
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         controller = MediaController.Builder(this, token).buildAsync()
     }
 
     override fun onStop() {
+        Fuka.visible = false
         controller?.let(MediaController::releaseFuture)
         controller = null
         super.onStop()

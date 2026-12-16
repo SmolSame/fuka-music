@@ -1,5 +1,7 @@
 package io.github.smolsame.fuka.ui
 
+import android.os.SystemClock
+import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,15 +26,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +52,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -58,6 +66,7 @@ import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.Playing
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.Session
+import io.github.smolsame.fuka.play.SleepTimer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.fuka_mobile.Phase
@@ -72,6 +81,7 @@ private enum class Panel { Cover, Queue, Lyrics }
 fun PlayerPage(playing: Playing, onClose: () -> Unit) {
     val song = playing.now.song ?: return
     var panel by rememberSaveable { mutableStateOf(Panel.Cover) }
+    var timing by remember { mutableStateOf(false) }
     val close = with(LocalDensity.current) { 72.dp.toPx() }
     Column(
         Modifier
@@ -130,19 +140,71 @@ fun PlayerPage(playing: Playing, onClose: () -> Unit) {
             PanelButton(R.drawable.ic_mic_vocal, R.string.lyrics, panel == Panel.Lyrics) {
                 panel = if (panel == Panel.Lyrics) Panel.Cover else Panel.Lyrics
             }
+            PanelButton(R.drawable.ic_moon, sleepLabel(playing), sleeping(playing)) { timing = true }
             PanelButton(R.drawable.ic_list_music, R.string.up_next, panel == Panel.Queue) {
                 panel = if (panel == Panel.Queue) Panel.Cover else Panel.Queue
             }
         }
     }
+    if (timing) SleepSheet(playing) { timing = false }
 }
 
 @Composable
-private fun PanelButton(icon: Int, label: Int, on: Boolean, onClick: () -> Unit) {
+private fun sleeping(playing: Playing): Boolean {
+    val end by SleepTimer.end.collectAsStateWithLifecycle()
+    return end != null || playing.now.last
+}
+
+/** How long is left until the music stops, or what the button does while no timer runs. */
+@Composable
+private fun sleepLabel(playing: Playing): String {
+    val end by SleepTimer.end.collectAsStateWithLifecycle()
+    val until = end ?: return stringResource(if (playing.now.last) R.string.sleep_song_short else R.string.sleep)
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(until) {
+        while (true) {
+            now = SystemClock.elapsedRealtime()
+            delay(1_000)
+        }
+    }
+    return DateUtils.formatElapsedTime((until - now).coerceAtLeast(0) / 1_000)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SleepSheet(playing: Playing, onClose: () -> Unit) {
+    val on = sleeping(playing)
+    fun pick(work: () -> Unit) {
+        work()
+        onClose()
+    }
+    ModalBottomSheet(onClose, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+        Text(
+            stringResource(R.string.sleep),
+            Modifier.padding(horizontal = EDGE).padding(bottom = 12.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        listOf(10, 20, 30, 45, 60, 90).forEach { minutes ->
+            Choice(R.drawable.ic_clock, pluralStringResource(R.plurals.minutes, minutes, minutes)) {
+                pick { SleepTimer.start(minutes) }
+            }
+        }
+        Choice(R.drawable.ic_music, stringResource(R.string.sleep_song)) { pick(SleepTimer::afterThisSong) }
+        if (on) Choice(R.drawable.ic_x, stringResource(R.string.sleep_off)) { pick(SleepTimer::cancel) }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun PanelButton(icon: Int, label: Int, on: Boolean, onClick: () -> Unit) =
+    PanelButton(icon, stringResource(label), on, onClick)
+
+@Composable
+private fun PanelButton(icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
     val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     TextButton(onClick, contentPadding = PaddingValues(horizontal = 8.dp)) {
         Icon(painterResource(icon), null, Modifier.size(18.dp), color)
-        Text(stringResource(label), Modifier.padding(start = 8.dp), color)
+        Text(label, Modifier.padding(start = 8.dp), color)
     }
 }
 

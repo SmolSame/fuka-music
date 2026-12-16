@@ -34,6 +34,7 @@ import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.Session
 import kotlinx.coroutines.launch
+import uniffi.fuka_mobile.DownloadState
 import uniffi.fuka_mobile.Song
 
 /** What can be done with a song. `playlist` is the listener's own one it was opened from. */
@@ -50,6 +51,8 @@ fun SongMenu(song: Song, playlist: String?, onClose: () -> Unit) {
     val failed = stringResource(R.string.failed)
     val queued = stringResource(R.string.added_to_queue)
     val id = song.id
+    val downloading = stringResource(R.string.download_started)
+    val download = LocalDownloads.current[id]
 
     fun add(to: String, name: String) {
         onClose()
@@ -91,6 +94,21 @@ fun SongMenu(song: Song, playlist: String?, onClose: () -> Unit) {
             actions.say(queued)
             onClose()
         }
+        if (id != null) {
+            if (download != null && download != DownloadState.FAILED) {
+                Choice(R.drawable.ic_trash_2, stringResource(R.string.remove_download)) {
+                    onClose()
+                    Fuka.core.removeDownload(id)
+                }
+            } else {
+                val label = if (download == null) R.string.download else R.string.download_again
+                Choice(R.drawable.ic_download, stringResource(label)) {
+                    onClose()
+                    Fuka.download(listOf(song))
+                    actions.say(downloading)
+                }
+            }
+        }
         if (!guest) {
             Choice(R.drawable.ic_list_plus, stringResource(R.string.add_to_playlist)) { choosing = true }
         }
@@ -125,8 +143,9 @@ fun SongMenu(song: Song, playlist: String?, onClose: () -> Unit) {
     }
 }
 
+/** One line of a menu that slides up. */
 @Composable
-private fun Choice(icon: Int, label: String, onClick: () -> Unit) {
+fun Choice(icon: Int, label: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,8 +55,24 @@ import io.github.smolsame.fuka.R
 import uniffi.fuka_mobile.Card
 import uniffi.fuka_mobile.CardKind
 import uniffi.fuka_mobile.Core
+import uniffi.fuka_mobile.DownloadState
 import uniffi.fuka_mobile.Failure
 import uniffi.fuka_mobile.Song
+
+/** Where each downloaded song stands, by its id. */
+val LocalDownloads = staticCompositionLocalOf { emptyMap<String, DownloadState>() }
+
+/** A small sign before a song's artists that it is on the phone, or on its way. */
+@Composable
+private fun DownloadMark(state: DownloadState) {
+    val (icon, label) = when (state) {
+        DownloadState.DONE -> R.drawable.ic_circle_arrow_down to R.string.downloaded_mark
+        DownloadState.FAILED -> return
+        DownloadState.WAITING, DownloadState.RUNNING -> R.drawable.ic_clock to R.string.download_pending
+    }
+    val tint = if (state == DownloadState.DONE) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    Icon(painterResource(icon), stringResource(label), Modifier.padding(end = 6.dp).size(14.dp), tint)
+}
 
 /** The space between the edge of the screen and what is on it. */
 val EDGE = 20.dp
@@ -130,13 +147,16 @@ fun SongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                song.artists,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LocalDownloads.current[song.id]?.let { DownloadMark(it) }
+                Text(
+                    song.artists,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         trailing()
         if (onMenu != null) {

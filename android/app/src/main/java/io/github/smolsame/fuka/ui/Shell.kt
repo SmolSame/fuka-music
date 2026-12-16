@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -28,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +49,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,10 +58,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.Playing
 import io.github.smolsame.fuka.R
+import io.github.smolsame.fuka.work.outcomeLine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.fuka_mobile.Card
 import uniffi.fuka_mobile.CardKind
+import uniffi.fuka_mobile.ImportOutcome
 import uniffi.fuka_mobile.Song
 
 /** A page of the app. The first three are the tabs, and the rest open on top of one. */
@@ -137,6 +145,10 @@ fun Shell() {
     val snackbar = remember { SnackbarHostState() }
     val playing by Fuka.playing.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val downloads by Fuka.downloads.collectAsStateWithLifecycle()
+    val marks = remember(downloads) {
+        downloads.songs.mapNotNull { row -> row.song.id?.let { it to row.state } }.toMap()
+    }
 
     val say = { text: String ->
         Fuka.scope.launch {
@@ -168,7 +180,7 @@ fun Shell() {
     }
 
     BackHandler(stack.size > 1) { actions.back() }
-    CompositionLocalProvider(LocalActions provides actions) {
+    CompositionLocalProvider(LocalActions provides actions, LocalDownloads provides marks) {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
@@ -200,6 +212,13 @@ fun Shell() {
                 pages.SaveableStateProvider("${stack.size}:${place.saved()}") { Draw(place, padding) }
             }
 
+            // a page scrolls up to the clock, not under it
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(MaterialTheme.colorScheme.background),
+            )
             AnimatedVisibility(
                 full && playing?.now?.song != null,
                 enter = slideInVertically(tween(320)) { it },
@@ -209,8 +228,29 @@ fun Shell() {
                 playing?.let { PlayerPage(it) { full = false } }
             }
             menu?.let { (song, playlist) -> SongMenu(song, playlist) { menu = null } }
+            ImportResult(actions)
         }
     }
+}
+
+/** Says what a Spotify import came to, wherever in the app the listener is by then. */
+@Composable
+private fun ImportResult(actions: Actions) {
+    val imported by Fuka.imported.collectAsStateWithLifecycle()
+    val done = imported ?: return
+    val made = done.outcome as? ImportOutcome.Made
+    AlertDialog(
+        onDismissRequest = Fuka::importRead,
+        title = { Text(stringResource(R.string.import_spotify)) },
+        text = { Text(outcomeLine(LocalContext.current, done.outcome)) },
+        confirmButton = {
+            TextButton({
+                Fuka.importRead()
+                made?.let { actions.go(Place.Playlist(it.first)) }
+            }) { Text(stringResource(if (made == null) R.string.close else R.string.update_open)) }
+        },
+        dismissButton = made?.let { { TextButton(Fuka::importRead) { Text(stringResource(R.string.close)) } } },
+    )
 }
 
 @Composable

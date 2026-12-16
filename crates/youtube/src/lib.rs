@@ -176,6 +176,8 @@ impl YouTubeProvider {
     fn guest_client(&self) -> Arc<YtMusic> {
         Arc::new(
             YtMusic::anonymous()
+                // a playlist of music videos costs a search for each one it holds without this
+                .cache_resolutions(self.resolved.clone())
                 .cache_player(self.player.clone())
                 .mint_po_tokens(Arc::new(Minter)),
         )

@@ -3,4 +3,13 @@
     <style name="Theme.Fuka" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window</item>
     </style>
+    <style name="Widget.Fuka" parent="android:Theme.DeviceDefault.DayNight" />
+    <style name="Widget.Fuka.Button" parent="android:Widget.Material.ImageButton">
+        <item name="android:layout_width">44dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:padding">11dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/widget_ink</item>
+    </style>
 </resources>

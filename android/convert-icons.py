@@ -19,7 +19,8 @@ ICONS = [
     "pause-filled", "skip-back", "skip-forward", "shuffle", "repeat", "repeat-one", "list-music",
     "mic-vocal", "settings", "chevron-down", "chevron-left", "chevron-right", "x", "plus",
     "list-start", "list-end", "list-plus", "disc-3", "user-round", "music", "trash-2",
-    "grip-vertical", "wifi-off", "log-out", "external-link", "send", "check",
+    "grip-vertical", "wifi-off", "log-out", "external-link", "send", "check", "download",
+    "circle-arrow-down", "moon", "clock",
 ]
 
 
@@ -125,6 +126,7 @@ def mark():
 
     launcher("launcher_wave", "@color/launcher_wave")
     launcher("launcher_mono", "#FF000000")
+    launcher("widget_wave", "@color/widget_ink")
     write(
         "ic_fuka", 24, 176, 176,
         '    <group android:translateX="-40" android:translateY="-40">\n'

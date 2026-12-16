@@ -92,4 +92,79 @@
     <string name="about">Giới thiệu</string>
     <string name="about_detail">Fuka %1$s. Phần mềm tự do theo giấy phép GPL 3.0 trở lên, dựa trên Sonora, phần crossfade lấy từ Limusic. Đây là ứng dụng không chính thức và không có bảo đảm.</string>
     <string name="source">Mã nguồn</string>
+
+    <string name="downloads">Đã tải</string>
+    <string name="download">Tải về</string>
+    <string name="download_again">Tải lại</string>
+    <string name="remove_download">Xóa bản tải về</string>
+    <string name="download_all">Tải tất cả</string>
+    <string name="download_update">Tải bài mới thêm</string>
+    <string name="downloads_empty">Bài bạn tải về sẽ ở đây và phát được khi không có mạng.</string>
+    <string name="downloads_offline">Không có kết nối. Bài đã tải vẫn phát được.</string>
+    <string name="downloading">Đang tải nhạc</string>
+    <string name="download_started">Đang tải về</string>
+    <string name="downloaded_mark">Đã tải</string>
+    <string name="download_pending">Đang chờ tải</string>
+    <string name="progress_count">%1$d/%2$d</string>
+    <string name="set_count">%1$d/%2$d bài</string>
+    <string name="hold_offline">Đang chờ kết nối</string>
+    <string name="hold_metered">Đang chờ Wi-Fi</string>
+    <string name="hold_resting">YouTube yêu cầu chậm lại. Lát nữa sẽ tải tiếp.</string>
+    <string name="work_channel">Tải nhạc và nhập playlist</string>
+
+    <string name="sleep">Hẹn giờ tắt</string>
+    <plurals name="minutes">
+        <item quantity="other">%d phút</item>
+    </plurals>
+    <string name="sleep_song">Khi hết bài này</string>
+    <string name="sleep_off">Tắt hẹn giờ</string>
+    <string name="sleep_song_short">Bài cuối</string>
+
+    <string name="quality">Chất lượng âm thanh</string>
+    <string name="quality_wifi">Khi dùng Wi-Fi</string>
+    <string name="quality_metered">Khi dùng dữ liệu di động</string>
+    <string name="quality_high">Cao</string>
+    <string name="quality_high_detail">Tốt nhất YouTube có. Khoảng 1 MB mỗi phút, hoặc 2 MB nếu có Premium.</string>
+    <string name="quality_normal">Thường</string>
+    <string name="quality_normal_detail">Tối đa 160 kbps, khoảng 1 MB mỗi phút</string>
+    <string name="quality_low">Tiết kiệm dữ liệu</string>
+    <string name="quality_low_detail">Khoảng 0,4 MB mỗi phút</string>
+    <string name="wifi_only">Chỉ tải qua Wi-Fi</string>
+    <string name="wifi_only_detail">Tạm ngưng tải khi dùng dữ liệu di động</string>
+    <string name="downloads_size">Dung lượng nhạc đã tải</string>
+
+    <string name="updates">Báo khi có bản mới</string>
+    <string name="updates_detail">Hỏi GitHub mỗi ngày một lần</string>
+    <string name="update_found">Đã có Fuka %1$s</string>
+    <string name="update_open">Xem</string>
+    <string name="update_none">Bạn đang dùng bản mới nhất</string>
+    <string name="update_failed">Không kiểm tra được bản mới</string>
+    <string name="update_now">Kiểm tra ngay</string>
+
+    <string name="import_spotify">Từ Spotify</string>
+    <string name="import_detail">Dán link playlist hoặc album công khai, hoặc chọn file từ bản xuất dữ liệu của Spotify hay file CSV. Không cần tài khoản Spotify.</string>
+    <string name="import_link">Link</string>
+    <string name="import_pick_file">Chọn file</string>
+    <string name="import_start">Nhập</string>
+    <string name="import_liked">Đã thích trên Spotify</string>
+    <string name="importing">Đang nhập từ Spotify</string>
+    <string name="import_reading">Đang đọc danh sách</string>
+    <string name="import_matching">Đã tìm %1$d/%2$d bài</string>
+    <string name="import_waiting">Đang nghỉ để YouTube không chặn</string>
+    <string name="import_made">Đã tạo %1$s với %2$d bài.</string>
+    <string name="import_missing">%1$d bài không có trên YouTube Music.</string>
+    <string name="import_truncated">Spotify chỉ cho xem phần đầu của danh sách.</string>
+    <string name="import_cut_short">YouTube yêu cầu dừng sớm nên còn thiếu một số bài.</string>
+    <string name="import_nothing">Không có bài nào trên YouTube Music.</string>
+    <string name="import_stopped">YouTube yêu cầu dừng. Hãy thử lại sau.</string>
+    <string name="import_cancelled">Đã hủy nhập.</string>
+    <string name="import_failed">Không nhập được. Hãy kiểm tra mạng và thử lại.</string>
+    <string name="import_not_a_list">Đây không phải link playlist hoặc album Spotify.</string>
+    <string name="import_private">Playlist này để riêng tư hoặc đã bị xóa. Hãy mở công khai, hoặc dùng bản xuất dữ liệu của Spotify.</string>
+    <string name="import_changed">Spotify đã đổi trang nên Fuka không đọc được.</string>
+    <string name="import_empty">Không có bài hát nào trong đó.</string>
+    <string name="import_file">Fuka không đọc được loại file này.</string>
+
+    <string name="widget_add">Thêm widget ra màn hình chính</string>
+    <string name="widget_detail">Bài đang phát và các nút điều khiển</string>
 </resources>

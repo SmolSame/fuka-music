@@ -3,4 +3,8 @@
     <color name="launcher_ground">#FFFFFF</color>
     <color name="launcher_wave">#111418</color>
     <color name="window">#F6F8FA</color>
+    <color name="widget_ground">#F6F8FA</color>
+    <color name="widget_well">#E4E9EE</color>
+    <color name="widget_ink">#111418</color>
+    <color name="widget_quiet">#52606D</color>
 </resources>

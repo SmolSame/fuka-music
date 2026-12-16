@@ -1,6 +1,7 @@
 package io.github.smolsame.fuka.ui
 
 import android.annotation.SuppressLint
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.format.Formatter
+import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,20 +22,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +55,13 @@ import io.github.smolsame.fuka.BuildConfig
 import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.Session
+import io.github.smolsame.fuka.widget.PlayerWidget
+import io.github.smolsame.fuka.work.Errand
+import io.github.smolsame.fuka.work.Updates
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import uniffi.fuka_mobile.Quality
 import kotlin.math.roundToInt
 
 /** The longest fade the slider offers, the same as on the desktop. */
@@ -102,6 +118,32 @@ fun SettingsPage(padding: PaddingValues) {
             }
         }
 
+        SectionTitle(stringResource(R.string.quality))
+        QualityLine(R.string.quality_wifi, settings.wifiQuality) { change(settings.copy(wifiQuality = it)) }
+        QualityLine(R.string.quality_metered, settings.meteredQuality) { change(settings.copy(meteredQuality = it)) }
+
+        SectionTitle(stringResource(R.string.downloads))
+        Toggle(R.string.wifi_only, R.string.wifi_only_detail, settings.downloadOnWifiOnly) {
+            change(settings.copy(downloadOnWifiOnly = it))
+            Errand.Downloads.reschedule(context)
+        }
+        val downloads by Fuka.downloads.collectAsStateWithLifecycle()
+        val bytes by produceState<Long?>(null, downloads) {
+            value = withContext(Dispatchers.IO) { Fuka.core.downloadedBytes().toLong() }
+        }
+        Words(
+            stringResource(R.string.downloads_size),
+            bytes?.let { Formatter.formatShortFileSize(context, it) }.orEmpty(),
+            Modifier.padding(horizontal = EDGE, vertical = 12.dp),
+        )
+
+        val widgets = AppWidgetManager.getInstance(context)
+        if (widgets?.isRequestPinAppWidgetSupported == true) {
+            Line(stringResource(R.string.widget_add), stringResource(R.string.widget_detail)) {
+                widgets.requestPinAppWidget(ComponentName(context, PlayerWidget::class.java), null, null)
+            }
+        }
+
         SectionTitle(stringResource(R.string.account))
         (session as? Session.In)?.profile?.let { profile ->
             Line(
@@ -118,11 +160,77 @@ fun SettingsPage(padding: PaddingValues) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Toggle(R.string.updates, R.string.updates_detail, settings.checkUpdates) {
+            change(settings.copy(checkUpdates = it))
+        }
+        val resources = LocalResources.current
+        Line(stringResource(R.string.update_now), BuildConfig.VERSION_NAME) {
+            Fuka.scope.launch {
+                val found = Updates.ask(context.applicationContext)
+                actions.say(
+                    when {
+                        found.isFailure -> resources.getString(R.string.update_failed)
+                        else -> found.getOrNull()?.let { resources.getString(R.string.update_found, it.version) }
+                            ?: resources.getString(R.string.update_none)
+                    },
+                )
+            }
+        }
         Line(stringResource(R.string.source), "github.com/SmolSame/fuka-music") {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/SmolSame/fuka-music")))
+            openPage(context, "https://github.com/SmolSame/fuka-music")
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** Opens a page in the browser, when the phone has one. */
+fun openPage(context: Context, page: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
+        .onFailure { Log.w("fuka", "settings: there is no browser: $it") }
+}
+
+private fun name(quality: Quality) = when (quality) {
+    Quality.HIGH -> R.string.quality_high
+    Quality.NORMAL -> R.string.quality_normal
+    Quality.LOW -> R.string.quality_low
+}
+
+private fun detail(quality: Quality) = when (quality) {
+    Quality.HIGH -> R.string.quality_high_detail
+    Quality.NORMAL -> R.string.quality_normal_detail
+    Quality.LOW -> R.string.quality_low_detail
+}
+
+@Composable
+private fun QualityLine(title: Int, quality: Quality, onChange: (Quality) -> Unit) {
+    var choosing by remember { mutableStateOf(false) }
+    Line(stringResource(title), stringResource(name(quality))) { choosing = true }
+    if (!choosing) return
+    AlertDialog(
+        onDismissRequest = { choosing = false },
+        title = { Text(stringResource(title)) },
+        text = {
+            Column {
+                Quality.entries.forEach { entry ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(entry == quality, role = Role.RadioButton) {
+                                onChange(entry)
+                                choosing = false
+                            }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(entry == quality, null)
+                        Spacer(Modifier.width(14.dp))
+                        Words(stringResource(name(entry)), stringResource(detail(entry)), Modifier.weight(1f))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton({ choosing = false }) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 @Composable

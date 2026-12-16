@@ -47,8 +47,12 @@ struct Entry {
     song: Song,
     /// Whether it was picked by itself, so it stays when an album holding it goes.
     single: bool,
-    /// Counts up with every download, which puts the newest first.
+    /// Counts up with every song, which is the order they are fetched in.
     added: u64,
+    /// What `added` was as the songs it came with were picked. The page puts the newest of these
+    /// first and keeps the songs of one in their order.
+    #[serde(default)]
+    batch: u64,
 }
 
 /// An album or a playlist downloaded whole.
@@ -114,14 +118,7 @@ impl Downloads {
         }
         let shelf = vault.shelf("youtube");
         let list = folder.join("downloads.json");
-        let book: Book = std::fs::read(&list)
-            .ok()
-            .and_then(|body| {
-                serde_json::from_slice(&body)
-                    .inspect_err(|error| log::warn!("mobile: the downloads do not read: {error}"))
-                    .ok()
-            })
-            .unwrap_or_default();
+        let book = read(&list);
         let done = book
             .songs
             .keys()
@@ -165,8 +162,9 @@ impl Downloads {
     /// Adds songs the listener picked.
     pub fn add(&self, songs: Vec<Song>) {
         let mut work = self.work();
+        let batch = work.book.count;
         for song in songs {
-            work.enlist(song, true);
+            work.enlist(song, true, batch);
         }
         self.save(&work);
         drop(work);
@@ -176,10 +174,11 @@ impl Downloads {
     /// Adds a whole album or playlist, or brings a downloaded one up to date.
     pub fn add_set(&self, page: CollectionPage, kind: CardKind) {
         let mut work = self.work();
+        let batch = work.book.count;
         let songs = page
             .songs
             .into_iter()
-            .filter_map(|song| work.enlist(song, false))
+            .filter_map(|song| work.enlist(song, false, batch))
             .collect();
         work.book.count += 1;
         let added = work.book.count;
@@ -274,7 +273,7 @@ impl Downloads {
         let mut sets: Vec<&Set> = work.book.sets.iter().collect();
         sets.sort_by_key(|set| std::cmp::Reverse(set.added));
         let mut songs: Vec<(&String, &Entry)> = work.book.songs.iter().collect();
-        songs.sort_by_key(|(_, entry)| std::cmp::Reverse(entry.added));
+        songs.sort_by_key(|(_, entry)| (std::cmp::Reverse(entry.batch), entry.added));
         DownloadsPage {
             sets: sets
                 .into_iter()
@@ -483,7 +482,7 @@ impl Downloads {
 
 impl Work {
     /// Puts `song` on the list and answers its id, or `None` for one that cannot be played.
-    fn enlist(&mut self, song: Song, single: bool) -> Option<String> {
+    fn enlist(&mut self, song: Song, single: bool, batch: u64) -> Option<String> {
         let id = song.id.clone().filter(|_| song.playable)?;
         self.failed.remove(&id);
         match self.book.songs.get_mut(&id) {
@@ -497,6 +496,7 @@ impl Work {
                         song,
                         single,
                         added,
+                        batch,
                     },
                 );
             }
@@ -613,6 +613,18 @@ impl Downloads {
             }
         }
     }
+}
+
+/// The list kept at `path`. One that does not read is set aside rather than written over.
+fn read(path: &Path) -> Book {
+    let Ok(body) = std::fs::read(path) else {
+        return Book::default();
+    };
+    serde_json::from_slice(&body).unwrap_or_else(|error| {
+        log::warn!("mobile: the downloads do not read: {error}");
+        std::fs::rename(path, path.with_extension("unread")).ok();
+        Book::default()
+    })
 }
 
 /// The key the vault is sealed under, made on the first run. Android keeps the file to the app
@@ -732,6 +744,20 @@ mod tests {
             .collection(CardKind::Album, "one")
             .expect("the album is kept");
         assert!(kept.songs.is_empty());
+    }
+
+    #[test]
+    fn a_list_from_an_older_version_still_reads() {
+        let folder = Folder::new("older");
+        let old = r#"{"songs":{"a":{"song":{"id":"a","title":"a","artists":"","artist_id":null,
+            "album":"","album_id":null,"cover":null,"duration_ms":1000,"playable":true,
+            "explicit":false},"single":true,"added":1}},"sets":[],"count":1}"#;
+        std::fs::write(folder.0.join("downloads.json"), old).expect("a list");
+        assert_eq!(waiting(&folder.open()), ["a"]);
+
+        std::fs::write(folder.0.join("downloads.json"), "{").expect("a broken list");
+        assert!(waiting(&folder.open()).is_empty());
+        assert!(folder.0.join("downloads.unread").is_file());
     }
 
     #[test]

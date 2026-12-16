@@ -96,4 +96,80 @@
     <string name="about">About</string>
     <string name="about_detail">Fuka %1$s. Free software under the GPL 3.0 or later, based on Sonora, with its crossfade from Limusic. An unofficial client, with no warranty.</string>
     <string name="source">Source code</string>
+
+    <string name="downloads">Downloaded</string>
+    <string name="download">Download</string>
+    <string name="download_again">Download again</string>
+    <string name="remove_download">Remove the download</string>
+    <string name="download_all">Download all</string>
+    <string name="download_update">Download what is new</string>
+    <string name="downloads_empty">Songs you download play here with no network.</string>
+    <string name="downloads_offline">No connection. Your downloads still play.</string>
+    <string name="downloading">Downloading songs</string>
+    <string name="download_started">Downloading</string>
+    <string name="downloaded_mark">Downloaded</string>
+    <string name="download_pending">Waiting to download</string>
+    <string name="progress_count">%1$d of %2$d</string>
+    <string name="set_count">%1$d of %2$d songs</string>
+    <string name="hold_offline">Waiting for a connection</string>
+    <string name="hold_metered">Waiting for Wi-Fi</string>
+    <string name="hold_resting">YouTube asked to slow down. Going on shortly.</string>
+    <string name="work_channel">Downloads and imports</string>
+
+    <string name="sleep">Sleep timer</string>
+    <plurals name="minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="sleep_song">When this song ends</string>
+    <string name="sleep_off">Turn the timer off</string>
+    <string name="sleep_song_short">Last song</string>
+
+    <string name="quality">Sound quality</string>
+    <string name="quality_wifi">On Wi-Fi</string>
+    <string name="quality_metered">On mobile data</string>
+    <string name="quality_high">High</string>
+    <string name="quality_high_detail">The best YouTube has. About 1 MB a minute, or 2 with Premium.</string>
+    <string name="quality_normal">Normal</string>
+    <string name="quality_normal_detail">Up to 160 kbps, about 1 MB a minute</string>
+    <string name="quality_low">Data saver</string>
+    <string name="quality_low_detail">About 0.4 MB a minute</string>
+    <string name="wifi_only">Download on Wi-Fi only</string>
+    <string name="wifi_only_detail">Downloads wait while you are on mobile data</string>
+    <string name="downloads_size">Space taken by downloads</string>
+
+    <string name="updates">Look for new versions</string>
+    <string name="updates_detail">Asks GitHub once a day</string>
+    <string name="update_found">Fuka %1$s is out</string>
+    <string name="update_open">See it</string>
+    <string name="update_none">You have the newest version</string>
+    <string name="update_failed">Could not look for a new version</string>
+    <string name="update_now">Look now</string>
+
+    <string name="import_spotify">From Spotify</string>
+    <string name="import_detail">Paste the link of a public playlist or album, or pick a file from Spotify’s data export or a CSV. You do not need a Spotify account.</string>
+    <string name="import_link">Link</string>
+    <string name="import_pick_file">Pick a file</string>
+    <string name="import_start">Import</string>
+    <string name="import_liked">Liked on Spotify</string>
+    <string name="importing">Importing from Spotify</string>
+    <string name="import_reading">Reading the list</string>
+    <string name="import_matching">Looked up %1$d of %2$d songs</string>
+    <string name="import_waiting">Pausing so YouTube does not mind</string>
+    <string name="import_made">Made %1$s with %2$d songs.</string>
+    <string name="import_missing">%1$d are not on YouTube Music.</string>
+    <string name="import_truncated">Spotify showed only the first part of the list.</string>
+    <string name="import_cut_short">YouTube asked to stop early, so some songs are left out.</string>
+    <string name="import_nothing">None of the songs are on YouTube Music.</string>
+    <string name="import_stopped">YouTube asked to stop. Try again later.</string>
+    <string name="import_cancelled">The import was cancelled.</string>
+    <string name="import_failed">The import did not go through. Check your network and try again.</string>
+    <string name="import_not_a_list">That is not a link to a Spotify playlist or album.</string>
+    <string name="import_private">That playlist is private or gone. Make it public, or use Spotify’s data export.</string>
+    <string name="import_changed">Spotify changed its page, so Fuka cannot read it.</string>
+    <string name="import_empty">There are no songs in it.</string>
+    <string name="import_file">Fuka does not know this kind of file.</string>
+
+    <string name="widget_add">Put the player on the home screen</string>
+    <string name="widget_detail">What plays, with its controls</string>
 </resources>
