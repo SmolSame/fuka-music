@@ -7,6 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-17
+
+### Added
+
+- On Android, Update on the card that says a new version is out downloads it and hands it to Android to install, where it only opened the page before. Your songs and settings stay. The first time, Android asks whether Fuka may install apps.
+
+### Changed
+
+- The water of the seek bar is smoother. Its waves are longer and rounder, they rise with the music and sink slowly, and they move 40 times a second while you look at Fuka. In another window it moves 10 times a second, which is less than before.
+
 ## [1.1.1] - 2026-12-16
 
 ### Added
@@ -3341,7 +3351,8 @@ The first release of Fuka, based on Sonora 0.54.0. Everything below 1.0.0 is Son
 Initial release: a native Spotify client with playback, an interactive queue, the saved library,
 search, album, playlist, artist and song pages, context menus and adaptive theming.
 
-[unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.1.1...HEAD
+[unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/SmolSame/fuka-music/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/SmolSame/fuka-music/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/SmolSame/fuka-music/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/SmolSame/fuka-music/releases/tag/v1.0.0
