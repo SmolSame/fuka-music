@@ -18,6 +18,7 @@ mod radio;
 mod releases;
 mod search;
 mod segments;
+mod songs;
 mod sponsorblock;
 mod subscriptions;
 mod wire;
@@ -40,6 +41,8 @@ use music::{
 };
 use serde::{Deserialize, Serialize};
 use ytmusic::YtMusic;
+
+use crate::songs::Songs;
 
 pub use client::YouTubeClient;
 pub use lyrics::YouTubeLyrics;
@@ -112,6 +115,8 @@ pub struct YouTubeProvider {
     /// The cookie store ytmusic writes back to as Google rotates the session. The pasted
     /// header in the credential file seeds it when it is missing.
     cookies: PathBuf,
+    /// The songs behind the music videos seen so far, and where earlier versions kept them.
+    songs: PathBuf,
     resolved: PathBuf,
     player: PathBuf,
     /// The id this install binds to a cast screen with, kept so a new launch takes over its old
@@ -139,6 +144,7 @@ impl YouTubeProvider {
             credentials: account.join(credentials::FILE),
             cookies: account.join("cookies.json"),
             resolved: cache.join("resolved.json"),
+            songs: cache.join("songs.json"),
             player: cache.join("player.json"),
             remote: cache.join("remote"),
         }
@@ -167,17 +173,18 @@ impl YouTubeProvider {
         };
         Arc::new(
             api.persist_cookies(self.cookies.clone())
-                .cache_resolutions(self.resolved.clone())
                 .cache_player(self.player.clone())
                 .mint_po_tokens(Arc::new(Minter)),
         )
     }
 
+    fn songs(&self) -> Songs {
+        Songs::new(self.songs.clone(), self.resolved.clone())
+    }
+
     fn guest_client(&self) -> Arc<YtMusic> {
         Arc::new(
             YtMusic::anonymous()
-                // a playlist of music videos costs a search for each one it holds without this
-                .cache_resolutions(self.resolved.clone())
                 .cache_player(self.player.clone())
                 .mint_po_tokens(Arc::new(Minter)),
         )
@@ -196,6 +203,7 @@ impl YouTubeProvider {
         let client = YouTubeClient::new(api.clone())
             .owned_by(profile.display_name.clone())
             .remembering(credentials::root().join("youtube").join("released.json"))
+            .learning(self.songs())
             .with_remote(cast::start(
                 self.remote_id(),
                 Some(lounge::Account {
@@ -224,7 +232,9 @@ impl YouTubeProvider {
 
     fn guest_session(&self, api: Arc<YtMusic>) -> ProviderSession {
         let client = Arc::new(
-            YouTubeClient::new(api.clone()).with_remote(cast::start(self.remote_id(), None)),
+            YouTubeClient::new(api.clone())
+                .learning(self.songs())
+                .with_remote(cast::start(self.remote_id(), None)),
         );
         ProviderSession {
             profile: UserProfile {

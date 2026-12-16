@@ -7,7 +7,7 @@ use anyhow::{Context as _, Result};
 use music::Track;
 use serde_json::{Value, json};
 use ytmusic::nav::Nav as _;
-use ytmusic::{Client, YtMusic, parse};
+use ytmusic::{Client, Playlist, PlaylistDetail, YtMusic, parse};
 
 use crate::wire;
 
@@ -62,6 +62,54 @@ pub(crate) async fn listed(api: &YtMusic, video_id: &str) -> Result<Option<Track
     Ok(tracks
         .into_iter()
         .find(|track| track.provider_id() == Some(video_id)))
+}
+
+/// A playlist as YouTube queues it up to play, for one that has no page to read. It reaches only as
+/// far as the first panel.
+pub(crate) async fn queue(api: &YtMusic, playlist_id: &str) -> Result<PlaylistDetail> {
+    let id = playlist_id.strip_prefix("VL").unwrap_or(playlist_id);
+    let body = json!({
+        "playlistId": id,
+        "enablePersistentPlaylistPanel": true,
+        "isAudioOnly": true,
+        "tunerSettingValue": "AUTOMIX_SETTING_NORMAL",
+    });
+    let response = api.execute("next", Client::Music, body).await?;
+    Ok(queued(&response, id))
+}
+
+fn queued(response: &Value, id: &str) -> PlaylistDetail {
+    let panel = parse::find_renderers(response, "playlistPanelRenderer")
+        .into_iter()
+        .next();
+    let tracks: Vec<_> = panel
+        .iter()
+        .flat_map(|panel| panel.items(&["contents"]))
+        .filter_map(parse::panel_track)
+        .collect();
+    // the queue's header names the list it came from, under "Playing from"
+    let title = parse::find_renderers(response, "musicQueueHeaderRenderer")
+        .into_iter()
+        .find_map(|header| header.run_text(&["subtitle"]))
+        .filter(|title| !title.is_empty())
+        .or_else(|| tracks.first().map(|track| format!("{} Mix", track.title)));
+    PlaylistDetail {
+        playlist: Playlist {
+            id: id.to_string(),
+            title: title.unwrap_or_default(),
+            author: None,
+            owned: false,
+            public: None,
+            track_count: Some(tracks.len() as u32),
+            thumbnails: tracks
+                .first()
+                .map(|track| track.thumbnails.clone())
+                .unwrap_or_default(),
+        },
+        public: false,
+        tracks,
+        continuation: None,
+    }
 }
 
 /// The radio id behind an artist page's Start radio button.
