@@ -6,6 +6,7 @@ use state::{Network, Shelf, Sonora};
 use ui::{ActiveTheme as _, Button, Label, Switch};
 
 use super::Row;
+use super::rows::{told, told_by};
 use super::{Group, SettingsView, Slot};
 use crate::shared::confirm::{Confirm, Kind};
 use crate::shared::row_button::RowButton as _;
@@ -66,14 +67,18 @@ impl SettingsView {
                             .update(cx, |playback, cx| playback.clear_cache(cx));
                     })),
             );
-        Row::new(t!("settings-space-used"), control).into_any_element()
+        Row::new(
+            told_by("settings-space-used", "settings-cache-used-detail"),
+            control,
+        )
+        .into_any_element()
     }
 
     /// Offline mode, which keeps Sonora to what was downloaded until it is turned off again.
     pub(super) fn offline_mode_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = Network::offline(cx);
         Row::switch(
-            t!("settings-offline-mode"),
+            told("settings-offline-mode"),
             Switch::new("offline-mode", on).on_click(move |_, _, cx| {
                 let network = Network::global(cx);
                 network.update(cx, |network, cx| network.set_offline(!on, cx));
@@ -143,7 +148,11 @@ impl SettingsView {
                         );
                     }),
             );
-        Row::new(t!("settings-space-used"), control).into_any_element()
+        Row::new(
+            told_by("settings-space-used", "settings-downloads-used-detail"),
+            control,
+        )
+        .into_any_element()
     }
 }
 

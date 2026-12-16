@@ -1494,7 +1494,18 @@ impl SettingsView {
             Slot::Icons => self.icon_cards(window, cx),
             Slot::Corners => self.corner_cards(window, cx),
             Slot::PlayerBarLayout => self.player_bar_cards(window, cx),
-            Slot::StreamQuality => self.quality_cards(window, cx),
+            Slot::StreamQuality => div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(self.quality_cards(window, cx))
+                .child(
+                    Label::new(t!("settings-stream-quality-detail"))
+                        .spoken("settings-stream-quality-detail")
+                        .text_size(cx.theme().text(ui::Text::Small))
+                        .text_color(cx.theme().muted_foreground),
+                )
+                .into_any_element(),
             slot => self.slot_element(slot, window, cx),
         }
     }

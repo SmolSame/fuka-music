@@ -21,6 +21,8 @@ use crate::catalog::CatalogSource;
 use crate::settings::AppSettings;
 use crate::{Io, Network, Outcome, Scan, Shelf, Target, Toast, Toasts, join};
 
+/// The service that plays whole songs without an account or a paid plan.
+const FREE: &str = "youtube";
 const HEARTBEAT: Duration = Duration::from_secs(30);
 /// How often the sign-in window is asked whether the user is through.
 const WINDOW_POLL: Duration = Duration::from_millis(300);
@@ -627,6 +629,30 @@ impl Session {
         self.local_only = false;
         self.active = Some(index);
         self.restore(cx);
+    }
+
+    /// The service that plays whole songs to anyone, when it is offered and not the one in use.
+    pub fn free_choice(&self) -> Option<&'static str> {
+        let index = self
+            .providers
+            .iter()
+            .position(|provider| provider.slug() == FREE)?;
+        (self.active != Some(index)).then_some(FREE)
+    }
+
+    /// Goes over to the free service, with the account kept for it or else as a guest.
+    pub fn listen_free(&mut self, cx: &mut Context<Self>) {
+        let Some(slug) = self.free_choice() else {
+            return;
+        };
+        let stored = self
+            .providers
+            .iter()
+            .any(|provider| provider.slug() == slug && provider.stored());
+        match stored {
+            true => self.switch(slug, cx),
+            false => self.sign_in(slug, SignIn::Anonymous, cx),
+        }
     }
 
     /// Makes the stored sign-in of `slug` act as its identity `id`, and opens that account.

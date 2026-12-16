@@ -8,7 +8,7 @@ use i18n::t;
 use state::{Channel, Contributor, Contributors, UpdateState};
 use ui::{ActiveTheme as _, Avatar, Button, Glowing as _, Label, Switch, Text};
 
-use super::rows::Row;
+use super::rows::{Row, told, told_by};
 use super::{Beside, Group, SettingsView, Slot};
 use crate::shared::confirm::Confirm;
 use crate::shared::format::relative_stamp;
@@ -170,7 +170,7 @@ impl SettingsView {
         let on = self.settings.read(cx).check_updates();
 
         Row::switch(
-            t!("settings-auto-check"),
+            told_by("settings-auto-check", "settings-check-updates-detail"),
             Switch::new("check-updates", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_check_updates(!on, cx));
@@ -183,7 +183,7 @@ impl SettingsView {
         let on = self.settings.read(cx).auto_update();
 
         Row::switch(
-            t!("settings-auto-update"),
+            told("settings-auto-update"),
             Switch::new("auto-update", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_auto_update(!on, cx));
@@ -207,7 +207,7 @@ impl SettingsView {
         )
         .flex_none();
 
-        Row::tabs(t!("settings-update-channel"), choices).into_any_element()
+        Row::tabs(told("settings-update-channel"), choices).into_any_element()
     }
 
     /// The row that opens a copy of the current log file in whatever the system reads text

@@ -118,6 +118,9 @@ pub struct Metrics {
     pub inset: Pixels,
     pub control: Pixels,
     pub control_small: Pixels,
+    /// An icon button in the title bar, which stands alone at the window's edge and so is larger
+    /// than a small control inside a page.
+    pub control_bar: Pixels,
     pub field: Pixels,
     pub title_bar: Pixels,
     pub player_bar: Pixels,
@@ -156,8 +159,9 @@ impl Metrics {
             inset: px(24.),
             control: roomy(32., 2.),
             control_small: roomy(26., 1.7),
+            control_bar: roomy(34., 2.2),
             field: roomy(36., 2.6),
-            title_bar: roomy(36., 2.4),
+            title_bar: roomy(46., 3.),
             player_bar: roomy(76., 5.),
             list_row: roomy(52., 3.2),
             thumb: px(34.),

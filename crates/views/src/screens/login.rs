@@ -305,7 +305,10 @@ impl LoginView {
                 .group_hover(group.clone(), move |style| style.text_color(brand));
             let detail = match busy {
                 true => t!("common-cancel"),
-                false => SignIn::offer(&info.options),
+                // what it costs is what tells the services apart, and the ways in come next anyway
+                false => ProviderMark::of(slug)
+                    .terms()
+                    .unwrap_or_else(|| SignIn::offer(&info.options)),
             };
             let hint = ProviderMark::of(slug)
                 .hint()

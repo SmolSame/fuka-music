@@ -34,6 +34,8 @@ pub struct Picker {
     turn: f32,
     selected: bool,
     small: bool,
+    /// Draws the trigger for the title bar, as [`Button::bar`] does.
+    bar: bool,
     /// Draws a labelled trigger without its outline, like the icon buttons around it.
     ghost: bool,
     width: Pixels,
@@ -68,6 +70,7 @@ impl Picker {
             turn: 0.,
             selected: false,
             small: true,
+            bar: false,
             ghost: false,
             width: Self::REGULAR,
             left: false,
@@ -148,6 +151,12 @@ impl Picker {
     /// Drops the outline of a labelled trigger, for one that sits among ghost buttons.
     pub fn ghost(mut self) -> Self {
         self.ghost = true;
+        self
+    }
+
+    /// Draws the trigger large enough for the title bar.
+    pub fn bar(mut self) -> Self {
+        self.bar = true;
         self
     }
 
@@ -235,6 +244,7 @@ impl RenderOnce for Picker {
             turn,
             selected,
             small,
+            bar,
             ghost,
             width,
             left,
@@ -248,9 +258,10 @@ impl RenderOnce for Picker {
         } = self;
 
         let theme = *cx.theme();
-        let drop = match small {
-            true => theme.metrics.control_small,
-            false => theme.metrics.control,
+        let drop = match (bar, small) {
+            (true, _) => theme.metrics.control_bar,
+            (false, true) => theme.metrics.control_small,
+            (false, false) => theme.metrics.control,
         } + TRIGGER_GAP;
 
         let button = match face {
@@ -267,6 +278,7 @@ impl RenderOnce for Picker {
         };
         let button = button
             .when(small, Button::small)
+            .when(bar, Button::bar)
             .when(ghost, Button::ghost)
             .when_some(name.clone(), Button::name)
             .when_some(leading, Button::leading)

@@ -90,6 +90,7 @@ toast-soloist-remove-failed = Soloist could not be removed
 toast-sign-in-to-play = { $name } only streams to a signed-in listener
 toast-plan-refused = { $name } only plays music on a paid plan
 toast-plan-upgrade = See plans
+toast-plan-free = Use YouTube Music
 toast-restore-failed = { $name } could not sign back in, so Fuka carried on without it
 toast-session-invalidated = Your { $name } session was invalidated
 toast-sign-in = Sign in

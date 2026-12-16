@@ -949,7 +949,7 @@ impl SettingsView {
             (true, ..) if unplayable => Some(t!("settings-provider-plan-refused")),
             (true, ..) => Some(t!("settings-provider-current")),
             (false, true, false) => Some(t!("settings-provider-signed-in")),
-            (false, false, _) => None,
+            (false, false, _) => ProviderMark::of(slug).terms(),
         };
         // the card of a provider with several accounts or channels says which of them it
         // stands for

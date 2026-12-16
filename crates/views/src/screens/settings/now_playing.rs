@@ -4,6 +4,7 @@ use i18n::t;
 use state::{FullscreenControlsAutohide, SideTab};
 use ui::{Button, MenuItem, Picker, Switch, VisualizerStyle};
 
+use super::rows::told;
 use super::{Group, Row, SettingsView, Slot};
 use crate::shared::row_button::RowButton as _;
 
@@ -81,7 +82,7 @@ impl SettingsView {
             }));
 
         Row::new(
-            t!("settings-group-background"),
+            told("settings-group-background"),
             div().flex().items_center().gap_2().children([field, drift]),
         )
         .into_any_element()
@@ -108,7 +109,7 @@ impl SettingsView {
                     }))
             }));
 
-        let row = Row::picker(t!("settings-visualizer"), picker);
+        let row = Row::picker(told("settings-visualizer"), picker);
         match self.local_only(cx) {
             Some(note) => row.warning(note),
             None => row,
@@ -139,14 +140,14 @@ impl SettingsView {
                 }))
         }));
 
-        Row::picker(t!("settings-visualizer-screens"), picker).into_any_element()
+        Row::picker(told("settings-visualizer-screens"), picker).into_any_element()
     }
 
     pub(super) fn visualizer_absolute_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.read(cx).visualizer_absolute();
 
         Row::switch(
-            t!("settings-visualizer-absolute"),
+            told("settings-visualizer-absolute"),
             Switch::new("visualizer-absolute", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_visualizer_absolute(!on, cx));
@@ -174,14 +175,14 @@ impl SettingsView {
                     }))
             }));
 
-        Row::picker(t!("settings-fullscreen-controls-autohide"), picker).into_any_element()
+        Row::picker(told("settings-fullscreen-controls-autohide"), picker).into_any_element()
     }
 
     pub(super) fn os_fullscreen_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.read(cx).os_fullscreen();
 
         Row::switch(
-            t!("settings-os-fullscreen"),
+            told("settings-os-fullscreen"),
             Switch::new("os-fullscreen", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_os_fullscreen(!on, cx));

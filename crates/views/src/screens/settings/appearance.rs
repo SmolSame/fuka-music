@@ -15,7 +15,7 @@ use ui::{
 };
 
 use super::Row;
-use super::rows::{Announced as _, Stepper, grid};
+use super::rows::{Announced as _, Stepper, grid, told};
 use super::{Group, SettingsView, Slot, TYPEFACES};
 use crate::shared::popups::matches_query;
 use crate::shared::row_button::RowButton as _;
@@ -289,7 +289,7 @@ impl SettingsView {
             }));
 
         Row::new(
-            t!("settings-blur-title"),
+            told("settings-blur-title"),
             div()
                 .flex()
                 .items_center()
@@ -336,7 +336,7 @@ impl SettingsView {
             .child(ui::Separator::vertical().h(theme.metrics.control_small * SEPARATOR))
             .child(typeface);
 
-        Row::new(t!("settings-typeface"), actions).into_any_element()
+        Row::new(told("settings-typeface"), actions).into_any_element()
     }
 
     /// One card per icon pack, its thumbnail drawn with five of the pack's own glyphs.
@@ -449,7 +449,7 @@ impl SettingsView {
             })
             .child(choose);
 
-        Row::new(t!("settings-background-image"), control).into_any_element()
+        Row::new(told("settings-background-image"), control).into_any_element()
     }
 
     /// Asks for an image file and lays it behind the window once it decodes. A file that does
@@ -560,7 +560,7 @@ impl SettingsView {
                     .text_right(),
             );
 
-        Row::new(t!("settings-opacity"), control).into_any_element()
+        Row::new(told("settings-opacity"), control).into_any_element()
     }
 
     pub(super) fn community_themes_row(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -585,7 +585,7 @@ impl SettingsView {
         let look = self.look(cx);
 
         Row::switch(
-            t!("settings-adaptive"),
+            told("settings-adaptive"),
             Switch::new("adaptive-theme", on).on_click(cx.listener(move |this, _, _, cx| {
                 let adaptive = !on;
                 let reset = adaptive && !neutral;
@@ -638,7 +638,7 @@ impl SettingsView {
         )
         .flex_none();
 
-        Row::tabs(t!("settings-row-size"), choices).into_any_element()
+        Row::tabs(told("settings-row-size"), choices).into_any_element()
     }
 
     /// The way into the customize page, where the bars are arranged.
@@ -655,7 +655,7 @@ impl SettingsView {
         let enabled = self.settings.read(cx).server_side_decorations();
 
         Row::switch(
-            t!("settings-server-side-decorations"),
+            told("settings-server-side-decorations"),
             Switch::new("server-side-decorations", enabled).on_click(cx.listener(
                 move |this, _, window, cx| {
                     let decorations = this.settings.update(cx, |settings, cx| {
@@ -674,7 +674,7 @@ impl SettingsView {
         let on = self.settings.read(cx).window_controls();
 
         Row::switch(
-            t!("settings-window-controls"),
+            told("settings-window-controls"),
             Switch::new("window-controls", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_window_controls(!on, cx));
@@ -725,7 +725,7 @@ impl SettingsView {
         .flex_none()
         .when(!shown, |bar| bar.opacity(0.4));
 
-        super::Row::tabs(t!("settings-controls-side"), sides)
+        super::Row::tabs(told("settings-controls-side"), sides)
             .disabled(!shown)
             .into_any_element()
     }
@@ -746,7 +746,7 @@ impl SettingsView {
         )
         .flex_none();
 
-        Row::tabs(t!("settings-motion"), choices).into_any_element()
+        Row::tabs(told("settings-motion"), choices).into_any_element()
     }
 
     pub(super) fn pace_row(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -765,7 +765,7 @@ impl SettingsView {
         )
         .flex_none();
 
-        Row::tabs(t!("settings-pace"), choices).into_any_element()
+        Row::tabs(told("settings-pace"), choices).into_any_element()
     }
 }
 

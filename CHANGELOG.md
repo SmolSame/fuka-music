@@ -7,9 +7,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A gear beside the account button opens the settings.
+- Every setting says under its name what it does and when to turn it off.
+- The welcome screen and the list of services say that Spotify needs Premium and that YouTube Music is free. When Spotify refuses to play, one button goes over to YouTube Music.
+
+### Changed
+
+- The buttons along the top of the window, the ones of a playlist page included, are larger and drawn in full ink.
+- Crossfade is on from the start, at 5 seconds. Settings → Playback turns it off.
+
 ### Fixed
 
 - Windows starts Fuka without the Visual C++ runtime installed.
+- A page that fails to load writes the reason in the log.
 
 ## [1.0.0] - 2026-12-16
 

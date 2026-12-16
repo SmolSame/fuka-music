@@ -4810,9 +4810,21 @@ impl Playback {
                  will play until the account changes"
             );
         }
-        let toast = Toast::new(Outcome::Failed, "toast-plan-refused")
-            .name(provider)
-            .visit("toast-plan-upgrade", upgrade);
+        let toast = Toast::new(Outcome::Failed, "toast-plan-refused").name(provider);
+        // the free service leads, since it is what plays without paying for anything
+        let toast = match self.session.read(cx).free_choice() {
+            Some(_) => {
+                let session = self.session.downgrade();
+                toast
+                    .action("toast-plan-free", move |cx| {
+                        session
+                            .update(cx, |session, cx| session.listen_free(cx))
+                            .ok();
+                    })
+                    .cancel("toast-plan-upgrade", move |cx| cx.open_url(upgrade))
+            }
+            None => toast.visit("toast-plan-upgrade", upgrade),
+        };
         Toasts::post(toast, cx);
         cx.notify();
     }

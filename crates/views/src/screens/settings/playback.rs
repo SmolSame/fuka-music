@@ -11,7 +11,7 @@ use state::{CROSSFADE_LEAST, CROSSFADE_MOST, CdmState, Shelf, Sleep, SoloistStat
 use ui::{ActiveTheme as _, Button, Label, MenuItem, OptionCard, Picker, Scrubber, Switch, Text};
 
 use super::Row;
-use super::rows::{Announced as _, Stepper, grid};
+use super::rows::{Announced as _, Stepper, grid, told};
 use super::{Group, SettingsView, Slot};
 use crate::shared::confirm::{Confirm, Kind};
 
@@ -78,7 +78,7 @@ impl SettingsView {
         let on = self.playback.read(cx).normalisation();
 
         Row::switch(
-            t!("settings-normalisation"),
+            told("settings-normalisation"),
             Switch::new("normalisation", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.playback
                     .update(cx, |playback, cx| playback.set_normalisation(!on, cx));
@@ -91,7 +91,7 @@ impl SettingsView {
         let on = self.playback.read(cx).gapless();
 
         Row::switch(
-            t!("settings-gapless"),
+            told("settings-gapless"),
             Switch::new("gapless", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.playback
                     .update(cx, |playback, cx| playback.set_gapless(!on, cx));
@@ -147,7 +147,7 @@ impl SettingsView {
             .gap_3()
             .when(on, |control| control.child(length))
             .child(switch);
-        Row::new(t!("settings-crossfade"), control)
+        Row::new(told("settings-crossfade"), control)
             .when(held, |row| row.status(t!("settings-crossfade-held")))
             .into_any_element()
     }
@@ -155,7 +155,7 @@ impl SettingsView {
     pub(super) fn sponsorblock_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.read(cx).sponsorblock();
         Row::switch(
-            t!("settings-sponsorblock"),
+            told("settings-sponsorblock"),
             Switch::new("sponsorblock", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_sponsorblock(!on, cx));
@@ -167,7 +167,7 @@ impl SettingsView {
     pub(super) fn skip_ai_music_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.read(cx).skip_ai_music();
         Row::switch(
-            t!("settings-skip-ai-music"),
+            told("settings-skip-ai-music"),
             Switch::new("skip-ai-music", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_skip_ai_music(!on, cx));
@@ -183,7 +183,7 @@ impl SettingsView {
         let unavailable = self.soloist_plays(cx);
 
         Row::switch(
-            t!("settings-keep-tracks"),
+            told("settings-keep-tracks"),
             Switch::new("keep-tracks", on)
                 .disabled(unavailable)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -248,7 +248,7 @@ impl SettingsView {
                     ),
             );
 
-        Row::new(t!("settings-cache-size"), control).into_any_element()
+        Row::new(told("settings-cache-size"), control).into_any_element()
     }
 
     /// The stream level of a service that streams every track at one level, stated rather than
@@ -326,7 +326,7 @@ impl SettingsView {
         )
         .flex_none();
 
-        Row::tabs(t!("settings-stream-format"), formats).into_any_element()
+        Row::tabs(told("settings-stream-format"), formats).into_any_element()
     }
 
     pub(super) fn stream_bitrate_row(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -367,14 +367,14 @@ impl SettingsView {
                 }),
         );
 
-        Row::picker(t!("settings-stream-bitrate"), picker).into_any_element()
+        Row::picker(told("settings-stream-bitrate"), picker).into_any_element()
     }
 
     pub(super) fn stay_awake_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.read(cx).stay_awake();
 
         Row::switch(
-            t!("settings-stay-awake"),
+            told("settings-stay-awake"),
             Switch::new("stay-awake", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_stay_awake(!on, cx));
@@ -437,7 +437,7 @@ impl SettingsView {
                     ),
             );
 
-        Row::new(t!("settings-sleep"), control).into_any_element()
+        Row::new(told("settings-sleep"), control).into_any_element()
     }
 
     /// The Widevine module row, which only appears while the current provider is one whose

@@ -74,6 +74,7 @@ toast-soloist-remove-failed = Không thể xóa Soloist
 toast-sign-in-to-play = { $name } chỉ phát cho người nghe đã đăng nhập
 toast-plan-refused = { $name } chỉ phát nhạc với gói trả phí
 toast-plan-upgrade = Xem các gói
+toast-plan-free = Dùng YouTube Music
 toast-restore-failed = { $name } không thể đăng nhập lại, nên Fuka tiếp tục mà không có dịch vụ này
 toast-session-invalidated = Phiên { $name } của bạn đã bị vô hiệu hóa
 toast-sign-in = Đăng nhập

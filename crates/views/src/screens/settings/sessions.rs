@@ -5,6 +5,7 @@ use state::Sonora;
 use ui::{Button, Field, Form, Picker, Switch};
 
 use super::Row;
+use super::rows::told;
 use super::{Group, SettingsView, Slot};
 
 impl SettingsView {
@@ -21,7 +22,7 @@ impl SettingsView {
     pub(super) fn sessions_button_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.read(cx).sessions_button();
         Row::switch(
-            t!("settings-sessions-button"),
+            told("settings-sessions-button"),
             Switch::new("sessions-button", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_sessions_button(!on, cx));
@@ -33,7 +34,7 @@ impl SettingsView {
     pub(super) fn sessions_official_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.read(cx).sessions_official();
         Row::switch(
-            t!("settings-sessions-official"),
+            told("settings-sessions-official"),
             Switch::new("sessions-official", on).on_click(cx.listener(
                 move |this, _, window, cx| {
                     this.settings

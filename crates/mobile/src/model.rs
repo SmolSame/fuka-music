@@ -186,7 +186,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             autoplay: true,
-            crossfade_seconds: 0,
+            crossfade_seconds: 5,
             normalisation: true,
             wifi_quality: Quality::High,
             metered_quality: Quality::Normal,

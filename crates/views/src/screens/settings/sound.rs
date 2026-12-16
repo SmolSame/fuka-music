@@ -4,7 +4,7 @@ use i18n::t;
 use router::{Destination, navigate};
 use ui::{ActiveTheme as _, Button, Glowing as _, Label, Picker, Switch, Text};
 
-use super::rows::Stepper;
+use super::rows::{Stepper, told};
 use super::{Group, Row, SettingsView, Slot};
 use crate::shared::equalizer::sound_picker;
 
@@ -40,7 +40,7 @@ impl SettingsView {
     /// mark by the picker says the pick reaches local files only.
     pub(super) fn output_device_row(&self, cx: &App) -> AnyElement {
         let row = Row::new(
-            t!("settings-output-device"),
+            told("settings-output-device"),
             self.output_picker.clone().into_any_element(),
         );
         let shared = self.outputs.read(cx).others_follow();
@@ -139,7 +139,7 @@ impl SettingsView {
         };
 
         Row::new(
-            t!("settings-sample-rate"),
+            told("settings-sample-rate"),
             div()
                 .flex()
                 .items_center()
@@ -227,7 +227,7 @@ impl SettingsView {
         };
 
         Row::new(
-            t!("settings-buffer"),
+            told("settings-buffer"),
             div().flex().items_center().gap_2().child(buffer),
         )
         .into_any_element()

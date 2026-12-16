@@ -17,7 +17,35 @@ const DASH: Pixels = px(6.);
 const DASH_GAP: Pixels = px(4.);
 const DASH_WIDTH: Pixels = px(1.);
 
-/// A setting label and control with optional hints, warning and live status.
+/// What a setting is called, with what it does for the listener under it.
+pub(crate) struct Titled {
+    title: SharedString,
+    detail: Option<SharedString>,
+}
+
+impl From<SharedString> for Titled {
+    fn from(title: SharedString) -> Self {
+        Self {
+            title,
+            detail: None,
+        }
+    }
+}
+
+/// The setting under the Fluent key `key`, explained by the key's own `-detail`.
+pub(super) fn told(key: &str) -> Titled {
+    told_by(key, &format!("{key}-detail"))
+}
+
+/// The setting under the Fluent key `key`, explained by `detail`.
+pub(super) fn told_by(key: &str, detail: &str) -> Titled {
+    Titled {
+        title: i18n::lookup(key, None),
+        detail: Some(i18n::lookup(detail, None)),
+    }
+}
+
+/// A setting label and control with an explanation, a warning and live status.
 /// The caller names and disables the control separately from the label.
 #[derive(IntoElement)]
 pub(crate) struct Row {
@@ -31,10 +59,11 @@ pub(crate) struct Row {
 }
 
 impl Row {
-    pub(crate) fn new(title: SharedString, control: impl IntoElement) -> Self {
+    pub(crate) fn new(titled: impl Into<Titled>, control: impl IntoElement) -> Self {
+        let Titled { title, detail } = titled.into();
         Self {
             title,
-            detail: None,
+            detail,
             warning: None,
             status: None,
             control: control.into_any_element(),
@@ -45,19 +74,24 @@ impl Row {
 
     /// A row that turns its setting on and off with `switch`, which screen readers hear by the
     /// row's title.
-    pub(crate) fn switch(title: SharedString, switch: Switch) -> Self {
-        let switch = switch.name(title.clone());
-        Self::new(title, switch)
+    pub(crate) fn switch(titled: impl Into<Titled>, switch: Switch) -> Self {
+        let titled = titled.into();
+        let switch = switch.name(titled.title.clone());
+        Self::new(titled, switch)
     }
 
     /// A picker named for the setting it changes.
-    pub(crate) fn picker(title: SharedString, picker: Picker) -> Self {
-        Self::new(title.clone(), picker.name(title))
+    pub(crate) fn picker(titled: impl Into<Titled>, picker: Picker) -> Self {
+        let titled = titled.into();
+        let picker = picker.name(titled.title.clone());
+        Self::new(titled, picker)
     }
 
     /// A segmented choice named for the setting it changes.
-    pub(crate) fn tabs(title: SharedString, tabs: TabBar) -> Self {
-        Self::new(title.clone(), tabs.name(title))
+    pub(crate) fn tabs(titled: impl Into<Titled>, tabs: TabBar) -> Self {
+        let titled = titled.into();
+        let tabs = tabs.name(titled.title.clone());
+        Self::new(titled, tabs)
     }
 
     /// Lets the control give up width before the label does, for a text field that still works
@@ -67,7 +101,8 @@ impl Row {
         self
     }
 
-    /// Puts an explanation of the setting behind an info mark after the label.
+    /// Says what the setting does in muted text under the label, in place of what came with the
+    /// title.
     pub(crate) fn detail(mut self, detail: SharedString) -> Self {
         self.detail = Some(detail);
         self
@@ -117,12 +152,19 @@ impl RenderOnce for Row {
             yielding,
         } = self;
         let theme = *cx.theme();
-        let info = detail.map(|detail| {
-            ui::Hint::new(
-                SharedString::from(format!("settings-row-detail-{title}")),
-                detail,
-            )
-        });
+        // the explanation is on the page rather than behind a mark, since a listener who does not
+        // know what a setting is for does not know to look for one either
+        let words = |part: &str, text: SharedString| {
+            div()
+                .id(SharedString::from(format!("settings-row-{part}-{title}")))
+                .role(Role::Paragraph)
+                .aria_label(text.clone())
+                .pr_8()
+                .text_size(theme.text(ui::Text::Small))
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+        let explained = detail.is_some();
         let warning = warning.map(|warning| {
             ui::Hint::new(
                 SharedString::from(format!("settings-row-warning-{title}")),
@@ -137,6 +179,7 @@ impl RenderOnce for Row {
             .justify_between()
             .gap_4()
             .min_h(theme.metrics.list_row)
+            .when(explained, |this| this.py_2())
             .when(disabled, |this| this.text_color(theme.muted_foreground))
             .child(
                 div()
@@ -148,29 +191,15 @@ impl RenderOnce for Row {
                     .flex_col()
                     .gap_1()
                     .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1p5()
-                            .min_w_0()
-                            .child(
-                                Label::new(title.clone())
-                                    .spoken(SharedString::from(format!("settings-row-{title}")))
-                                    .min_w_0()
-                                    .truncate(),
-                            )
-                            .children(info),
+                        div().flex().items_center().gap_1p5().min_w_0().child(
+                            Label::new(title.clone())
+                                .spoken(SharedString::from(format!("settings-row-{title}")))
+                                .min_w_0()
+                                .truncate(),
+                        ),
                     )
-                    .children(status.map(|status| {
-                        div()
-                            .id(SharedString::from(format!("settings-row-status-{title}")))
-                            .role(Role::Paragraph)
-                            .aria_label(status.clone())
-                            .pr_8()
-                            .text_size(theme.text(ui::Text::Small))
-                            .text_color(theme.muted_foreground)
-                            .child(status)
-                    })),
+                    .children(detail.map(|detail| words("detail", detail)))
+                    .children(status.map(|status| words("status", status))),
             )
             .child(
                 div()

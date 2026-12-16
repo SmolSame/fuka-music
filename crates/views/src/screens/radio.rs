@@ -468,7 +468,7 @@ impl Tooled for RadioView {
                 Button::new("new-station")
                     .icon("icons/plus.svg")
                     .tooltip("station-create")
-                    .small()
+                    .bar()
                     .ghost()
                     .on_click(|_, window, cx| StationEditor::open(StationEdit::Create, window, cx)),
             ),

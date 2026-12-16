@@ -6,6 +6,7 @@ use state::Source;
 use ui::{MenuItem, Picker, Switch};
 
 use super::Row;
+use super::rows::told;
 use super::{Group, LANGUAGES, SettingsView, Slot};
 use crate::shared::popups::matches_query;
 
@@ -46,7 +47,7 @@ impl SettingsView {
                     }))
             }));
 
-        Row::picker(t!("settings-startup"), picker).into_any_element()
+        Row::picker(told("settings-startup"), picker).into_any_element()
     }
 
     pub(super) fn provider_row(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -128,7 +129,7 @@ impl SettingsView {
             ));
         }
 
-        Row::picker(t!("settings-provider"), picker).into_any_element()
+        Row::picker(told("settings-provider"), picker).into_any_element()
     }
 
     pub(super) fn language_row(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -186,14 +187,14 @@ impl SettingsView {
             cx,
         );
 
-        Row::new(t!("settings-language"), picker).into_any_element()
+        Row::new(told("settings-language"), picker).into_any_element()
     }
 
     pub(super) fn adaptive_menu_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.settings.read(cx).adaptive_menu();
 
         Row::switch(
-            t!("settings-adaptive-menu"),
+            told("settings-adaptive-menu"),
             Switch::new("adaptive-menu", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_adaptive_menu(!on, cx));
@@ -206,7 +207,7 @@ impl SettingsView {
         let on = self.settings.read(cx).launch_at_login();
 
         Row::switch(
-            t!("settings-launch-at-login"),
+            told("settings-launch-at-login"),
             Switch::new("launch-at-login", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_launch_at_login(!on, cx));
@@ -219,7 +220,7 @@ impl SettingsView {
         let on = self.settings.read(cx).close_to_tray();
 
         Row::switch(
-            t!("settings-close-to-tray"),
+            told("settings-close-to-tray"),
             Switch::new("close-to-tray", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_close_to_tray(!on, cx));
@@ -232,7 +233,7 @@ impl SettingsView {
         let on = self.settings.read(cx).tray_icon();
 
         Row::switch(
-            t!("settings-tray-icon"),
+            told("settings-tray-icon"),
             Switch::new("tray-icon", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_tray_icon(!on, cx));
@@ -245,7 +246,7 @@ impl SettingsView {
         let on = self.settings.read(cx).now_playing_on_file_open();
 
         Row::switch(
-            t!("settings-now-playing-on-file-open"),
+            told("settings-now-playing-on-file-open"),
             Switch::new("now-playing-on-file-open", on).on_click(cx.listener(
                 move |this, _, _, cx| {
                     this.settings.update(cx, |settings, cx| {
@@ -261,7 +262,7 @@ impl SettingsView {
         let on = self.settings.read(cx).taskbar_progress();
 
         Row::switch(
-            t!("settings-taskbar-progress"),
+            told("settings-taskbar-progress"),
             Switch::new("taskbar-progress", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_taskbar_progress(!on, cx));

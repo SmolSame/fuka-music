@@ -1075,7 +1075,7 @@ impl Default for Playback {
         Self {
             normalisation: false,
             gapless: true,
-            crossfade: false,
+            crossfade: true,
             crossfade_seconds: CROSSFADE_DEFAULT,
             sponsorblock: false,
             skip_ai_music: false,

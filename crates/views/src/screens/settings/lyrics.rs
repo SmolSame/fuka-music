@@ -16,7 +16,7 @@ use crate::shared::format::percent;
 use crate::shared::row_button::RowButton as _;
 
 use super::Row;
-use super::rows::Stepper;
+use super::rows::{Stepper, told};
 use super::{Group, SettingsView, Slot};
 
 /// A lyrics source being dragged within the priority list. It draws as a chip under the cursor
@@ -53,7 +53,7 @@ impl SettingsView {
         let on = self.settings.read(cx).lyrics_enabled();
 
         Row::switch(
-            t!("settings-lyrics"),
+            told("settings-lyrics"),
             Switch::new("lyrics-enabled", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_lyrics_enabled(!on, cx));
@@ -73,7 +73,7 @@ impl SettingsView {
         let on = self.settings.read(cx).lyrics_word_synced_first();
 
         Row::switch(
-            t!("settings-lyrics-word-synced-first"),
+            told("settings-lyrics-word-synced-first"),
             Switch::new("lyrics-word-synced-first", on).on_click(cx.listener(
                 move |this, _, _, cx| {
                     this.settings.update(cx, |settings, cx| {
@@ -153,7 +153,7 @@ impl SettingsView {
         let on = self.settings.read(cx).lyrics_for_local_files();
 
         Row::switch(
-            t!("settings-lyrics-for-local-files"),
+            told("settings-lyrics-for-local-files"),
             Switch::new("lyrics-for-local-files", on).on_click(cx.listener(
                 move |this, _, _, cx| {
                     this.settings.update(cx, |settings, cx| {
@@ -369,7 +369,7 @@ impl SettingsView {
         let on = self.settings.read(cx).karaoke_lyrics();
 
         Row::switch(
-            t!("settings-karaoke-lyrics"),
+            told("settings-karaoke-lyrics"),
             Switch::new("karaoke-lyrics", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_karaoke_lyrics(!on, cx));
@@ -382,7 +382,7 @@ impl SettingsView {
         let on = self.settings.read(cx).blur_lyrics();
 
         Row::switch(
-            t!("settings-blur-lyrics"),
+            told("settings-blur-lyrics"),
             Switch::new("blur-lyrics", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_blur_lyrics(!on, cx));
@@ -395,7 +395,7 @@ impl SettingsView {
         let on = self.settings.read(cx).scroll_plain_lyrics();
 
         Row::switch(
-            t!("settings-scroll-plain-lyrics"),
+            told("settings-scroll-plain-lyrics"),
             Switch::new("scroll-plain-lyrics", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_scroll_plain_lyrics(!on, cx));
@@ -441,7 +441,7 @@ impl SettingsView {
                     })),
             );
 
-        Row::new(t!("settings-romanized-lyrics"), action).into_any_element()
+        Row::new(told("settings-romanized-lyrics"), action).into_any_element()
     }
 }
 

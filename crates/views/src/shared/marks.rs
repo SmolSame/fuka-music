@@ -115,6 +115,16 @@ impl ProviderMark {
             _ => None,
         }
     }
+
+    /// What listening there takes, said before a sign-in rather than after the first song is
+    /// refused. `None` for a service that says so itself.
+    pub(crate) fn terms(self) -> Option<SharedString> {
+        match self {
+            Self::Spotify => Some(t!("provider-needs-premium")),
+            Self::YouTube => Some(t!("provider-free")),
+            _ => None,
+        }
+    }
 }
 
 impl ScrobblerMark {

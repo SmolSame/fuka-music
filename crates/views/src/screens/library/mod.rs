@@ -1414,7 +1414,7 @@ impl Tooled for LibraryView {
             Button::new("new-playlist")
                 .icon("icons/plus.svg")
                 .tooltip("menu-new-playlist")
-                .small()
+                .bar()
                 .ghost()
                 .on_click(move |_, window, cx| {
                     created

@@ -310,7 +310,7 @@ impl TitleBar {
             .child(
                 Button::new("sidebar-right-toggle")
                     .ghost()
-                    .small()
+                    .bar()
                     .icon(match open {
                         true => "icons/panel-right-close.svg",
                         false => "icons/panel-right-open.svg",
@@ -464,6 +464,7 @@ impl TitleBar {
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 Picker::icon("account", &self.popovers, "icons/circle-user-round.svg")
+                    .bar()
                     .tooltip("tool-account")
                     .name(t!("tool-account"))
                     .width(match submenus {
@@ -490,6 +491,40 @@ impl TitleBar {
             )
     }
 
+    /// The gear that opens Settings. It always stands beside the account, unless the listener has
+    /// put the Settings item somewhere on this bar, which would show it twice.
+    fn gear(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        let held = Sonora::global(cx)
+            .settings
+            .read(cx)
+            .panels()
+            .find(Item::Settings);
+        if matches!(
+            held,
+            Some((Slot::TitleStart | Slot::TitleCenter | Slot::TitleEnd, _))
+        ) {
+            return None;
+        }
+        let open = matches!(self.navigation.read(cx).current(), Destination::Settings(_));
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .occlude()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    Button::new("title-settings")
+                        .ghost()
+                        .bar()
+                        .icon("icons/settings.svg")
+                        .tooltip("nav-settings")
+                        .selected(open)
+                        .on_click(|_, _, cx| open_settings(cx)),
+                ),
+        )
+    }
+
     /// The thin upright rule that sets the account and sidebar segment apart from the controls
     /// of the current screen.
     fn segment_rule(cx: &App) -> impl IntoElement {
@@ -498,7 +533,7 @@ impl TitleBar {
         div()
             .flex_none()
             .w(SEGMENT_RULE)
-            .h(theme.metrics.control_small / 2.)
+            .h(theme.metrics.control_bar / 2.)
             .mx_1()
             .bg(theme.border)
     }
@@ -519,7 +554,7 @@ impl TitleBar {
                 Button::new("sidebar-toggle")
                     .ghost()
                     .flex()
-                    .small()
+                    .bar()
                     .icon(icon)
                     .tooltip("nav-sidebar")
                     .aria_expanded(self.options.sidebar_open)
@@ -691,7 +726,11 @@ impl Render for TitleBar {
                         .pr_3()
                         // The end slot stands right beside the account button, past the rule after
                         // the current screen's controls, so it stays put as they come and go.
-                        .when(navigation, |this| this.child(end).child(self.account(cx)))
+                        .when(navigation, |this| {
+                            this.child(end)
+                                .children(self.gear(cx))
+                                .child(self.account(cx))
+                        })
                         .when_some(sidebar_right, |this, open| {
                             this.child(self.lyrics_toggle(open, cx))
                         }),
@@ -933,7 +972,7 @@ impl Element for Centred {
     ) {
         panels::centre_room(bounds.size.width, window, cx);
         let laid = window.layout_bounds(*child);
-        let inset = panels::centre_inset(window, cx);
+        let inset = panels::centre_inset(cx);
         let middle = window.pixel_snap((window.viewport_size().width - laid.size.width) / 2.);
         let first = bounds.left() + inset;
         let last = (bounds.right() - laid.size.width - inset).max(first);

@@ -164,7 +164,7 @@ impl Slots {
         // frame, so its slot learns how wide it is before folding.
         let width = match (measured.get(), shown) {
             (Some(width), _) => width,
-            (None, true) => cx.theme().metrics.control_small,
+            (None, true) => cx.theme().metrics.control_bar,
             (None, false) => return Some(slot.child(inner).into_any_element()),
         };
 

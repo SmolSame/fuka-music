@@ -1,10 +1,10 @@
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Context};
-use i18n::t;
 use state::{ConnectName, Sonora};
 use ui::{Field, Form, MenuItem, Picker, Switch};
 
 use super::Row;
+use super::rows::told;
 use super::{Group, SettingsView, Slot};
 
 const CONNECT_NAME: &str = "spotify-connect-name";
@@ -43,9 +43,9 @@ impl SettingsView {
         let on = self.settings.read(cx).spotify_connect();
 
         let label = match () {
-            () if jellyfin(cx) => t!("settings-jellyfin-remote"),
-            () if youtube(cx) => t!("settings-youtube-cast"),
-            () => t!("settings-spotify-connect"),
+            () if jellyfin(cx) => told("settings-jellyfin-remote"),
+            () if youtube(cx) => told("settings-youtube-cast"),
+            () => told("settings-spotify-connect"),
         };
         Row::switch(
             label,
@@ -80,12 +80,12 @@ impl SettingsView {
                 }))
         }));
 
-        Row::picker(t!("settings-spotify-connect-name"), picker).into_any_element()
+        Row::picker(told("settings-spotify-connect-name"), picker).into_any_element()
     }
 
     pub(super) fn spotify_connect_custom_row(&self, cx: &App) -> AnyElement {
         Row::new(
-            t!("settings-spotify-connect-custom"),
+            told("settings-spotify-connect-custom"),
             Form::new("settings-spotify-connect-form")
                 .w(Picker::WIDE)
                 .field(Field::new(&self.connect_name, cx)),

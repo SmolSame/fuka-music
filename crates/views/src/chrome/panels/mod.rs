@@ -586,7 +586,11 @@ impl Shape {
             Self::Icon => Pose {
                 size,
                 radius: theme.radius,
-                icon: ICON,
+                // the title bar's buttons stand taller than any other bar's, round a larger icon
+                icon: match size.height >= theme.metrics.control_bar {
+                    true => ui::BAR_ICON,
+                    false => ICON,
+                },
                 centre: point(size.width / 2., middle),
                 beside: 0.,
                 below: 0.,
@@ -890,7 +894,7 @@ impl Lift {
                         },
                         ..gap
                             .shape
-                            .pose(held_size(gap, window, cx), cx)
+                            .pose(held_size(gap, cx), cx)
                             .inked(ink(self.item, gap.slot, cx))
                     },
                     Some(gap.slot),
@@ -918,11 +922,7 @@ impl Lift {
         };
         let pose = self.morph.follow(target, SHRINK, window, cx);
         let pose = match over {
-            Some(gap) => {
-                self.morph
-                    .at_least(pose, gap.slot, held_size(gap, window, cx))
-                    .0
-            }
+            Some(gap) => self.morph.at_least(pose, gap.slot, held_size(gap, cx)).0,
             None => pose,
         };
         let fill_colour = self.tint.follow(target_tint, tinting, window, cx);
@@ -1126,8 +1126,8 @@ pub(crate) fn field_width(cx: &App) -> Pixels {
 
 /// The room a slot leaves around a field it holds while the bars are arranged: as much as there
 /// is between the field and the slot's edge above and below it.
-fn field_ring(slot: Slot, window: &Window, cx: &App) -> Pixels {
-    ((item_size(slot, window, cx).height - cx.theme().metrics.control_small) / 2.).max(Pixels::ZERO)
+fn field_ring(slot: Slot, cx: &App) -> Pixels {
+    ((item_size(slot, cx).height - cx.theme().metrics.control_small) / 2.).max(Pixels::ZERO)
 }
 
 /// Notes `room`, the width the title bar's centre slot lays out its items in, so a field drawn
@@ -1135,7 +1135,7 @@ fn field_ring(slot: Slot, window: &Window, cx: &App) -> Pixels {
 /// slot keeps around it. A change asks for another frame while they are arranged, since the field
 /// already drew with the old width.
 pub(crate) fn centre_room(room: Pixels, window: &mut Window, cx: &mut App) {
-    let room = room - field_ring(Slot::TitleCenter, window, cx) * 2.;
+    let room = room - field_ring(Slot::TitleCenter, cx) * 2.;
     let changed = cx.default_global::<CentreRoom>().0.replace(Some(room)) != Some(room);
     if changed && tiled(cx) {
         window.refresh();
@@ -1145,11 +1145,11 @@ pub(crate) fn centre_room(room: Pixels, window: &mut Window, cx: &mut App) {
 /// How far the ground of the title bar's centre slot reaches past it on either side right now,
 /// as the ring it keeps around a field eases in and out. The title bar keeps that much room
 /// beside the slot, so the ring never runs over its neighbours.
-pub(crate) fn centre_inset(window: &Window, cx: &App) -> Pixels {
+pub(crate) fn centre_inset(cx: &App) -> Pixels {
     let ringed = Arranging::read(cx).map_or(0., |this| {
         this.rings.borrow()[Slot::TitleCenter as usize].position()
     });
-    field_ring(Slot::TitleCenter, window, cx) * ringed * revealed(cx)
+    field_ring(Slot::TitleCenter, cx) * ringed * revealed(cx)
 }
 
 /// How wide a field draws in `slot` while the bars are arranged: as wide as a bar draws one, or
@@ -1219,7 +1219,7 @@ pub(crate) fn face(item: Item, slot: Slot, variant: Variant, id: SharedString, c
             .label(i18n::lookup(key, None)),
         (false, Variant::Compact) => match slot {
             Slot::Player => Button::new(id).ghost().small().icon(glyph),
-            _ => Button::new(id).ghost().icon(glyph).size_8().px_0(),
+            _ => Button::new(id).ghost().bar().icon(glyph),
         },
     };
     let button = match (slot, variant) {
@@ -1375,7 +1375,7 @@ pub(crate) fn frame(slot: Slot, base: Stateful<Div>, window: &Window, cx: &App) 
     let safe = theme.metrics.pad * SAFE;
     let bar_inside = theme.metrics.pad * BAR_INSIDE;
     let bar_near = theme.metrics.pad * BAR_NEAR;
-    let item = item_size(slot, window, cx);
+    let item = item_size(slot, cx);
     // A field is shorter than the slot's buttons, so a slot holding one reaches its ground as
     // far beside it as above and below, and rounds it about the field's own corners. The ring
     // eases in and out as the field comes and goes. It lies outside the slot rather than
@@ -1399,7 +1399,7 @@ pub(crate) fn frame(slot: Slot, base: Stateful<Div>, window: &Window, cx: &App) 
         }
         spring.follow(target, FIELD_MOTION, MORPH_REST, window, cx)
     });
-    let ring = field_ring(slot, window, cx) * ringed;
+    let ring = field_ring(slot, cx) * ringed;
     let radius = theme.radius + ring;
     let beside = ring * shown;
     // The ground and its outline lie over the slot rather than around it, so they never move
@@ -1602,7 +1602,7 @@ pub(crate) fn tiles(slot: Slot, variant: Variant, window: &Window, cx: &App) -> 
     });
     // A slot alone with its gap or opening grows from an empty slot's size, so an item of another
     // size fills it or leaves it without a step.
-    let empty = axis_size(slot, item_size(slot, window, cx));
+    let empty = axis_size(slot, item_size(slot, cx));
     let span = |open: f32, full: Size<Pixels>| {
         let unit = axis_size(slot, full);
         match alone {
@@ -1666,15 +1666,8 @@ pub(crate) fn tiles(slot: Slot, variant: Variant, window: &Window, cx: &App) -> 
                             (whole - before, before)
                         }
                     };
-                    let wrapped = opening_element(
-                        item,
-                        (slot, variant),
-                        full,
-                        size_along,
-                        element,
-                        window,
-                        cx,
-                    );
+                    let wrapped =
+                        opening_element(item, (slot, variant), full, size_along, element, cx);
                     (wrapped, margin)
                 } else {
                     let margin = match place {
@@ -1909,7 +1902,7 @@ fn step_gap(
         return (0., Size::default(), true);
     };
     let guess = held.map_or_else(
-        || item_size(slot, window, cx),
+        || item_size(slot, cx),
         |item| expected_size(item, slot, window, cx),
     );
     let shape = held.map_or_else(|| Shape::of(variant), |item| shape_in(item, slot, variant));
@@ -1917,7 +1910,7 @@ fn step_gap(
     let entry = &mut all[slot as usize];
     // An empty slot is as large as one button already, so a button fills it at once, while an item
     // of another size opens it from there.
-    let fills = alone && held.is_some() && guess == item_size(slot, window, cx);
+    let fills = alone && held.is_some() && guess == item_size(slot, cx);
     let kept = entry.get_or_insert(Gap {
         open: Sprung::at(match fills {
             true => 1.,
@@ -2045,13 +2038,12 @@ fn opening_element(
     full: Size<Pixels>,
     size_along: Pixels,
     tile: AnyElement,
-    window: &Window,
     cx: &App,
 ) -> AnyElement {
     let landing = Arranging::read(cx).map(|this| this.landing.clone());
     let shape = shape_in(item, slot, variant);
     let bright = ink(item, slot, cx);
-    let button = item_size(slot, window, cx);
+    let button = item_size(slot, cx);
     let drawn = opened(slot, full, size_along, button);
     let track = landing.map(|landing| {
         canvas(
@@ -2130,8 +2122,8 @@ fn opened(slot: Slot, full: Size<Pixels>, along: Pixels, button: Size<Pixels>) -
 
 /// How large the held item draws over `gap`: as large as the hole has opened, as a slot alone
 /// with its hole spans it.
-fn held_size(gap: Gap, window: &Window, cx: &App) -> Size<Pixels> {
-    let button = item_size(gap.slot, window, cx);
+fn held_size(gap: Gap, cx: &App) -> Size<Pixels> {
+    let button = item_size(gap.slot, cx);
     let unit = axis_size(gap.slot, gap.bounds.size);
     let empty = axis_size(gap.slot, button);
     let along = empty + (unit - empty) * gap.open.position().clamp(0., 1.);
@@ -2141,14 +2133,12 @@ fn held_size(gap: Gap, window: &Window, cx: &App) -> Size<Pixels> {
 fn expected_size(item: Item, slot: Slot, window: &Window, cx: &App) -> Size<Pixels> {
     let theme = cx.theme();
     match (item, slot.stacks()) {
-        (Item::Separator, true) => size(item_size(slot, window, cx).width, theme.metrics.pad),
-        (Item::Separator, false) => {
-            size(window.rem_size() * 0.5 + RULE, theme.metrics.control_small)
-        }
+        (Item::Separator, true) => size(item_size(slot, cx).width, theme.metrics.pad),
+        (Item::Separator, false) => size(window.rem_size() * 0.5 + RULE, theme.metrics.control_bar),
         _ if matches!(look(item, slot), Look::Field { .. }) => {
             size(field_width_in(slot, cx), theme.metrics.control_small)
         }
-        _ => item_size(slot, window, cx),
+        _ => item_size(slot, cx),
     }
 }
 
@@ -2487,13 +2477,13 @@ fn snap_icon_centre(mut pose: Pose, slot: Option<Slot>, window: &Window, cx: &Ap
 
 /// The size of the icon button `slot` draws, which an empty slot keeps so that the first item
 /// dropped in fills it without the slot changing size.
-fn item_size(slot: Slot, window: &Window, cx: &App) -> Size<Pixels> {
+fn item_size(slot: Slot, cx: &App) -> Size<Pixels> {
     let theme = cx.theme();
     match slot {
         Slot::Player => size(ui::SMALL_INSET * 2. + ICON, theme.metrics.control_small),
         _ if slot.stacks() => size(theme.metrics.control, theme.metrics.control),
         _ => {
-            let side = window.rem_size() * 2.;
+            let side = theme.metrics.control_bar;
             size(side, side)
         }
     }
@@ -2908,7 +2898,7 @@ fn release(window: &Window, cx: &mut App) {
     }
     // A button dropped alone into a slot already fills it, while anything else keeps opening it
     // from the empty slot's size.
-    let alone_fills = expected_size(item, slot, window, cx) == item_size(slot, window, cx);
+    let alone_fills = expected_size(item, slot, window, cx) == item_size(slot, cx);
     if (other_count > 0 || !alone_fills)
         && let Some(this) = Arranging::read(cx)
     {
