@@ -10,6 +10,17 @@ A native music player for YouTube Music, Spotify and the files on your computer,
 [Sonora](https://github.com/sonorahq/sonora).
 </div>
 
+<div align="center">
+  <img src="./.github/screenshots/album.webp" alt="An album page with synced lyrics beside it" width="100%">
+  <br>
+  <img src="./.github/screenshots/artist.webp" alt="The page of the artist Sơn Tùng M-TP" width="49.5%">
+  <img src="./.github/screenshots/home.webp" alt="The home page in Vietnamese with a light theme" width="49.5%">
+  <br>
+  <img src="./.github/screenshots/android-home.webp" alt="The Android app's home page" width="26%">
+  <img src="./.github/screenshots/android-player.webp" alt="The Android player, whose seek bar is the sound wave of the Fuka mark" width="26%">
+  <img src="./.github/screenshots/android-lyrics.webp" alt="Synced lyrics in the Android player" width="26%">
+</div>
+
 Fuka is a personal fork of Sonora. On top of what Sonora does, it adds:
 
 - **Spotify playlists without a Spotify account.** Paste a public link, or pick Spotify's data
@@ -29,8 +40,21 @@ and Sonora keeps its own.
 
 ## Installation
 
-There are no packages yet, so Fuka is built from source with the Rust toolchain named in
-`rust-toolchain.toml`, which [rustup](https://rustup.rs) installs by itself.
+Downloads are on the [releases page](https://github.com/SmolSame/fuka-music/releases):
+
+| | File | |
+| --- | --- | --- |
+| Linux | `fuka-*-x86_64.AppImage` | Make it executable and run it. It updates itself. |
+| Windows 10 and 11 | `Fuka-Setup.exe` | It updates itself. The `portable` file runs without installing, and does not. |
+| Android 10 and later | `fuka-*-android.apk` | A new version installs over the old one. |
+
+The Windows files are not signed, so SmartScreen warns about an unknown publisher. *More info* and
+then *Run anyway* starts them.
+
+## Building
+
+Fuka builds with the Rust toolchain named in `rust-toolchain.toml`, which
+[rustup](https://rustup.rs) installs by itself.
 
 ### Linux
 
