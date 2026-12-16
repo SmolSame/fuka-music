@@ -27,7 +27,7 @@ common-server-address = Adresa serveru
 common-api-key = API klíč
 common-not-now = Teď ne
 common-not-connected = Nepřipojeno
-common-sonora = Sonora
+common-sonora = Fuka
 common-more-count = +{ $count }
 option-variants = Varianty: { $name }
 table-sorted-ascending = Seřazeno vzestupně
@@ -114,7 +114,7 @@ downloads-cancel-all = Zrušit všechna stahování
 app-sign-out = Odhlásit se
 app-quit = Ukončit
 app-settings = Nastavení…
-app-hide = Skrýt Sonoru
+app-hide = Skrýt Fuku
 app-hide-others = Skrýt ostatní
 app-show-all = Zobrazit vše
 app-edit = Upravit
@@ -127,7 +127,7 @@ window-maximize = Maximalizovat
 window-restore = Obnovit
 
 # tray menu
-tray-show = Zobrazit Sonoru
+tray-show = Zobrazit Fuku
 tray-play = Přehrát
 tray-pause = Pozastavit
 
@@ -271,4 +271,4 @@ nav-return-top = Zpět nahoru
 
 # power
 wake-reason = Hraje hudba
-autostart-reason = Otevřít Sonoru po přihlášení
+autostart-reason = Otevřít Fuku po přihlášení

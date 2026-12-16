@@ -38,9 +38,9 @@ const UPLOAD_LIMITS: CoverLimits = CoverLimits {
 };
 /// MusicBrainz refuses a client that does not say who it is.
 const AGENT: &str = concat!(
-    "sonora/",
+    "fuka/",
     env!("CARGO_PKG_VERSION"),
-    " (https://github.com/sonorahq/sonora)"
+    " (https://github.com/SmolSame/fuka-music)"
 );
 
 /// Finds cover art by name in public catalogues that need no account and serve every image from

@@ -102,7 +102,7 @@ fn named_server() -> Option<cpal::Host> {
         return None;
     }
     let application = cpal::ApplicationInfo {
-        name: "Sonora".to_owned(),
+        name: "Fuka".to_owned(),
         icon_name: Some(icon_name().to_owned()),
     };
     let mut host = PulseAudioHost::with_application(application)
@@ -120,8 +120,8 @@ fn named_server() -> Option<cpal::Host> {
 /// The icon the desktop file names, which Flatpak renames to the app id.
 fn icon_name() -> &'static str {
     match std::path::Path::new("/.flatpak-info").exists() {
-        true => "io.github.nolight132.sonora",
-        false => "sonora",
+        true => "io.github.smolsame.fuka",
+        false => "fuka",
     }
 }
 
@@ -208,7 +208,7 @@ fn listen(heard: fn()) -> Result<()> {
         protocol::read_reply_message::<protocol::AuthReply>(&mut server, protocol::MAX_VERSION)?;
     let version = protocol::MAX_VERSION.min(auth.version);
     let mut props = protocol::Props::new();
-    props.set(protocol::Prop::ApplicationName, c"Sonora");
+    props.set(protocol::Prop::ApplicationName, c"Fuka");
     protocol::write_command_message(
         server.get_mut(),
         1,
@@ -328,7 +328,7 @@ fn client() -> Option<pulseaudio::Client> {
     if !is_server(&host()) {
         return None;
     }
-    let client = pulseaudio::Client::from_env(c"Sonora")
+    let client = pulseaudio::Client::from_env(c"Fuka")
         .inspect_err(|error| log::debug!("output: cannot reach the sound server: {error}"))
         .ok()?;
     *shared = Some(client.clone());

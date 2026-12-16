@@ -11,7 +11,7 @@ use state::Sonora;
 
 /// The name the window carries when nothing plays. It matches the title the window opens with,
 /// which is untranslated too.
-const APP_NAME: &str = "Sonora";
+const APP_NAME: &str = "Fuka";
 
 /// Holds the playback watch for the open window. Installing again for another window drops the
 /// old watch, so only the window on screen gets retitled.
@@ -104,7 +104,7 @@ mod tests {
 
     #[test]
     fn nothing_playing_shows_the_app_name() {
-        assert_eq!(title(None), "Sonora");
+        assert_eq!(title(None), "Fuka");
     }
 
     #[test]
@@ -130,7 +130,7 @@ mod tests {
         let song = track("Blue Monday", "New Order");
 
         assert!(last.change(Some(&song)).is_some());
-        assert_eq!(last.change(None).as_deref(), Some("Sonora"));
+        assert_eq!(last.change(None).as_deref(), Some("Fuka"));
         assert_eq!(last.change(None), None);
     }
 

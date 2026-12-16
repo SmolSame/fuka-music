@@ -70,7 +70,7 @@ toast-sleep-ended = Časovač usnutí skončil
 toast-radio-failed = Rádio pro { $name } se nepodařilo spustit
 toast-similar-failed = Ke skladbě { $name } se nepodařilo najít podobné skladby
 toast-open-failed = { $name } se nepodařilo otevřít
-toast-open-unsupported = { $name } není zvukový soubor, který Sonora umí přehrát
+toast-open-unsupported = { $name } není zvukový soubor, který Fuka umí přehrát
 toast-open-all-failed = { $count ->
     [one] { $count } soubor se nepodařilo otevřít
     [few] { $count } soubory se nepodařilo otevřít
@@ -86,7 +86,7 @@ toast-soloist-remove-failed = Soloist se nepodařilo odebrat
 toast-sign-in-to-play = { $name } lze streamovat jen po přihlášení
 toast-plan-refused = Služba { $name } přehrává hudbu jen s placeným předplatným
 toast-plan-upgrade = Zobrazit tarify
-toast-restore-failed = Službu { $name } se nepodařilo znovu přihlásit, a tak Sonora pokračovala bez ní
+toast-restore-failed = Službu { $name } se nepodařilo znovu přihlásit, a tak Fuka pokračovala bez ní
 toast-session-invalidated = Tvoje relace { $name } byla zneplatněna
 toast-sign-in = Přihlásit se
 toast-track-unplayable = { $name } se nepodařilo přehrát
@@ -208,13 +208,13 @@ toast-downloads-cancelled = { $count ->
 }
 toast-settings-broken = Oprav řádek { $name } v settings.toml, aby se změny uložily
 toast-tray-unavailable = Systémová lišta není k dispozici, ikonu nelze zobrazit
-toast-autostart-failed = Nepodařilo se změnit, zda se Sonora otevře po přihlášení
+toast-autostart-failed = Nepodařilo se změnit, zda se Fuka otevře po přihlášení
 toast-link-copied = Odkaz zkopírován
 toast-share-failed = Server nedokázal vytvořit odkaz ke sdílení
 toast-lyrics-copied = Text zkopírován
 toast-link-sign-in = Pro otevření tohoto odkazu se přihlas k { $name }
 toast-keybind-taken = { $name } už tuto zkratku nemá
-toast-link-unreadable = Tento odkaz Sonora neumí otevřít
+toast-link-unreadable = Tento odkaz Fuka neumí otevřít
 toast-theme-link-unreadable = Odkaz na motiv je poškozený nebo obsahuje něco jiného než motiv
 toast-theme-install-failed = { $name } nelze nainstalovat
 toast-theme-delete-failed = { $name } nelze smazat

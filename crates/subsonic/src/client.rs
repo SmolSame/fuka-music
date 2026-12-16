@@ -53,7 +53,7 @@ const SCOPE_PAGES: i32 = 100;
 /// it again, so albums added on the server show up without a restart.
 const SCOPE_TTL: Duration = Duration::from_secs(10 * 60);
 const API_VERSION: &str = "1.16.1";
-const CLIENT_NAME: &str = "sonora";
+const CLIENT_NAME: &str = "fuka";
 /// The first Navidrome that takes a playlist picture through its own API.
 const NAVIDROME_COVERS: (u32, u32) = (0, 61);
 /// The first Navidrome that keeps several libraries and reads every `musicFolderId` a request

@@ -21,7 +21,7 @@ const APP_ICON: &str = "brand/sonora.svg";
 /// How large a team member's avatar draws, as a share of a list thumbnail.
 const AVATAR: f32 = 1.2;
 const LICENSE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
-const SOURCE_URL: &str = "https://github.com/sonorahq/sonora";
+const SOURCE_URL: &str = "https://github.com/SmolSame/fuka-music";
 const CONTRIBUTORS_URL: &str = "https://github.com/sonorahq/sonora/graphs/contributors";
 const AI_URL: &str = "https://sonorahq.org/docs/ai";
 /// How many faces stand for the contributors outside the team.
@@ -260,9 +260,21 @@ impl SettingsView {
             .gap_5()
             .child(img(APP_ICON).size(tile).flex_none())
             .child(
-                Label::new(t!("common-sonora"))
-                    .title()
-                    .heading("settings-about-name", 2),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        Label::new(t!("common-sonora"))
+                            .title()
+                            .heading("settings-about-name", 2),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.muted_foreground)
+                            .text_size(theme.text(Text::Small))
+                            .child(t!("settings-slogan")),
+                    ),
             )
     }
 
@@ -415,7 +427,7 @@ fn others(contributors: &Contributors, cx: &Context<SettingsView>) -> Option<imp
 /// Notepad on Windows refuses a file that Sonora still writes to, so the button opens a copy.
 /// `File::open` shares write access, and `fs::copy` documents no share mode.
 fn snapshot(log: &Path) -> io::Result<PathBuf> {
-    let copy = log.with_file_name("sonora.copy.log");
+    let copy = log.with_file_name("fuka.copy.log");
     io::copy(&mut File::open(log)?, &mut File::create(&copy)?)?;
     Ok(copy)
 }

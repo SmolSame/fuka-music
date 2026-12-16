@@ -9,7 +9,7 @@ use crate::wire::{self, Failure, LyricsStatus, QueueEntryKind, Reply, Value};
 const FAILED: u8 = 1;
 /// No Sonora runs to send the command to. clap already takes 2 for usage errors.
 const NOT_RUNNING: u8 = 3;
-/// The headers of `sonora providers` and `sonora search`.
+/// The headers of `fuka providers` and `sonora search`.
 const PROVIDERS: [&str; 2] = ["provider", "status"];
 const HITS: [&str; 5] = ["type", "title", "by", "length", "link"];
 const PLAYLISTS: [&str; 3] = ["id", "name", "visibility"];
@@ -41,15 +41,15 @@ pub fn run<S: Read + Write>(stream: &mut S, request: &Request, format: Format) -
             ExitCode::SUCCESS
         }
         Ok(Reply::Failed(failure)) => {
-            eprintln!("sonora: {}", describe(&failure));
+            eprintln!("fuka: {}", describe(&failure));
             ExitCode::from(FAILED)
         }
         Err(wire::Error::Closed) => {
-            eprintln!("sonora: the running Sonora did not answer; it may be older, restart it");
+            eprintln!("fuka: the running Fuka did not answer; it may be older, restart it");
             ExitCode::from(FAILED)
         }
         Err(error) => {
-            eprintln!("sonora: {error}");
+            eprintln!("fuka: {error}");
             ExitCode::from(FAILED)
         }
     }
@@ -61,7 +61,7 @@ pub fn run<S: Read + Write>(stream: &mut S, request: &Request, format: Format) -
 /// nothing reads them any more, as when they go into `head`.
 fn follow<S: Read + Write>(stream: &mut S, request: &Request) -> ExitCode {
     if let Err(error) = wire::send(stream, request) {
-        eprintln!("sonora: {error}");
+        eprintln!("fuka: {error}");
         return ExitCode::from(FAILED);
     }
     let mut reader = BufReader::new(stream);
@@ -76,12 +76,12 @@ fn follow<S: Read + Write>(stream: &mut S, request: &Request) -> ExitCode {
             }
             Ok(Reply::Done) => {}
             Ok(Reply::Failed(failure)) => {
-                eprintln!("sonora: {}", describe(&failure));
+                eprintln!("fuka: {}", describe(&failure));
                 return ExitCode::from(FAILED);
             }
             Err(wire::Error::Closed) => return ExitCode::SUCCESS,
             Err(error) => {
-                eprintln!("sonora: {error}");
+                eprintln!("fuka: {error}");
                 return ExitCode::from(FAILED);
             }
         }
@@ -90,7 +90,7 @@ fn follow<S: Read + Write>(stream: &mut S, request: &Request) -> ExitCode {
 
 /// Says that no Sonora runs, for a command that has nowhere to go.
 pub fn not_running() -> ExitCode {
-    eprintln!("sonora: Sonora is not running");
+    eprintln!("fuka: Fuka is not running");
     ExitCode::from(NOT_RUNNING)
 }
 
@@ -333,11 +333,11 @@ fn describe(failure: &Failure) -> String {
         Failure::Unreadable(path) => format!("cannot read '{path}'"),
         Failure::Unfetched(link) => format!("cannot fetch '{link}'"),
         Failure::UnknownProvider(slug) => {
-            format!("no provider is called '{slug}'; see `sonora providers`")
+            format!("no provider is called '{slug}'; see `fuka providers`")
         }
         Failure::NoAccount(name) => format!("{name} has no account to switch to; sign in first"),
         Failure::SignInFailed(name) => format!("{name} did not sign in"),
-        Failure::Busy => "Sonora is busy; try again in a moment".to_owned(),
+        Failure::Busy => "Fuka is busy; try again in a moment".to_owned(),
         Failure::FavoriteUpdateFailed => {
             "could not update the current track's favorite state".to_owned()
         }

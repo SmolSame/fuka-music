@@ -32,7 +32,7 @@ const MDX: &str = "urn:x-cast:com.google.youtube.mdx";
 /// This app's id among the devices, which a transfer back here names.
 const HERE: &str = "sonora";
 /// What the screen calls this remote.
-const REMOTE_NAME: &str = "Sonora";
+const REMOTE_NAME: &str = "Fuka";
 /// How many upcoming tracks a handoff carries. Each is a request of its own.
 const CARRIED: usize = 50;
 /// How long to wait before polling a screen again after the poll failed.

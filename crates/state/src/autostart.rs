@@ -5,7 +5,7 @@ use crate::{AppSettings, Io, Outcome, Toasts};
 
 /// The name Sonora's entry goes by in the Windows Run key.
 #[cfg(target_os = "windows")]
-const RUN_VALUE: &str = "Sonora";
+const RUN_VALUE: &str = "Fuka";
 /// Where Windows looks for the programs to start at login.
 #[cfg(target_os = "windows")]
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -147,7 +147,7 @@ async fn portal(on: bool) -> Result<()> {
     Ok(())
 }
 
-/// Writes or removes `~/.config/autostart/sonora.desktop`, launching the AppImage Sonora came
+/// Writes or removes `~/.config/autostart/fuka.desktop`, launching the AppImage Sonora came
 /// from when there is one. Only an entry carrying `MARKER` is removed, since GNOME Tweaks and
 /// other tools copy the menu entry to this same name.
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -155,7 +155,7 @@ fn entry(on: bool) -> Result<()> {
     let path = dirs::config_dir()
         .context("no config folder")?
         .join("autostart")
-        .join("sonora.desktop");
+        .join("fuka.desktop");
     if !on {
         return remove_ours(&path);
     }
@@ -164,7 +164,7 @@ fn entry(on: bool) -> Result<()> {
         .map_or_else(|| std::env::current_exe().map(launcher), Ok)
         .context("cannot find the running program")?;
     let file = format!(
-        "[Desktop Entry]\nType=Application\nName=Sonora\nIcon=sonora\nExec={}\n\
+        "[Desktop Entry]\nType=Application\nName=Fuka\nIcon=fuka\nExec={}\n\
          X-GNOME-Autostart-enabled=true\n{MARKER}\n",
         exec_quoted(&program)
     );
@@ -195,7 +195,7 @@ fn remove_ours(path: &std::path::Path) -> Result<()> {
 /// Writes or removes a LaunchAgent that opens Sonora at login.
 #[cfg(target_os = "macos")]
 fn entry(on: bool) -> Result<()> {
-    const LABEL: &str = "dev.nolight.sonora";
+    const LABEL: &str = "io.github.smolsame.fuka";
 
     let path = dirs::home_dir()
         .context("no home folder")?

@@ -178,7 +178,7 @@ impl Held {
 fn legacy_path() -> PathBuf {
     dirs::cache_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("sonora")
+        .join("fuka")
         .join("lyrics.json")
 }
 
@@ -186,7 +186,7 @@ fn legacy_path() -> PathBuf {
 fn dropped_token_path() -> PathBuf {
     dirs::cache_dir()
         .unwrap_or_else(std::env::temp_dir)
-        .join("sonora")
+        .join("fuka")
         .join("musixmatch.json")
 }
 

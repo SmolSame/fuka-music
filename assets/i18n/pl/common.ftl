@@ -27,7 +27,7 @@ common-server-address = Adres serwera
 common-api-key = Klucz API
 common-not-now = Nie teraz
 common-not-connected = Niepodłączone
-common-sonora = Sonora
+common-sonora = Fuka
 common-more-count = +{ $count }
 option-variants = Warianty: { $name }
 table-sorted-ascending = Posortowano rosnąco
@@ -112,7 +112,7 @@ downloads-cancel-all = Anuluj wszystkie pobierania
 app-sign-out = Wyloguj się
 app-quit = Zakończ
 app-settings = Ustawienia…
-app-hide = Ukryj Sonora
+app-hide = Ukryj Fuka
 app-hide-others = Ukryj pozostałe
 app-show-all = Pokaż wszystkie
 app-edit = Edycja
@@ -125,7 +125,7 @@ window-maximize = Maksymalizuj
 window-restore = Przywróć
 
 # tray menu
-tray-show = Pokaż Sonorę
+tray-show = Pokaż Fukę
 tray-play = Odtwarzaj
 tray-pause = Wstrzymaj
 

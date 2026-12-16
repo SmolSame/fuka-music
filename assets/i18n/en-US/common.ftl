@@ -29,7 +29,7 @@ common-server-address = Server address
 common-api-key = API key
 common-not-now = Not now
 common-not-connected = Not connected
-common-sonora = Sonora
+common-sonora = Fuka
 common-more-count = +{ $count }
 option-variants = Variants of { $name }
 table-sorted-ascending = Sorted ascending
@@ -135,7 +135,7 @@ downloads-cancel-all = Cancel all downloads
 app-sign-out = Sign Out
 app-quit = Quit
 app-settings = Settings…
-app-hide = Hide Sonora
+app-hide = Hide Fuka
 app-hide-others = Hide Others
 app-show-all = Show All
 app-edit = Edit
@@ -148,7 +148,7 @@ window-maximize = Maximize
 window-restore = Restore
 
 # tray menu
-tray-show = Show Sonora
+tray-show = Show Fuka
 tray-play = Play
 tray-pause = Pause
 
@@ -297,4 +297,4 @@ nav-return-top = Back to top
 
 # power
 wake-reason = Music is playing
-autostart-reason = Open Sonora when you log in
+autostart-reason = Open Fuka when you log in

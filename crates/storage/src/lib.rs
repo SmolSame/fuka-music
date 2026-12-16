@@ -1,3 +1,4 @@
+mod adopt;
 mod cache;
 
 use std::ops::{Deref, DerefMut};
@@ -8,6 +9,7 @@ use std::time::Duration;
 use anyhow::{Context as _, Result};
 use rusqlite::Connection;
 
+pub use adopt::adopt_sonora;
 pub use cache::Cache;
 
 /// How many finished connections one database keeps open for the next caller. A burst of
@@ -139,7 +141,7 @@ impl Database {
     pub fn standard() -> Self {
         let data = dirs::data_local_dir()
             .unwrap_or_else(std::env::temp_dir)
-            .join("sonora");
+            .join("fuka");
         Self::at(data.join("state.sqlite"))
     }
 

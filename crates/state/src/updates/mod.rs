@@ -21,7 +21,7 @@ use staged::Staged;
 
 pub use staged::start_staged;
 
-const RELEASES: &str = "https://api.github.com/repos/sonorahq/sonora/releases";
+const RELEASES: &str = "https://api.github.com/repos/SmolSame/fuka-music/releases";
 const SUMS: &str = "SHA256SUMS";
 /// The tag of the one nightly prerelease. The older `nightly` release is immutable and frozen, so
 /// its tag can never be reused.
@@ -43,9 +43,9 @@ const LOOKUP_TIMEOUT: Duration = Duration::from_secs(20);
 /// Held while an update is prepared or cleared away.
 static STAGING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 pub(crate) const AGENT: &str = concat!(
-    "sonora/",
+    "fuka/",
     env!("CARGO_PKG_VERSION"),
-    " (https://github.com/sonorahq/sonora)"
+    " (https://github.com/SmolSame/fuka-music)"
 );
 
 /// The builds Sonora updates to. Stable follows tagged releases, and Nightly follows the build
@@ -733,7 +733,7 @@ async fn download(
     // The disk and the hash take each chunk on a blocking thread, so a slow disk never holds up
     // an async worker. A few chunks queue between them while the network runs ahead.
     let (chunks, queued) = tokio::sync::mpsc::channel(KEPT_CHUNKS);
-    let prefix = format!("sonora-{version}-");
+    let prefix = format!("fuka-{version}-");
     let suffix = format!("-{}", package.name);
     let keeper = tokio::task::spawn_blocking(move || keep(queued, &prefix, &suffix));
     let total = response.content_length().filter(|total| *total > 0);

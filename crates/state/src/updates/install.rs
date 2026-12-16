@@ -10,21 +10,21 @@ use anyhow::{Context as _, Result};
 const UNINSTALLER: &str = "unins000.exe";
 /// The uninstall entry Inno Setup writes for Sonora's `AppId`, under the user or the machine.
 #[cfg(target_os = "windows")]
-const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{8D65C17E-79E8-46D7-9A37-42E85E73F738}_is1";
+const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{5A0C6E1B-3F52-4C0E-9B7D-1E6F0A7C94D2}_is1";
 #[cfg(target_os = "windows")]
 const INSTALLER: &str = match cfg!(target_arch = "aarch64") {
-    true => "Sonora-Setup-arm64.exe",
-    false => "Sonora-Setup.exe",
+    true => "Fuka-Setup-arm64.exe",
+    false => "Fuka-Setup.exe",
 };
 /// Where Homebrew keeps the stable and the nightly cask, on Apple silicon and on Intel. Any of
-/// them existing means Homebrew owns /Applications/Sonora.app, though not a copy installed
+/// them existing means Homebrew owns /Applications/Fuka.app, though not a copy installed
 /// anywhere else.
 #[cfg(target_os = "macos")]
 const CASKROOMS: [&str; 4] = [
-    "/opt/homebrew/Caskroom/sonora",
-    "/opt/homebrew/Caskroom/sonora-nightly",
-    "/usr/local/Caskroom/sonora",
-    "/usr/local/Caskroom/sonora-nightly",
+    "/opt/homebrew/Caskroom/fuka",
+    "/opt/homebrew/Caskroom/fuka-nightly",
+    "/usr/local/Caskroom/fuka",
+    "/usr/local/Caskroom/fuka-nightly",
 ];
 
 /// How this copy of Sonora was installed, which decides whether it may replace itself.
@@ -82,7 +82,7 @@ impl Install {
             Self::Bundle(_) => unpack_bundle(&download, &self.beside().context("no bundle")?),
             #[cfg(not(any(target_os = "windows", target_os = "macos")))]
             Self::AppImage(_) => stage_image(&download, &self.beside().context("no image")?),
-            Self::Managed => anyhow::bail!("a package manager updates this copy of sonora"),
+            Self::Managed => anyhow::bail!("a package manager updates this copy of fuka"),
         }
     }
 
@@ -97,7 +97,7 @@ impl Install {
             Self::Bundle(bundle) => swap_bundle(prepared, bundle),
             #[cfg(not(any(target_os = "windows", target_os = "macos")))]
             Self::AppImage(image) => swap_image(prepared, image),
-            Self::Managed => anyhow::bail!("a package manager updates this copy of sonora"),
+            Self::Managed => anyhow::bail!("a package manager updates this copy of fuka"),
         }
     }
 
@@ -107,9 +107,9 @@ impl Install {
     pub(super) fn beside(&self) -> Option<PathBuf> {
         match self {
             #[cfg(target_os = "macos")]
-            Self::Bundle(bundle) => Some(bundle.with_file_name(".Sonora.app.update")),
+            Self::Bundle(bundle) => Some(bundle.with_file_name(".Fuka.app.update")),
             #[cfg(not(any(target_os = "windows", target_os = "macos")))]
-            Self::AppImage(image) => Some(image.with_file_name(".sonora-update.AppImage")),
+            Self::AppImage(image) => Some(image.with_file_name(".fuka-update.AppImage")),
             _ => None,
         }
     }
@@ -320,7 +320,7 @@ fn writable(folder: &Path) -> bool {
     }
 }
 
-/// Copies Sonora.app off the disk image into `staged`, a hidden bundle beside the running one.
+/// Copies Fuka.app off the disk image into `staged`, a hidden bundle beside the running one.
 /// Returns the hidden bundle.
 #[cfg(target_os = "macos")]
 fn unpack_bundle(image: &Path, staged: &Path) -> Result<PathBuf> {
@@ -352,7 +352,7 @@ fn unpack_bundle(image: &Path, staged: &Path) -> Result<PathBuf> {
         }
     });
     run(Command::new("/usr/bin/ditto")
-        .arg(mount.path().join("Sonora.app"))
+        .arg(mount.path().join("Fuka.app"))
         .arg(*staged))
     .context("cannot copy the new version off the disk image")?;
     let staged = DropGuard::dismiss(staged);
@@ -366,7 +366,7 @@ fn swap_bundle(staged: &Path, bundle: &Path) -> Result<()> {
     if !staged.is_dir() {
         anyhow::bail!("the unpacked update is gone");
     }
-    let retired = bundle.with_file_name(".Sonora.app.old");
+    let retired = bundle.with_file_name(".Fuka.app.old");
     remove(&retired)?;
     std::fs::rename(bundle, &retired).context("cannot move the old version aside")?;
     let retired = DropGuard::new(retired, |retired: PathBuf| {

@@ -3,7 +3,7 @@ toast-playlist-renamed = Nama playlist berhasil diubah
 toast-playlist-updated = Playlist diperbarui
 toast-playlist-cover-changed = Sampul playlist diganti
 toast-playlist-cover-removed = Sampul playlist dihapus
-toast-playlist-reorder-unsupported = Layanan ini tidak mengizinkan Sonora mengubah urutan daftar putar
+toast-playlist-reorder-unsupported = Layanan ini tidak mengizinkan Fuka mengubah urutan daftar putar
 toast-playlist-reorder-ruled = Daftar putar ini diurutkan berdasarkan aturannya. Ubah urutannya di Aturan Cerdas
 toast-playlist-ruled = Daftar putar ini memilih lagunya sendiri berdasarkan aturannya
 toast-playlist-deleted = Playlist berhasil dihapus
@@ -53,7 +53,7 @@ toast-sleep-ended = Pengatur waktu tidur selesai
 toast-radio-failed = Radio untuk { $name } tidak dapat dimulai
 toast-similar-failed = Tidak ditemukan lagu yang mirip dengan { $name }
 toast-open-failed = { $name } tidak dapat dibuka
-toast-open-unsupported = { $name } bukan file audio yang dapat diputar Sonora
+toast-open-unsupported = { $name } bukan file audio yang dapat diputar Fuka
 toast-open-all-failed = { $count } file tidak dapat dibuka
 toast-open-some-failed = Beberapa file tidak dapat dibuka
 toast-keys-error = Kunci putar gagal
@@ -63,7 +63,7 @@ toast-soloist-refused = Soloist tidak dapat lagi masuk
 toast-soloist-ready = Spotify kini diputar melalui Soloist
 toast-soloist-remove-failed = Soloist tidak dapat dihapus
 toast-sign-in-to-play = { $name } hanya dapat diputar untuk pendengar yang sudah masuk akun
-toast-restore-failed = { $name } gagal masuk kembali, jadi Sonora berjalan tanpanya
+toast-restore-failed = { $name } gagal masuk kembali, jadi Fuka berjalan tanpanya
 toast-session-invalidated = Sesi { $name } Anda telah dinonaktifkan
 toast-sign-in = Masuk
 toast-track-unplayable = { $name } tidak dapat diputar
@@ -133,7 +133,7 @@ toast-session-provider = Sesi ini diputar dari { $name }. Masuk ke { $name } unt
 toast-session-full = Sesi itu sudah penuh.
 toast-session-rate-limited = Terlalu banyak kode yang salah. Coba lagi dalam beberapa menit.
 toast-session-too-many = Jaringan Anda sudah menghosting Sesi sebanyak mungkin. Akhiri satu untuk memulai yang lain.
-toast-session-unreachable = Tidak dapat mencapai Sesi Sonora. Coba lagi nanti.
+toast-session-unreachable = Tidak dapat mencapai Sesi Fuka. Coba lagi nanti.
 toast-session-failed = Sesi tidak dapat dimulai atau diikuti.
 toast-session-lost = Kehilangan koneksi ke Sesi
 toast-session-ended = Sesi berakhir
@@ -169,14 +169,14 @@ toast-downloads-cancelled = { $count ->
    *[other] Unduhan { $count } lagu dibatalkan
 }
 toast-settings-broken = Perbaiki baris { $name } di settings.toml untuk menyimpan perubahan
-toast-settings-unmoved = Perbaiki { $name } lalu mulai ulang Sonora agar pengaturan Anda tetap tersimpan
+toast-settings-unmoved = Perbaiki { $name } lalu mulai ulang Fuka agar pengaturan Anda tetap tersimpan
 toast-tray-unavailable = Tidak ada baki sistem untuk menampilkan ikon
 toast-link-copied = Tautan disalin
 toast-share-failed = Server tidak dapat membuat tautan berbagi
 toast-lyrics-copied = Lirik disalin
 toast-link-sign-in = Masuk ke { $name } untuk membuka tautan ini
 toast-keybind-taken = { $name } tidak lagi memiliki pintasan itu
-toast-link-unreadable = Tautan itu tidak mengarah ke apa pun yang bisa dibuka Sonora
+toast-link-unreadable = Tautan itu tidak mengarah ke apa pun yang bisa dibuka Fuka
 toast-theme-link-unreadable = Tautan tema tersebut rusak atau berisi sesuatu selain tema
 toast-theme-install-failed = Tidak dapat menginstal { $name }
 toast-theme-delete-failed = Tidak dapat menghapus { $name }
@@ -246,7 +246,7 @@ toast-plan-refused = { $name } hanya memutar musik dengan paket berbayar
 toast-plan-upgrade = Lihat paket
 toast-cover-server-saved = Server sampul disimpan
 toast-cover-server-empty = Ketik alamat server sampul Anda terlebih dahulu
-toast-autostart-failed = Tidak dapat mengubah pengaturan buka Sonora saat masuk
+toast-autostart-failed = Tidak dapat mengubah pengaturan buka Fuka saat masuk
 
 toast-background-image-failed = Tidak dapat menampilkan gambar tersebut sebagai latar
 
@@ -272,4 +272,4 @@ toast-session-clean-only = Hanya versi bersih dari { $name } yang ada di layanan
 
 toast-session-track-failed = { $name } tidak dapat diputar di sini. Sesi tetap di lagu ini, dan pemutaran berlanjut ke lagu berikutnya.
 
-toast-session-unsupported = Anggota Sesi ini mendengarkan di layanan yang berbeda. Perbarui Sonora untuk bergabung.
+toast-session-unsupported = Anggota Sesi ini mendengarkan di layanan yang berbeda. Perbarui Fuka untuk bergabung.

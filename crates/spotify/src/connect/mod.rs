@@ -40,7 +40,7 @@ use music::connect::{
     UPCOMING_QUEUE_LIMIT as UPCOMING,
 };
 
-const DEVICE_NAME: &str = "Sonora";
+const DEVICE_NAME: &str = "Fuka";
 const SEMVER: &str = env!("CARGO_PKG_VERSION");
 const SPIRC_VERSION: &str = "3.2.6";
 const CONNECT_STATE_MEMBER: i32 = 2;

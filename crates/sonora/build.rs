@@ -33,8 +33,8 @@ fn main() {
         println!("cargo:rerun-if-changed={icon}");
         let mut resource = winresource::WindowsResource::new();
         resource.set_icon(icon);
-        resource.set("ProductName", "Sonora");
-        resource.set("FileDescription", "Sonora");
+        resource.set("ProductName", "Fuka");
+        resource.set("FileDescription", "Fuka");
         resource.compile().expect("cannot embed the windows icon");
     }
 }

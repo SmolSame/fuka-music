@@ -49,7 +49,7 @@ fn cover_path(playlist_id: &str) -> PathBuf {
         .collect();
     dirs::data_local_dir()
         .unwrap_or_else(std::env::temp_dir)
-        .join("sonora")
+        .join("fuka")
         .join("playlist-covers")
         .join(format!("{name}-{stamp}.jpg"))
 }

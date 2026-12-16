@@ -5,7 +5,7 @@ use music::{credentials, escape};
 use serde::{Deserialize, Serialize};
 
 /// What Jellyfin's dashboard lists the session under.
-const CLIENT: &str = "Sonora";
+const CLIENT: &str = "Fuka";
 
 /// A Jellyfin sign-in as it is kept on disk. The password is never kept: the server hands out
 /// an access token for it, and that token is what every later request carries.
@@ -105,7 +105,7 @@ mod tests {
         assert_eq!(
             header,
             format!(
-                "MediaBrowser Client=\"Sonora\", Device=\"desk%20top\", DeviceId=\"sonora-1\", \
+                "MediaBrowser Client=\"Fuka\", Device=\"desk%20top\", DeviceId=\"sonora-1\", \
                  Version=\"{}\", Token=\"abc123\"",
                 env!("CARGO_PKG_VERSION")
             )

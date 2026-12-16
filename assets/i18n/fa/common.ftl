@@ -29,7 +29,7 @@ common-server-address = آدرس سرور
 common-api-key = کلید API
 common-not-now = فعلاً نه
 common-not-connected = متصل نیست
-common-sonora = Sonora
+common-sonora = Fuka
 common-more-count = +{ $count }
 option-variants = نسخه‌های { $name }
 table-sorted-ascending = مرتب‌شده به صورت صعودی
@@ -133,7 +133,7 @@ downloads-cancel-all = لغو همه دانلودها
 app-sign-out = خروج از حساب
 app-quit = خروج
 app-settings = تنظیمات…
-app-hide = پنهان کردن Sonora
+app-hide = پنهان کردن Fuka
 app-hide-others = پنهان کردن بقیه
 app-show-all = نمایش همه
 app-edit = ویرایش
@@ -146,7 +146,7 @@ window-maximize = بیشینه کردن
 window-restore = بازگرداندن
 
 # tray menu
-tray-show = نمایش Sonora
+tray-show = نمایش Fuka
 tray-play = پخش
 tray-pause = مکث
 
@@ -295,4 +295,4 @@ nav-return-top = بازگشت به بالا
 
 # power
 wake-reason = موسیقی در حال پخش است
-autostart-reason = باز شدن Sonora هنگام ورود
+autostart-reason = باز شدن Fuka هنگام ورود

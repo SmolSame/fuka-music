@@ -104,6 +104,7 @@ fn main() -> ExitCode {
         single::Instance::Running => return ExitCode::SUCCESS,
         single::Instance::Failed => exit(1),
     };
+    storage::adopt_sonora();
     // Only the instance that owns the socket may replace Sonora, never a hand-off to one that runs.
     if state::start_staged(!args.is_empty()) {
         return ExitCode::SUCCESS;
@@ -118,7 +119,7 @@ fn main() -> ExitCode {
     let io = match state::Io::new() {
         Ok(io) => io,
         Err(error) => {
-            eprintln!("sonora: cannot start runtime: {error:#}");
+            eprintln!("fuka: cannot start runtime: {error:#}");
             return ExitCode::FAILURE;
         }
     };
@@ -158,7 +159,7 @@ fn main() -> ExitCode {
         let local_provider: Arc<dyn music::MusicProvider> = Arc::new(local::LocalProvider::new(
             dirs::cache_dir()
                 .unwrap_or_else(std::env::temp_dir)
-                .join("sonora"),
+                .join("fuka"),
             database.clone(),
             storage::Cache::standard(),
         ));
@@ -448,7 +449,7 @@ fn open_window(cx: &mut App) {
             display_id,
             window_background: background,
             titlebar: Some(TitlebarOptions {
-                title: Some("Sonora".into()),
+                title: Some("Fuka".into()),
                 appears_transparent: true,
                 traffic_light_position: Some(traffic_lights),
             }),

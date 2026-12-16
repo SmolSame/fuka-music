@@ -11,7 +11,7 @@ use crate::wire::{Account, Connection, Pin, Resource};
 
 const API: &str = "https://plex.tv/api/v2";
 const AUTH: &str = "https://app.plex.tv/auth";
-const PRODUCT: &str = "Sonora";
+const PRODUCT: &str = "Fuka";
 /// How long one connection gets to answer before the next is tried.
 const PROBE: Duration = Duration::from_secs(4);
 const TIMEOUT: Duration = Duration::from_secs(20);
