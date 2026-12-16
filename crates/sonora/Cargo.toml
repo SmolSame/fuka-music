@@ -9,6 +9,17 @@ name = "fuka"
 path = "src/main.rs"
 
 [features]
+# the services Sonora plays that Fuka leaves out, with the Widevine host two of them need
+other-services = [
+    "dep:apple",
+    "dep:deezer",
+    "dep:jellyfin",
+    "dep:plex",
+    "dep:soundcloud",
+    "dep:subsonic",
+    "dep:tidal",
+    "music/widevine",
+]
 # the gpui frame overlay and repaint wash, off in normal builds
 profiler = ["gpui/profiler"]
 # patch running debug builds from `dx serve --hot-patch`, see .github/CONTRIBUTING.md
@@ -28,17 +39,17 @@ gpui.workspace = true
 gpui_platform.workspace = true
 i18n.workspace = true
 icons.workspace = true
-music = { workspace = true, features = ["widevine"] }
-apple.workspace = true
-deezer.workspace = true
-jellyfin.workspace = true
+music.workspace = true
+apple = { workspace = true, optional = true }
+deezer = { workspace = true, optional = true }
+jellyfin = { workspace = true, optional = true }
 local.workspace = true
 lyric-sources.workspace = true
-plex.workspace = true
-soundcloud.workspace = true
+plex = { workspace = true, optional = true }
+soundcloud = { workspace = true, optional = true }
 spotify.workspace = true
-subsonic.workspace = true
-tidal.workspace = true
+subsonic = { workspace = true, optional = true }
+tidal = { workspace = true, optional = true }
 youtube.workspace = true
 state.workspace = true
 storage.workspace = true
@@ -58,6 +69,8 @@ image.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 libc.workspace = true
 ksni.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true
 raw-window-handle.workspace = true
 x11rb.workspace = true
 zbus.workspace = true

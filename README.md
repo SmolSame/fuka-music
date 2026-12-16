@@ -6,7 +6,7 @@
 
 ### Music from the deep
 
-A native music player for YouTube Music and your other streaming services, based on
+A native music player for YouTube Music, Spotify and the files on your computer, based on
 [Sonora](https://github.com/sonorahq/sonora).
 </div>
 
@@ -15,9 +15,12 @@ Fuka is a personal fork of Sonora. On top of what Sonora does, it adds:
 - **Spotify playlists without a Spotify account.** Paste a public link, or pick Spotify's data
   export or a CSV from Exportify, and the songs are found on the service you are signed in to.
 - **Crossfade** of 1 to 10 seconds, at the end of a song and when you pick another one.
+- **New releases** of the artists you follow on YouTube Music.
 
-It also leaves out the installation count and the sono.rs links, and keeps Sonora Sessions off until
-you choose a server. Your settings and sign-ins are copied from Sonora the first time Fuka starts,
+It leaves out Sonora's other services to stay small. Building with
+`--features other-services` brings Apple Music, Tidal, Deezer, SoundCloud, Subsonic, Jellyfin and
+Plex back. It also leaves out the installation count and the sono.rs links, and keeps Sonora
+Sessions off until you choose a server. Your settings and sign-ins are copied from Sonora the first time Fuka starts,
 and Sonora keeps its own.
 
 > [!IMPORTANT]

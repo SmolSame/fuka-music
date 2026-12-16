@@ -12,6 +12,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Crossfade under Settings → Playback fades the end of one song into the start of the next, and into a song you pick while one plays, for 1 to 10 seconds. It pauses while you are in a Session.
 - Bring a Spotify playlist or album over to your streaming account with From Spotify… in the dialog that creates a playlist: paste a link to a public one, or pick Spotify's data export or a CSV from Exportify for private playlists and Liked Songs. No Spotify account is needed.
 - An Android app for YouTube Music, with lyrics, crossfade, background playback and the same queue as the desktop.
+- New Releases lists what the artists you follow on YouTube Music put out, with the day it came out.
+- The Fuka mark and name stand at the top of the sidebar.
 - The app is now called Fuka, with a new icon. It copies your settings and sign-ins from Sonora the first time it starts.
 
 ### Changed
@@ -20,8 +22,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Copy link copies the link of the service the song is on.
 - Adding many songs to a YouTube Music playlist at once takes a few requests instead of one per song.
 
+### Fixed
+
+- On a computer with two graphics cards only the drivers of the one in use are loaded, which saves about 80 MB of memory.
+- The tray shows the icon in panels that started before Fuka was installed.
+- Memory the app is done with goes back to the system while it runs.
+
 ### Removed
 
+- Apple Music, Tidal, Deezer, SoundCloud, Subsonic, Jellyfin and Plex. YouTube Music, Spotify and local files stay.
 - The installation count and the sono.rs links.
 - The Discord status, until Fuka has a Discord application of its own.
 

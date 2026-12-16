@@ -109,6 +109,8 @@ windows-sys = { version = "0.61", features = [
 ] }
 webview2-com = "0.39"
 interprocess = "2.4"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
 widestring = "1.2"
 image = { version = "0.25", default-features = false, features = [
     "jpeg",

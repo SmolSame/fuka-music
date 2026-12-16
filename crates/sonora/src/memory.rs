@@ -21,6 +21,53 @@ pub fn tune() {
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 pub fn tune() {}
 
+/// How often the heap is looked over for pages to hand back.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const TIDY: Duration = Duration::from_secs(60);
+/// How much more has to lie free than after the last tidying to be worth another.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const SLACK: usize = 16 * 1024 * 1024;
+
+/// Hands memory the app is done with back to the system for as long as it runs. glibc keeps what
+/// is freed between blocks still in use, and reading a new YouTube player frees hundreds of
+/// megabytes that way. It runs off the main thread, since it holds the heap while it walks it.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub fn tidy(cx: &mut App) {
+    cx.background_executor()
+        .spawn({
+            let executor = cx.background_executor().clone();
+            async move {
+                let mut left = 0;
+                loop {
+                    executor.timer(TIDY).await;
+                    // SAFETY: mallinfo2 only reads the allocator's own counters.
+                    let free = unsafe { libc::mallinfo2() }.fordblks;
+                    if free < left + SLACK {
+                        left = left.min(free);
+                        continue;
+                    }
+                    let before = resident().unwrap_or_default();
+                    // SAFETY: malloc_trim only gives up pages that hold no block in use.
+                    let heap = unsafe {
+                        libc::malloc_trim(0);
+                        libc::mallinfo2()
+                    };
+                    left = heap.fordblks;
+                    log::info!(
+                        "memory: handed {} back, the heap holds {} in use, {} resident",
+                        mib(before.saturating_sub(resident().unwrap_or_default())),
+                        mib(heap.uordblks + heap.hblkhd),
+                        mib(resident().unwrap_or_default()),
+                    );
+                }
+            }
+        })
+        .detach();
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+pub fn tidy(_cx: &mut App) {}
+
 /// Logs the memory footprint every `INTERVAL` when debug logging is on for this module, and does
 /// nothing otherwise. The log file keeps it off, so it runs only when `RUST_LOG` or `SONORA_LOG`
 /// asks for `sonora::memory=debug`.

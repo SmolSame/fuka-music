@@ -9,6 +9,8 @@ mod console;
 mod dock;
 #[cfg(target_os = "macos")]
 mod gestures;
+#[cfg(target_os = "linux")]
+mod gpu;
 mod http;
 mod logging;
 mod memory;
@@ -49,14 +51,20 @@ const FIRST_SIZE: Size<Pixels> = size(px(920.), px(640.));
 const OPEN_COALESCE: Duration = Duration::from_millis(250);
 /// What makes a smaller copy of a cover from each provider's image server. Each answers only for
 /// the urls its own provider hands out, so at most one of them rewrites any url.
-const THUMBNAILS: [fn(&str, u32) -> Option<String>; 8] = [
+const THUMBNAILS: &[fn(&str, u32) -> Option<String>] = &[
     spotify::SpotifyProvider::thumbnail_at,
+    #[cfg(feature = "other-services")]
     apple::AppleProvider::thumbnail_at,
     youtube::YouTubeProvider::thumbnail_at,
+    #[cfg(feature = "other-services")]
     tidal::TidalProvider::thumbnail_at,
+    #[cfg(feature = "other-services")]
     deezer::DeezerProvider::thumbnail_at,
+    #[cfg(feature = "other-services")]
     jellyfin::JellyfinProvider::thumbnail_at,
+    #[cfg(feature = "other-services")]
     plex::PlexProvider::thumbnail_at,
+    #[cfg(feature = "other-services")]
     subsonic::SubsonicProvider::thumbnail_at,
 ];
 
@@ -96,6 +104,8 @@ fn main() -> ExitCode {
         Err(refusal) => return refusal.exit(),
     };
     logging::init();
+    #[cfg(target_os = "linux")]
+    gpu::narrow();
 
     let (sender, mut links) = tokio::sync::mpsc::unbounded_channel::<Vec<String>>();
     let (asked, mut commands) = tokio::sync::mpsc::unbounded_channel::<single::Asked>();
@@ -148,12 +158,19 @@ fn main() -> ExitCode {
         let providers: Vec<Arc<dyn music::MusicProvider>> = vec![
             Arc::new(youtube::YouTubeProvider::new()),
             spotify.clone(),
+            #[cfg(feature = "other-services")]
             Arc::new(apple::AppleProvider::new()),
+            #[cfg(feature = "other-services")]
             Arc::new(tidal::TidalProvider::new()),
+            #[cfg(feature = "other-services")]
             Arc::new(deezer::DeezerProvider::new()),
+            #[cfg(feature = "other-services")]
             Arc::new(jellyfin::JellyfinProvider::new()),
+            #[cfg(feature = "other-services")]
             Arc::new(plex::PlexProvider::new()),
+            #[cfg(feature = "other-services")]
             Arc::new(subsonic::SubsonicProvider::new()),
+            #[cfg(feature = "other-services")]
             Arc::new(soundcloud::SoundCloudProvider::new()),
         ];
         let local_provider: Arc<dyn music::MusicProvider> = Arc::new(local::LocalProvider::new(
@@ -166,8 +183,11 @@ fn main() -> ExitCode {
         let lyrics_http = music::tls::client();
         let lyrics: Vec<Arc<dyn LyricsProvider>> = vec![
             Arc::new(local::LocalLyrics),
+            #[cfg(feature = "other-services")]
             Arc::new(subsonic::SubsonicLyrics::new()),
+            #[cfg(feature = "other-services")]
             Arc::new(jellyfin::JellyfinLyrics::new()),
+            #[cfg(feature = "other-services")]
             Arc::new(plex::PlexLyrics::new()),
             Arc::new(spotify.lyrics()),
             Arc::new(youtube::YouTubeLyrics::new()),
@@ -226,6 +246,7 @@ fn main() -> ExitCode {
         #[cfg(target_os = "macos")]
         gestures::install(cx);
         memory::watch(cx);
+        memory::tidy(cx);
 
         open_window(cx);
         let session = Sonora::global(cx).session.clone();

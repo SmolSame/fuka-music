@@ -39,6 +39,8 @@ jobs:
       - run: rustup toolchain install
       - run: cargo fmt --check
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      # what Fuka leaves out still has to fit, so it can be turned back on
+      - run: cargo check --locked --package sonora --features other-services
       - run: cargo test --locked --workspace
 
   check-windows:
