@@ -973,6 +973,8 @@ impl Detail {
                     Err(reason) => match kept(kind, &id, cx) {
                         Some(kept) => this.adopt(kept, cx),
                         None => {
+                            // the page only says that it failed, so a report needs this line
+                            log::warn!("detail: cannot load {id}: {reason}");
                             this.error = Some(reason);
                             this.load_more(cx);
                         }
