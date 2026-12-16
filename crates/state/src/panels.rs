@@ -212,7 +212,7 @@ impl Default for Panels {
                 vec![Back, Forward, Refresh],
                 Vec::new(),
                 Vec::new(),
-                vec![Home, Search, History],
+                vec![Home, Search, Releases, History],
                 vec![Songs, Albums, Artists, Playlists, Radio],
                 vec![Sessions, Comments, Lyrics, Queue],
             ],
