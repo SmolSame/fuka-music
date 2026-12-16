@@ -1,8 +1,11 @@
 # track menu
 menu-new-playlist = Danh sách phát mới
+menu-new-folder = Thư mục mới
 menu-import-playlist = Nhập danh sách phát…
+menu-playlist-from-folder = Danh sách phát từ thư mục…
 menu-no-playlists = Không có danh sách phát nào
 menu-search-playlists = Tìm danh sách phát
+menu-search-folders = Tìm thư mục
 menu-save-library = Thư viện
 menu-add-to-library = Thêm vào Yêu thích
 menu-remove-from-library = Xóa khỏi Yêu thích
@@ -16,10 +19,16 @@ menu-download = Tải xuống
 menu-remove-download = Xóa bản tải xuống
 menu-downloading = Đang tải xuống. Nhấp để dừng
 menu-start-radio = Bắt đầu radio
+menu-repost = Đăng lại
+menu-unrepost = Bỏ đăng lại
 menu-go-to-album = Chuyển đến album
 menu-go-to-artist = Chuyển đến nghệ sĩ
+menu-go-to-folder = Đến thư mục
+menu-move-to-folder = Chuyển vào thư mục
+menu-folder-top = Không thuộc thư mục nào
 menu-view-details = Xem chi tiết
 menu-copy-link = Sao chép liên kết
+menu-copy-local-path = Đường dẫn trên máy
 menu-select-all = Chọn tất cả
 menu-remove-from-queue = Xóa khỏi hàng đợi
 menu-export-playlist = Xuất danh sách phát…
@@ -28,6 +37,8 @@ menu-remove-playlist-from-library = Xóa khỏi Thư viện
 menu-make-playlist-public = Đặt thành công khai
 menu-make-playlist-private = Đặt thành riêng tư
 menu-play-artist = Phát nghệ sĩ
+menu-play-album = Phát album
+menu-play-playlist = Phát danh sách phát
 
 # playlist editor
 menu-copy-link-none = Mục này không có liên kết để chia sẻ
@@ -69,6 +80,9 @@ smart-rules-remove-group = Xóa nhóm này
 smart-rules-remove-condition = Xóa quy tắc này
 smart-rules-empty-group = Chưa có quy tắc nào
 smart-rules-field = Trường
+smart-rules-custom-field = Trường tùy chỉnh
+smart-rules-custom-field-pick = Trường tùy chỉnh…
+smart-rules-custom-field-placeholder = Tên thẻ
 smart-rules-operator = Toán tử
 smart-rules-value-placeholder = Giá trị
 smart-rules-range-and = và
@@ -108,9 +122,38 @@ playlist-cover-not-a-picture = Tệp này không phải ảnh JPEG, PNG hoặc W
 
 # cover viewer
 playlist-delete-title = Xóa danh sách phát
+folder-name-placeholder = Tên thư mục
+folder-create-title = Tạo thư mục
+folder-rename-title = Đổi tên thư mục
+folder-delete-title = Xóa thư mục
+folder-delete-confirm = Xóa “{ $name }”? Các danh sách phát bên trong vẫn ở lại thư viện của bạn.
 playlist-again-title = Thêm lại?
 playlist-again-confirm = Bài hát này đã có trong “{ $name }”. Thêm một bản nữa?
 playlist-again-add = Vẫn thêm
+station-create = Đài mới
+station-create-title = Đài radio mới
+station-edit-title = Sửa đài radio
+station-delete-title = Xóa đài radio
+station-name = Tên
+station-name-placeholder = Tên đài
+station-name-missing = Hãy đặt tên cho đài
+station-address = Địa chỉ phát
+station-address-placeholder = https://example.com/stream.mp3
+station-address-wrong = Nhập địa chỉ bắt đầu bằng http:// hoặc https://
+station-homepage = Trang web
+station-homepage-placeholder = Không bắt buộc
+station-cover = Logo
+station-cover-placeholder = Địa chỉ ảnh, không bắt buộc
+station-cover-choose = Chọn ảnh
+station-play = Phát
+station-website = Mở trang web
+station-copy-address = Sao chép địa chỉ phát
+station-edit = Sửa
+station-remove = Xóa
+stations-import = Nhập danh sách đài
+stations-export = Xuất danh sách đài
+menu-import-stations = Nhập danh sách đài…
+menu-export-stations = Xuất danh sách đài…
 
 # confirm
 
@@ -119,6 +162,7 @@ cover-view = Xem ảnh bìa
 cover-zoom-in = Phóng to
 cover-zoom-out = Thu nhỏ
 cover-zoom-fit = Vừa với cửa sổ
+cover-copy-address = Sao chép địa chỉ ảnh
 
 # confirm
 confirm-delete-track-files-title = Xóa tệp bài hát?
@@ -133,6 +177,8 @@ confirm-remove-soloist = Fuka sẽ xóa chương trình Soloist, khóa API và t
 confirm-remove-downloads-title = Xóa tất cả bản tải xuống?
 confirm-remove-downloads = Mọi bài hát bạn đã tải xuống từ mọi dịch vụ sẽ bị xóa khỏi máy tính này. Chúng sẽ được phát trực tuyến lại cho đến khi bạn tải xuống lần nữa.
 confirm-delete-named = Xóa “{ $name }”? Không thể hoàn tác thao tác này.
+confirm-delete-comment-title = Xóa bình luận này?
+confirm-delete-comment = Bình luận sẽ biến mất với tất cả mọi người và không thể khôi phục.
 confirm-open-website-title = Mở trang web?
 confirm-open-website = { $url } sẽ được mở trong trình duyệt.
 confirm-continue = Tiếp tục

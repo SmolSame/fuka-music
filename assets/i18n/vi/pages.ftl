@@ -1,6 +1,7 @@
 members-title = Thành viên
 members-empty = Bắt đầu hoặc tham gia một phiên nghe để xem ai đang nghe cùng bạn
 members-picked = Đã thêm bài đang phát vào hàng đợi
+members-listens-on = { $name }, đang nghe trên { $service }
 
 # login
 login-restoring = Đang kiểm tra phiên đã lưu…
@@ -9,6 +10,7 @@ login-browser-confirmed = Đã đăng nhập xong. Bạn có thể quay lại Fu
 login-signed-in = Đã đăng nhập với tên { $name }
 login-failed-title = Đăng nhập thất bại
 login-window-title = Đăng nhập vào { $provider }
+challenge-window-title = Xác nhận với { $provider } rằng bạn không phải robot
 login-problem-region = Spotify không mở phiên từ quốc gia bạn đang ở. Hãy đăng nhập từ quốc gia của bạn, hoặc đổi quốc gia trong tài khoản Spotify.
 login-problem-credentials = Phiên đã lưu cho dịch vụ này không còn hợp lệ. Hãy đăng nhập lại để tiếp tục.
 login-problem-password = Máy chủ không chấp nhận tên người dùng và mật khẩu đó. Hãy kiểm tra lại và thử lần nữa.
@@ -44,6 +46,7 @@ login-guest-use = Dùng chế độ khách
 login-device-code = Nhập mã này tại { $url }
 login-server-title = Kết nối với máy chủ Subsonic của bạn
 login-server-detail = Navidrome, Gonic hoặc bất kỳ máy chủ OpenSubsonic nào.
+login-subsonic-hint = Dành cho Navidrome, Gonic và các máy chủ OpenSubsonic khác.
 login-server-hint = https://music.example.com
 login-jellyfin-title = Kết nối với Jellyfin
 login-jellyfin-detail = Đăng nhập bằng tài khoản Jellyfin của bạn.
@@ -67,6 +70,8 @@ login-welcome-detail = Bạn có thể thêm dịch vụ khác sau trong Cài đ
 login-or = hoặc
 login-offline-title = Ngoại tuyến
 login-offline-use = Tiếp tục ngoại tuyến
+folder-empty = Thư mục này trống
+folder-missing = Thư mục này không còn trong thư viện của bạn
 
 # album and playlist pages
 
@@ -85,12 +90,24 @@ artist-favorite-songs-count = { $count ->
    *[other] { $count } bài hát trong Yêu thích
 }
 artist-releases = Bản phát hành
+release-countdown-heading = Đếm ngược ngày phát hành
+release-countdown-left = Phát hành sau { $days } ngày, { $hours } giờ, { $minutes } phút và { $seconds } giây
+release-countdown-days = Ngày
+release-countdown-hours = Giờ
+release-countdown-minutes = Phút
+release-countdown-seconds = Giây
 artist-filter-all = Tất cả
 artist-filter-singles = Đĩa đơn
 artist-filter-eps = EP
+artist-playlists = Danh sách phát
 artist-appears-on = Xuất hiện trong
 album-also-like = Có thể bạn cũng thích
+album-more-by = Thêm từ { $artist }
+album-similar-artists = Nghệ sĩ tương tự
 album-label = ℗ { $label }
+album-disc = Đĩa { $number }
+album-disc-work = Đĩa { $number } · { $work }
+album-other-tracks = Bài hát khác
 
 # user profile page
 user-eyebrow = Hồ sơ
@@ -117,6 +134,7 @@ home-collection-albums = Album từ bộ sưu tập của bạn
 # powerbar (quick search)
 powerbar-title = Tìm kiếm nhanh
 powerbar-open = Mở
+powerbar-queue = Hàng đợi
 powerbar-song = Chuyển đến bài hát
 
 # search page
@@ -127,11 +145,13 @@ search-open-link = Mở liên kết trong Fuka
 search-recent = Tìm kiếm gần đây
 search-forget = Xóa khỏi lịch sử
 genre-empty = Chưa có gì để hiển thị ở đây
+genre-featured = Nổi bật
 search-best-match = Kết quả phù hợp nhất
 search-no-matches = Không có kết quả phù hợp
 search-results = Kết quả
 search-artists = Nghệ sĩ
 search-albums-playlists = Album và danh sách phát
+search-songs-stations = Bài hát và đài radio
 search-tag = { $kind } ·
 search-saved =
     { $count ->
@@ -141,11 +161,54 @@ search-saved =
 # song page
 song-eyebrow = Bài hát
 song-view-album = Xem album
+song-on-album = Trong { $album }
+song-similar = Bài tương tự
+song-waveform = Dạng sóng
+song-yours = Của bạn
+song-yours-plays = { $count ->
+   *[other] Đã nghe { $count } lần
+}
+song-yours-liked = Đã thích ngày { $date }
+song-yours-playlists = Trong danh sách phát của bạn
+song-show-in-folder = Hiện trong thư mục
 song-album-artist = Nghệ sĩ album
+song-streams-count = { $shown } lượt nghe
+song-description = Mô tả
 song-position = Vị trí
 song-label = Hãng đĩa
 song-credits = Ghi công
 song-performed-by = Trình bày bởi
+song-credits-performance = Biểu diễn
+song-credits-writing = Sáng tác và lời
+song-credits-production = Sản xuất và kỹ thuật
+song-credits-sources = Nguồn
+song-role-main-artist = Nghệ sĩ chính
+song-role-featured-artist = Nghệ sĩ góp mặt
+song-role-performer = Người biểu diễn
+song-role-remixer = Phối lại
+song-role-actor = Diễn viên
+song-role-conductor = Nhạc trưởng
+song-role-orchestra = Dàn nhạc
+song-role-composer = Nhạc sĩ
+song-role-lyricist = Viết lời
+song-role-writer = Sáng tác
+song-role-arranger = Hòa âm
+song-role-producer = Nhà sản xuất
+song-role-co-producer = Đồng sản xuất
+song-role-mixing-engineer = Kỹ sư phối âm
+song-role-mastering-engineer = Kỹ sư master
+song-role-recording-engineer = Kỹ sư thu âm
+song-role-engineer = Kỹ sư âm thanh
+song-role-publisher = Nhà phát hành
+song-role-assistant-engineer = Trợ lý kỹ sư âm thanh
+song-role-executive-producer = Giám đốc sản xuất
+song-role-vocalist = Giọng hát
+song-role-background-vocalist = Giọng bè
+song-role-programmer = Lập trình nhạc
+song-role-soloist = Độc tấu, đơn ca
+song-role-choir = Hợp xướng
+song-role-chorus-master = Chỉ huy hợp xướng
+song-role-concertmaster = Bè trưởng
 song-tempo = Nhịp độ
 song-language = Ngôn ngữ
 song-explicit = Tục tĩu
@@ -172,6 +235,7 @@ tags-disc = Số đĩa
 tags-disc-total = Tổng số đĩa trong bản phát hành
 tags-album = Album
 tags-album-artist = Nghệ sĩ album
+tags-album-artists = Nghệ sĩ của album
 tags-year = Năm
 tags-genre = Thể loại
 tags-composer = Nhà soạn nhạc
@@ -179,3 +243,32 @@ tags-publisher = Nhà phát hành
 tags-isrc = ISRC
 tags-comment = Ghi chú
 tags-keep-dates = Giữ ngày của tệp
+releases-eyebrow = Từ các nghệ sĩ bạn theo dõi
+releases-checking = Đang kiểm tra { $done }/{ $total } nghệ sĩ
+releases-filters = Loại phát hành
+releases-filter-albums = Album
+releases-filter-singles = Đĩa đơn và EP
+releases-filter-compilations = Tuyển tập
+releases-filter-appears-on = Góp mặt
+releases-empty = Các nghệ sĩ bạn theo dõi không phát hành gì trong khoảng thời gian này.
+releases-no-artists = Theo dõi nghệ sĩ để thấy nhạc mới của họ ở đây.
+releases-filtered = Không có bản phát hành nào thuộc các loại này.
+releases-not-loaded = Không tải được nhạc mới phát hành.
+releases-load-more = Tải thêm
+releases-this-week = Tuần này
+releases-last-week = Tuần trước
+releases-month = { $month ->
+   *[other] Tháng { $month }
+}
+releases-month-year = { releases-month } năm { $year }
+releases-unsupported = Dịch vụ này chưa hỗ trợ mục Mới phát hành.
+releases-guest = Chế độ khách không có mục Mới phát hành. Nếu chưa đăng nhập, Fuka không biết bạn đang theo dõi nghệ sĩ nào.
+releases-offline = Kết nối lại để tải nốt nhạc mới phát hành.
+releases-incomplete = Không tải được nhạc mới của một số nghệ sĩ.
+song-fans = Người hâm mộ
+song-fans-boards = Bảng người hâm mộ
+song-fans-top = Nhiều nhất
+song-fans-first = Đầu tiên
+song-fans-top-caption = Nghe bài này nhiều nhất
+song-fans-first-caption = Nghe nhiều nhất trong { $days } ngày đầu
+song-fan-plays = { $shown } lượt nghe

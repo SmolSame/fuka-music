@@ -22,6 +22,8 @@ common-copy = Sao chép
 common-paste = Dán
 common-show-all = Hiện tất cả
 common-show-less = Ẩn bớt
+common-open-named = Mở { $name }
+shelf-earlier = Trước đó
 common-local-files = Tệp cục bộ
 common-server-address = Địa chỉ máy chủ
 common-api-key = Khóa API
@@ -55,17 +57,21 @@ runtime-hours = { $hours } giờ { $minutes } phút
 
 # navigation
 nav-history = Gần đây
+nav-releases = Mới phát hành
 nav-home = Trang chủ
+nav-new = Biên tập viên chọn
 nav-search = Tìm kiếm
 nav-library = Thư viện
 sidebar-library = Thư viện
 nav-settings = Cài đặt
+account-view = Xem tài khoản
 account-manage = Quản lý tài khoản
 account-label-numbered = { $label } ({ $number })
 nav-songs = Bài hát
 nav-albums = Album
 nav-playlists = Danh sách phát
 nav-artists = Nghệ sĩ
+nav-radio = Radio
 nav-local = Nhạc cục bộ
 nav-back = Quay lại
 nav-forward = Tiến tới
@@ -75,6 +81,22 @@ nav-sidebar-right = Hiện hoặc ẩn lời bài hát và hàng đợi
 nav-pinned = Đã ghim
 nav-unpin = Bỏ ghim
 nav-pin-hint = Thả vào đây để ghim
+panels-customize = Tùy chỉnh các thanh
+panels-title = Tùy chỉnh các thanh
+panels-offers = Mục có thể thêm
+panels-remove = Xóa { $name }
+panels-restore = Đặt lại
+panels-done = Xong
+panels-separator = Vạch ngăn
+toolbar-menu = Thanh công cụ
+toolbar-sidebar = Thanh bên
+toolbar-sidebar-right = Lời bài hát và hàng đợi
+panels-slot-title-start = Thanh tiêu đề, đầu
+panels-slot-title-center = Thanh tiêu đề, giữa
+panels-slot-title-end = Thanh tiêu đề, cuối
+panels-slot-sidebar = Thanh bên
+panels-slot-library = Thư viện ở thanh bên
+panels-slot-player = Thanh phát nhạc
 library-liked-songs = Yêu thích
 library-no-songs = Chưa có bài hát yêu thích nào
 library-no-albums = Chưa có album đã lưu nào
@@ -150,6 +172,9 @@ column-tracks = Bài hát
 filter-history = Lọc lịch sử nghe
 history-empty = Các bài hát bạn phát sẽ xuất hiện ở đây.
 history-not-loaded = Không tải được lịch sử nghe.
+filter-stations = Lọc đài radio
+stations-empty = Thêm một đài bằng địa chỉ phát của đài, hoặc nhập danh sách đài từ tệp.
+stations-not-loaded = Không tải được các đài radio.
 history-clear = Xóa lịch sử
 history-clear-title = Xóa lịch sử nghe
 history-clear-confirm = Mọi lượt phát sẽ bị xóa khỏi thiết bị này. Không thể hoàn tác thao tác này.
@@ -186,6 +211,8 @@ kind-song = Bài hát
 kind-artist = Nghệ sĩ
 kind-album = Album
 kind-playlist = Danh sách phát
+kind-folder = Thư mục
+kind-station = Đài radio
 
 # song languages
 language-ar = Tiếng Ả Rập
@@ -209,9 +236,25 @@ count-songs =
     { $count ->
        *[other] { $count } bài hát
     }
+count-releases =
+    { $count ->
+       *[other] { $count } bản phát hành
+    }
 count-tracks =
     { $count ->
        *[other] { $count } bài hát
+    }
+count-stations =
+    { $count ->
+       *[other] { $count } đài
+    }
+count-playlists =
+    { $count ->
+       *[other] { $count } danh sách phát
+    }
+count-folders =
+    { $count ->
+       *[other] { $count } thư mục
     }
 
 # dates
@@ -245,3 +288,4 @@ nav-return-top = Lên đầu trang
 
 # power
 wake-reason = Đang phát nhạc
+autostart-reason = Mở Fuka khi bạn đăng nhập

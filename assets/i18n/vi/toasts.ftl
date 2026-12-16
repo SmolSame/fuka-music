@@ -11,6 +11,10 @@ toast-local-delete-failed = Không thể xóa một số tệp bài hát
 toast-playlist-added = Đã thêm danh sách phát vào thư viện của bạn
 toast-playlist-removed = Đã xóa danh sách phát khỏi thư viện của bạn
 toast-playlist-visibility = Đã thay đổi chế độ hiển thị của danh sách phát
+toast-folder-created = Đã tạo thư mục
+toast-folder-renamed = Đã đổi tên thư mục
+toast-folder-deleted = Đã xóa thư mục
+toast-folder-left = Đã đưa ra khỏi thư mục
 toast-track-added = Đã thêm vào { $name }
 toast-track-removed = Đã xóa khỏi { $name }
 toast-track-moved = Đã chuyển sang { $name }
@@ -25,8 +29,10 @@ toast-playlist-imported-partly = Đã nhập { $name }, bỏ qua { $count ->
        *[other] { $count } bài hát
     } không có trong thư viện của bạn
 toast-playlist-import-empty = Không bài hát nào trong { $name } có trong thư viện của bạn
+toast-playlist-folder-unscanned = { $name } không nằm trong các thư mục nhạc của bạn
 toast-playlist-exported = Đã xuất danh sách phát
 toast-file-dialog-failed = Không thể mở hộp thoại tệp
+toast-background-image-failed = Không dùng được ảnh đó làm nền
 toast-queued-track = Đã thêm { $name } vào hàng đợi
 toast-next-track = { $name } sẽ phát tiếp theo
 toast-last-track = { $name } sẽ phát cuối cùng
@@ -50,6 +56,10 @@ toast-queue-removed-track = Đã xóa { $name } khỏi hàng đợi
 toast-queue-removed-tracks = Đã xóa { $count } bài hát khỏi hàng đợi
 toast-sleep-ended = Hẹn giờ tắt đã kết thúc
 toast-radio-failed = Không thể bắt đầu radio cho { $name }
+toast-reposted = Đã đăng lại cho người theo dõi bạn
+toast-repost-removed = Đã bỏ đăng lại
+toast-repost-failed = Không thay đổi được lượt đăng lại
+toast-comment-delete-failed = Không xóa được bình luận
 toast-similar-failed = Không tìm thấy bài hát tương tự { $name }
 toast-open-failed = Không thể mở { $name }
 toast-open-unsupported = { $name } không phải tệp âm thanh mà Fuka có thể phát
@@ -62,10 +72,14 @@ toast-soloist-refused = Soloist không thể đăng nhập nữa
 toast-soloist-ready = Spotify giờ phát qua Soloist
 toast-soloist-remove-failed = Không thể xóa Soloist
 toast-sign-in-to-play = { $name } chỉ phát cho người nghe đã đăng nhập
+toast-plan-refused = { $name } chỉ phát nhạc với gói trả phí
+toast-plan-upgrade = Xem các gói
 toast-restore-failed = { $name } không thể đăng nhập lại, nên Fuka tiếp tục mà không có dịch vụ này
 toast-session-invalidated = Phiên { $name } của bạn đã bị vô hiệu hóa
 toast-sign-in = Đăng nhập
 toast-track-unplayable = Không thể phát { $name }
+toast-track-unavailable = { $name } hiện không nghe trực tuyến được
+toast-nothing-available = Hiện không nghe trực tuyến được bài nào trong số này
 toast-playback-stopped = Đã dừng phát vì nhiều bài hát liên tiếp không thể phát
 toast-track-timed-out = { $name } đã hết thời gian chờ. Hãy kiểm tra kết nối
 toast-playback-timed-out = Đã dừng phát vì nhiều bài hát liên tiếp không phát được. Bài cuối cùng đã hết thời gian chờ, hãy kiểm tra kết nối
@@ -119,8 +133,14 @@ toast-jam-ended = Jam đã kết thúc
 toast-jam-left = Bạn đã rời Jam
 toast-jam-leave-failed = Không thể kết thúc hoặc rời Jam.
 toast-session-needs-provider = Đăng nhập vào một dịch vụ phát nhạc để bắt đầu Session.
+toast-session-join-needs-provider = Hãy đăng nhập một dịch vụ phát nhạc để tham gia Session.
 toast-session-not-found = Không có Session nào với mã đó.
 toast-session-provider = Session này phát từ { $name }. Đăng nhập vào { $name } để tham gia.
+toast-session-not-here = Dịch vụ này không có { $name }. Nhạc ở đây tạm dừng cho đến khi Session chuyển bài.
+toast-session-lookup-failed = Không tìm được { $name } trên dịch vụ này. Nhạc ở đây tạm dừng cho đến khi Session chuyển bài.
+toast-session-clean-only = Dịch vụ này chỉ có bản sạch của { $name }, nên bản đó đang phát ở đây.
+toast-session-track-failed = Không phát được { $name } ở đây. Session vẫn ở bài này, và nhạc sẽ tiếp tục từ bài sau.
+toast-session-unsupported = Thành viên của Session này nghe trên nhiều dịch vụ khác nhau. Hãy cập nhật Fuka để tham gia.
 toast-session-full = Session đó đã đầy.
 toast-session-rate-limited = Nhập sai mã quá nhiều lần. Hãy thử lại sau vài phút.
 toast-session-too-many = Mạng của bạn đã tổ chức số Session tối đa cho phép. Hãy kết thúc một Session để bắt đầu Session khác.
@@ -135,6 +155,8 @@ toast-sessions-server-saved = Đã lưu máy chủ Sessions
 toast-sessions-server-empty = Hãy nhập địa chỉ máy chủ của bạn trước
 toast-sessions-server-malformed = Đó không phải là địa chỉ máy chủ hợp lệ
 toast-sessions-server-silent = Không có máy chủ Sonora Sessions nào phản hồi tại địa chỉ này, nên địa chỉ chưa được lưu
+toast-cover-server-saved = Đã lưu máy chủ ảnh bìa
+toast-cover-server-empty = Hãy nhập địa chỉ máy chủ ảnh bìa của bạn trước
 
 # trouble
 trouble-offline = Không có kết nối
@@ -161,8 +183,12 @@ toast-downloads-cancelled = { $count ->
    *[other] Đã hủy tải xuống { $count } bài hát
 }
 toast-settings-broken = Hãy sửa dòng { $name } trong settings.toml để lưu thay đổi
+toast-settings-unmoved = Hãy sửa { $name } rồi khởi động lại Fuka để giữ cài đặt của bạn
 toast-tray-unavailable = Không có khay hệ thống để đặt biểu tượng
+toast-autostart-failed = Không thay đổi được việc Fuka tự mở khi đăng nhập
 toast-link-copied = Đã sao chép liên kết
+toast-path-copied = Đã sao chép đường dẫn
+toast-share-failed = Máy chủ không tạo được liên kết chia sẻ
 toast-lyrics-copied = Đã sao chép lời bài hát
 toast-link-sign-in = Đăng nhập vào { $name } để mở liên kết này
 toast-keybind-taken = { $name } không còn dùng phím tắt đó nữa
@@ -186,6 +212,15 @@ toast-scan-issues = { $count ->
 }
 toast-folder-removed = Đã xóa { $name }
 toast-folder-missing = { $name } không còn trên đĩa
+toast-station-not-saved = Không lưu được đài radio
+toast-station-not-removed = Không xóa được đài radio
+toast-stations-imported = { $count ->
+   *[other] Đã nhập { $count } đài radio
+}
+toast-stations-none-found = Không tìm thấy đài radio nào trong tệp này
+toast-stations-not-imported = Không nhập được các đài radio
+toast-stations-exported = Đã xuất các đài radio
+toast-stations-not-exported = Không xuất được các đài radio
 toast-history-removed = { $count ->
    *[other] Đã xóa { $count } bài hát khỏi lịch sử
 }
