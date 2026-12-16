@@ -205,7 +205,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 fn released(page: &Value, listed: Option<i32>) -> Option<ReleaseDate> {
     let label = find(page, &|_, text| {
         let (_, after) = text.split_once(RELEASED)?;
-        full(ReleaseDate::parse(after.trim_start())?)
+        full(ReleaseDate::parse(after.split_whitespace().next()?)?)
     });
     let shown = find(page, &|key, text| {
         (key == "simpleText" || key == "content" || key == "dateText").then(|| spelled(text))?
