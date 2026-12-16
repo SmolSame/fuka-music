@@ -21,20 +21,20 @@ const APP_ICON_SVG: &[u8] = artwork!("macos/sonora.svg");
 #[cfg(target_os = "windows")]
 const APP_ICON_SVG: &[u8] = artwork!("windows/sonora.svg");
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-const APP_ICON_SVG: &[u8] = artwork!("linux/sonora.svg");
+const APP_ICON_SVG: &[u8] = artwork!("linux/fuka.svg");
 
 /// RGBA icon sizes shared by X11 windows and status notifier pixmaps.
 #[cfg(target_os = "linux")]
 pub const LINUX_ICONS: &[(u32, &[u8])] = &[
-    (16, artwork!("linux/icons/hicolor/16x16/apps/sonora.png")),
-    (22, artwork!("linux/icons/hicolor/22x22/apps/sonora.png")),
-    (24, artwork!("linux/icons/hicolor/24x24/apps/sonora.png")),
-    (32, artwork!("linux/icons/hicolor/32x32/apps/sonora.png")),
-    (48, artwork!("linux/icons/hicolor/48x48/apps/sonora.png")),
-    (64, artwork!("linux/icons/hicolor/64x64/apps/sonora.png")),
-    (128, artwork!("linux/icons/hicolor/128x128/apps/sonora.png")),
-    (256, artwork!("linux/icons/hicolor/256x256/apps/sonora.png")),
-    (512, artwork!("linux/icons/hicolor/512x512/apps/sonora.png")),
+    (16, artwork!("linux/icons/hicolor/16x16/apps/fuka.png")),
+    (22, artwork!("linux/icons/hicolor/22x22/apps/fuka.png")),
+    (24, artwork!("linux/icons/hicolor/24x24/apps/fuka.png")),
+    (32, artwork!("linux/icons/hicolor/32x32/apps/fuka.png")),
+    (48, artwork!("linux/icons/hicolor/48x48/apps/fuka.png")),
+    (64, artwork!("linux/icons/hicolor/64x64/apps/fuka.png")),
+    (128, artwork!("linux/icons/hicolor/128x128/apps/fuka.png")),
+    (256, artwork!("linux/icons/hicolor/256x256/apps/fuka.png")),
+    (512, artwork!("linux/icons/hicolor/512x512/apps/fuka.png")),
 ];
 
 /// Embedded fonts and platform artwork exposed to GPUI alongside the active icon pack.

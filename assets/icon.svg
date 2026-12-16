@@ -1,8 +1,12 @@
-<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="64" height="64" fill="white"/>
-<path d="M13.3333 27.3333V36.6667" stroke="black" stroke-width="4" stroke-linecap="round"/>
-<path d="M22.6667 20.3333V43.6667" stroke="black" stroke-width="4" stroke-linecap="round"/>
-<path d="M32 13.3333V50.6667" stroke="black" stroke-width="4" stroke-linecap="round"/>
-<path d="M41.3333 20.3333V43.6667" stroke="black" stroke-width="4" stroke-linecap="round"/>
-<path d="M50.6667 27.3333V36.6667" stroke="black" stroke-width="4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="58" fill="#FFFFFF"/>
+  <g fill="#111418">
+    <rect x="48.6" y="114.2" width="12.6" height="26.8" rx="6.3"/>
+    <rect x="72.9" y="100" width="12.6" height="55.4" rx="6.3"/>
+    <path d="M84 48 Q104 50 108 56 Q110 60 110 66 L110 194 Q110 200 108 203 Q104 206 84 208 Q98 172 98 128 Q98 84 84 48 Z"/>
+    <rect x="121.7" y="58.9" width="12.6" height="138.3" rx="6.3"/>
+    <rect x="146" y="74.7" width="12.6" height="106.7" rx="6.3"/>
+    <rect x="170.3" y="94.4" width="12.6" height="66.4" rx="6.3"/>
+    <rect x="194.6" y="114.2" width="12.6" height="26.8" rx="6.3"/>
+  </g>
 </svg>

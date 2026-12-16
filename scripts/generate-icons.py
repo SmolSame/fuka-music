@@ -12,12 +12,17 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MASTER = ROOT / "assets" / "icon.svg"
+ASSETS = ROOT / "assets"
+# The icon the app ships, and the spare set drawn in the other palette.
+MASTER = ASSETS / "icon.svg"
+NIGHT = ASSETS / "icon-night.svg"
+NIGHT_SET = ASSETS / "night"
 
 LINUX_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512]
 WINDOWS_SIZES = [16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 256]
 TRAY_SIZES = [18, 36]
-TRAY_STROKE = 3.2
+# The part of the master a tray icon shows, so the wave fills the slot.
+TRAY_BOX = (40, 40, 176, 176)
 
 ICNS_TYPES = [
     ("icp4", 16, 1),
@@ -37,21 +42,22 @@ SQUIRCLE_RADIUS = 185.4 / 824
 SQUIRCLE_SMOOTHING = 0.6
 WINDOWS_RADIUS = 0.1875
 
-OPTICAL_STROKE = [(16, 4.0), (24, 3.2), (32, 2.8), (48, 2.3)]
+# How much the wave grows about the centre at small sizes, so its gaps stay open.
+OPTICAL_SCALE = [(16, 1.4), (24, 1.35), (32, 1.2), (48, 1.1)]
 
 ICON_CANVAS = 1024
-NAMED_COLORS = {"white": "#ffffff", "black": "#000000"}
+SVG = "http://www.w3.org/2000/svg"
 
 
 class Master:
-    """Reads the background and equalizer bars shared by the platform icons."""
+    """Reads the background, the paints and the wave shared by the platform icons."""
 
     def __init__(self, path):
         if not path.exists():
             sys.exit(f"icons: {path} is missing")
 
+        ET.register_namespace("", SVG)
         svg = ET.parse(path).getroot()
-        ns = "{http://www.w3.org/2000/svg}"
 
         box = svg.get("viewBox")
         if box is None:
@@ -62,41 +68,40 @@ class Master:
             sys.exit("icons: master viewBox is not square")
         self.span = width
 
-        rect = svg.find(f"{ns}rect")
-        self.background = rect.get("fill") if rect is not None else "white"
+        ground = svg.find(f"{{{SVG}}}rect")
+        wave = svg.find(f"{{{SVG}}}g")
+        if ground is None or wave is None or not len(wave):
+            sys.exit("icons: master needs a background rect and a group of shapes")
+        self.background = ground.get("fill")
+        self.foreground = wave.get("fill")
+        self.shapes = "\n".join(f"  {self.markup(shape)}" for shape in wave)
 
-        self.bars = []
-        for path_el in svg.iterfind(f"{ns}path"):
-            match = re.fullmatch(
-                r"M(-?[\d.]+) (-?[\d.]+)V(-?[\d.]+)", path_el.get("d").strip()
-            )
-            if not match:
-                sys.exit(f"icons: unsupported path {path_el.get('d')!r}")
-            self.bars.append(tuple(float(n) for n in match.groups()))
-            self.foreground = path_el.get("stroke", "black")
-            self.stroke = float(path_el.get("stroke-width", 2))
-            self.cap = path_el.get("stroke-linecap", "round")
+        defs = svg.find(f"{{{SVG}}}defs")
+        self.defs = "" if defs is None else f"  {self.markup(defs)}\n"
 
-        if not self.bars:
-            sys.exit("icons: master has no bars")
+    @staticmethod
+    def markup(element):
+        text = ET.tostring(element, encoding="unicode").strip()
+        return text.replace(f' xmlns="{SVG}"', "")
 
-    def glyph(self, stroke):
-        return "\n".join(
-            f'  <path d="M{x} {y0}V{y1}" stroke="{self.foreground}"'
-            f' stroke-width="{stroke:g}" stroke-linecap="{self.cap}"/>'
-            for x, y0, y1 in self.bars
+    def glyph(self, scale=1, paint=None):
+        """The wave in its own paint or in `paint`, grown `scale` times about the centre."""
+        half = self.span / 2
+        grown = (
+            f' transform="translate({half:g} {half:g}) scale({scale:g})'
+            f' translate({-half:g} {-half:g})"'
+            if scale != 1
+            else ""
         )
+        return f'<g fill="{paint or self.foreground}"{grown}>\n{self.shapes}\n</g>'
 
 
-def stroke_for(pixels, master):
-    """Raises small glyphs to the optical minimum for their displayed size, before any Retina scaling.
-
-    The master stroke wins when it is already thicker, so bars never merge at small sizes.
-    """
-    for limit, width in OPTICAL_STROKE:
+def scale_for(pixels):
+    """Grows the wave at small displayed sizes, before any Retina scaling."""
+    for limit, scale in OPTICAL_SCALE:
         if pixels <= limit:
-            return max(width, master.stroke)
-    return master.stroke
+            return scale
+    return 1
 
 
 def squircle(side, radius, smoothing):
@@ -150,10 +155,10 @@ def round_svg(master, pixels):
     half = master.span / 2
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{master.span:g}"'
-        f' height="{master.span:g}" viewBox="0 0 {master.span:g} {master.span:g}">\n'
+        f' height="{master.span:g}" viewBox="0 0 {master.span:g} {master.span:g}">\n{master.defs}'
         f'  <circle cx="{half:g}" cy="{half:g}" r="{half:g}"'
         f' fill="{master.background}"/>\n'
-        f"{master.glyph(stroke_for(pixels, master))}\n"
+        f"{master.glyph(scale_for(pixels))}\n"
         f"</svg>\n"
     )
 
@@ -164,16 +169,14 @@ def squircle_svg(master, pixels):
     side = canvas * SQUIRCLE_FILL
     inset = (canvas - side) / 2
     scale = side / master.span
-    path = squircle(side, side * SQUIRCLE_RADIUS, SQUIRCLE_SMOOTHING)
-    glyph = master.glyph(stroke_for(pixels * SQUIRCLE_FILL, master))
+    path = squircle(master.span, master.span * SQUIRCLE_RADIUS, SQUIRCLE_SMOOTHING)
+    glyph = master.glyph(scale_for(pixels * SQUIRCLE_FILL))
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{canvas:g}"'
-        f' height="{canvas:g}" viewBox="0 0 {canvas:g} {canvas:g}">\n'
-        f'  <g transform="translate({inset:g} {inset:g})">\n'
+        f' height="{canvas:g}" viewBox="0 0 {canvas:g} {canvas:g}">\n{master.defs}'
+        f'  <g transform="translate({inset:g} {inset:g}) scale({scale:g})">\n'
         f'    <path d="{path}" fill="{master.background}"/>\n'
-        f'    <g transform="scale({scale:g})">\n'
         f"{glyph}\n"
-        f"    </g>\n"
         f"  </g>\n"
         f"</svg>\n"
     )
@@ -184,18 +187,20 @@ def readme_svg(master):
     path = squircle(master.span, master.span * SQUIRCLE_RADIUS, SQUIRCLE_SMOOTHING)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{master.span:g}"'
-        f' height="{master.span:g}" viewBox="0 0 {master.span:g} {master.span:g}">\n'
+        f' height="{master.span:g}" viewBox="0 0 {master.span:g} {master.span:g}">\n{master.defs}'
         f'  <path d="{path}" fill="{master.background}"/>\n'
-        f"{master.glyph(master.stroke)}\n"
+        f"{master.glyph()}\n"
         f"</svg>\n"
     )
 
 
 def template_svg(master):
+    """Draws the wave alone in black, which the tray recolours for the panel behind it."""
+    x, y, width, height = TRAY_BOX
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{master.span:g}"'
-        f' height="{master.span:g}" viewBox="0 0 {master.span:g} {master.span:g}">\n'
-        f"{master.glyph(max(TRAY_STROKE, master.stroke))}\n"
+        f'<svg xmlns="{SVG}" width="{width}" height="{height}"'
+        f' viewBox="{x} {y} {width} {height}">\n'
+        f"{master.glyph(paint='black')}\n"
         f"</svg>\n"
     )
 
@@ -204,10 +209,10 @@ def rounded_svg(master, pixels):
     radius = master.span * WINDOWS_RADIUS
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{master.span:g}"'
-        f' height="{master.span:g}" viewBox="0 0 {master.span:g} {master.span:g}">\n'
+        f' height="{master.span:g}" viewBox="0 0 {master.span:g} {master.span:g}">\n{master.defs}'
         f'  <rect width="{master.span:g}" height="{master.span:g}"'
         f' rx="{radius:g}" ry="{radius:g}" fill="{master.background}"/>\n'
-        f"{master.glyph(stroke_for(pixels, master))}\n"
+        f"{master.glyph(scale_for(pixels))}\n"
         f"</svg>\n"
     )
 
@@ -216,15 +221,15 @@ def layer_svg(master):
     """Draws the bars alone on the Icon Composer canvas, leaving the background to icon.json."""
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{ICON_CANVAS}"'
-        f' height="{ICON_CANVAS}" viewBox="0 0 {master.span:g} {master.span:g}">\n'
-        f"{master.glyph(master.stroke)}\n"
+        f' height="{ICON_CANVAS}" viewBox="0 0 {master.span:g} {master.span:g}">\n{master.defs}'
+        f"{master.glyph()}\n"
         f"</svg>\n"
     )
 
 
 def srgb(color):
     """Converts a master color to the opaque sRGB string icon.json expects."""
-    hex_color = NAMED_COLORS.get(color, color).lstrip("#")
+    hex_color = color.lstrip("#")
     if not re.fullmatch(r"[0-9a-fA-F]{6}", hex_color):
         sys.exit(f"icons: unsupported color {color!r}")
     channels = ",".join(
@@ -351,23 +356,20 @@ def write_icns(entries, path):
     path.write_bytes(b"icns" + struct.pack(">I", len(body) + 8) + body)
 
 
-def main():
-    if not shutil.which("rsvg-convert"):
-        sys.exit("icons: rsvg-convert missing, run under `nix shell nixpkgs#librsvg`")
-
-    master = Master(MASTER)
-    assets = ROOT / "assets"
-
+def write_set(master, assets, shipped):
+    """Writes every platform's icons under `assets`. Only the `shipped` set also draws the readme
+    icon and the bundle macOS compiles."""
     with tempfile.TemporaryDirectory() as tmp:
         workdir = Path(tmp)
 
-        scalable = assets / "linux" / "sonora.svg"
+        scalable = assets / "linux" / "fuka.svg"
         scalable.parent.mkdir(parents=True, exist_ok=True)
         scalable.write_text(round_svg(master, 512), encoding="utf-8")
 
-        (ROOT / ".github" / "readme-icon.svg").write_text(
-            readme_svg(master), encoding="utf-8"
-        )
+        if shipped:
+            (ROOT / ".github" / "readme-icon.svg").write_text(
+                readme_svg(master), encoding="utf-8"
+            )
         (assets / "macos").mkdir(parents=True, exist_ok=True)
         (assets / "macos" / "sonora.svg").write_text(readme_svg(master), encoding="utf-8")
         (assets / "windows").mkdir(parents=True, exist_ok=True)
@@ -384,7 +386,7 @@ def main():
                 / "hicolor"
                 / f"{pixels}x{pixels}"
                 / "apps"
-                / "sonora.png"
+                / "fuka.png"
             )
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(blob)
@@ -413,25 +415,29 @@ def main():
         for pixels in TRAY_SIZES:
             blob = rasterize(template_svg(master), pixels, workdir, f"t{pixels}")
             (tray / f"template-{pixels}.png").write_bytes(blob)
-        for obsolete in ["template-32.png", "template-64.png", "sonora.png"]:
-            (tray / obsolete).unlink(missing_ok=True)
+        if not shipped:
+            return
 
         # Last, so an actool failure leaves every other icon already written.
         bundle = assets / "macos" / "sonora.icon"
         car = assets / "macos" / "Assets.car"
-        compiled = False
         if sys.platform != "darwin":
             print("icons: actool needs macOS, sonora.icon and Assets.car left as they were")
         elif write_icon_bundle(master, bundle) or not car.exists():
             car.unlink(missing_ok=True)
             compile_icon_bundle(bundle, workdir, car)
-            compiled = True
 
-    print(
-        f"icons: {len(LINUX_SIZES)} linux png, 1 linux svg, 1 icns, 1 ico,"
-        f" {len(TRAY_SIZES)} tray png, 1 readme svg, 1 macos svg, 1 windows svg"
-        f"{', 1 icon bundle, 1 car' if compiled else ''}"
-    )
+
+def main():
+    if not shutil.which("rsvg-convert"):
+        sys.exit("icons: rsvg-convert missing, run under `nix shell nixpkgs#librsvg`")
+
+    for path, assets, shipped in ((MASTER, ASSETS, True), (NIGHT, NIGHT_SET, False)):
+        write_set(Master(path), assets, shipped)
+        print(
+            f"icons: {path.name}: {len(LINUX_SIZES)} linux png, {len(TRAY_SIZES)} tray png,"
+            f" 1 icns, 1 ico and the svgs"
+        )
 
 
 if __name__ == "__main__":
