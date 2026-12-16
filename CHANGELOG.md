@@ -7,11 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
+The first release of Fuka, based on Sonora 0.54.0. Everything below 1.0.0 is Sonora's own history.
+
 ### Added
 
 - Crossfade under Settings → Playback fades the end of one song into the start of the next, and into a song you pick while one plays, for 1 to 10 seconds. It pauses while you are in a Session.
 - Bring a Spotify playlist or album over to your streaming account with From Spotify… in the dialog that creates a playlist: paste a link to a public one, or pick Spotify's data export or a CSV from Exportify for private playlists and Liked Songs. No Spotify account is needed.
-- An Android app for YouTube Music, with lyrics, crossfade, background playback and the same queue as the desktop.
+- An Android app for YouTube Music, with lyrics, crossfade, background playback and the same queue as the desktop. It downloads songs to play offline, has a sleep timer, a quality of its own for Wi-Fi and for mobile data, a home screen widget and the Spotify import, and says when a new version is out.
+- A mini player that stays over every other window. Press `M`, add its button to the player bar, or run `fuka mini`, which a desktop can bind to a key.
 - New Releases lists what the artists you follow on YouTube Music put out, with the day it came out.
 - The Fuka mark and name stand at the top of the sidebar.
 - The app is now called Fuka, with a new icon. It copies your settings and sign-ins from Sonora the first time it starts.
@@ -3295,7 +3300,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Initial release: a native Spotify client with playback, an interactive queue, the saved library,
 search, album, playlist, artist and song pages, context menus and adaptive theming.
 
-[unreleased]: https://github.com/sonorahq/sonora/compare/v0.54.0...HEAD
+[unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/SmolSame/fuka-music/releases/tag/v1.0.0
 [0.54.0]: https://github.com/sonorahq/sonora/compare/v0.53.0...v0.54.0
 [0.53.0]: https://github.com/sonorahq/sonora/compare/v0.52.0...v0.53.0
 [0.52.0]: https://github.com/sonorahq/sonora/compare/v0.51.1...v0.52.0
