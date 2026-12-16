@@ -137,6 +137,10 @@
     <string name="updates_detail">Hỏi GitHub mỗi ngày một lần</string>
     <string name="update_found">Đã có Fuka %1$s</string>
     <string name="update_open">Xem</string>
+    <string name="update_install">Cập nhật</string>
+    <string name="update_fetching">Đang tải bản mới: %1$d%%</string>
+    <string name="update_handed">Đang cài. Fuka sẽ tự đóng, xong thì mở lại nhé</string>
+    <string name="update_refused">Không cài được. Tải từ trang web nhé</string>
     <string name="update_none">Bạn đang dùng bản mới nhất</string>
     <string name="update_failed">Không kiểm tra được bản mới</string>
     <string name="update_now">Kiểm tra ngay</string>

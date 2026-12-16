@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.Session
+import io.github.smolsame.fuka.work.Installing
 import io.github.smolsame.fuka.work.Updates
 import io.github.smolsame.fuka.work.held
 import io.github.smolsame.fuka.work.importLine
@@ -288,8 +289,9 @@ fun SearchPage(padding: PaddingValues) {
 
 /** Says a newer version is out, until it is opened or sent away. */
 @Composable
-private fun UpdateCard() {
+fun UpdateCard() {
     val release by Updates.release.collectAsStateWithLifecycle()
+    val installing by Updates.installing.collectAsStateWithLifecycle()
     val found = release ?: return
     val context = LocalContext.current
     Surface(
@@ -298,12 +300,25 @@ private fun UpdateCard() {
         color = MaterialTheme.colorScheme.primaryContainer,
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val step = installing
             Text(
-                stringResource(R.string.update_found, found.version),
+                when (step) {
+                    is Installing.Fetching -> stringResource(R.string.update_fetching, (step.share * 100).toInt())
+                    Installing.Handed -> stringResource(R.string.update_handed)
+                    Installing.Failed -> stringResource(R.string.update_refused)
+                    Installing.Idle -> stringResource(R.string.update_found, found.version)
+                },
                 Modifier.weight(1f).padding(vertical = 14.dp),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            TextButton({ openPage(context, found.page) }) { Text(stringResource(R.string.update_open)) }
+            // the page stays the way in where the app cannot do it itself
+            if (found.file == null || step == Installing.Failed) {
+                TextButton({ openPage(context, found.page) }) { Text(stringResource(R.string.update_open)) }
+            } else {
+                TextButton({ Updates.install(context.applicationContext, found) }, enabled = step !is Installing.Fetching) {
+                    Text(stringResource(R.string.update_install))
+                }
+            }
             GlyphButton(R.drawable.ic_x, stringResource(R.string.close)) { Updates.dismiss(context) }
         }
     }

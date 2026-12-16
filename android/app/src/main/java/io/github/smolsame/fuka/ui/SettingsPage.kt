@@ -176,6 +176,7 @@ fun SettingsPage(padding: PaddingValues) {
                 )
             }
         }
+        UpdateCard()
         Line(stringResource(R.string.source), "github.com/SmolSame/fuka-music") {
             openPage(context, "https://github.com/SmolSame/fuka-music")
         }

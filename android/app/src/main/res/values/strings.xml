@@ -142,6 +142,10 @@
     <string name="updates_detail">Asks GitHub once a day</string>
     <string name="update_found">Fuka %1$s is out</string>
     <string name="update_open">See it</string>
+    <string name="update_install">Update</string>
+    <string name="update_fetching">Downloading the new version: %1$d%%</string>
+    <string name="update_handed">Installing. Fuka closes by itself, open it again after</string>
+    <string name="update_refused">It could not be installed. Download it from the page instead</string>
     <string name="update_none">You have the newest version</string>
     <string name="update_failed">Could not look for a new version</string>
     <string name="update_now">Look now</string>
