@@ -9,7 +9,7 @@ use super::Values;
 
 /// The comment every settings file starts with.
 pub(super) const HEADER: &str = "\
-# Sonora keeps only the settings that differ from their defaults here.
+# Fuka keeps only the settings that differ from their defaults here.
 # See full configuration docs: https://sonorahq.org/docs/settings
 ";
 
