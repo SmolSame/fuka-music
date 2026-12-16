@@ -9,18 +9,21 @@ use logic::queue::{Order, QueuePlacement, QueuePosition, Resume};
 use logic::station;
 use music::features::Radio;
 use music::{
-    LyricsProvider, LyricsQuery, MusicApi, MusicProvider as _, PlaybackConfig, PlaybackEvent,
-    PlaybackEvents, Player, ProviderSession, SignIn, SignInPrompt, Track, TrackId, TrackKey,
-    Tuning,
+    Ask, LyricsProvider, LyricsQuery, MusicApi, MusicProvider as _, PlaybackConfig, PlaybackEvent,
+    PlaybackEvents, PlaybackFactory, Player, ProviderSession, SignIn, SignInPrompt, Track, TrackId,
+    TrackKey, Tuning,
 };
 use serde::{Deserialize, Serialize};
 use sound::equalizer::{Curve, EqualizerWriter};
 use tokio::sync::mpsc::UnboundedSender;
 use youtube::YouTubeProvider;
 
+use crate::downloads::{self, Downloads};
+use crate::imports::Imports;
 use crate::model::{
-    Account, ArtistPage, Card, CollectionPage, LyricsPage, Now, Phase, Profile, QueueRow, Repeat,
-    SearchPage, Settings, Shelf, Song, cards, songs,
+    Account, ArtistPage, Card, CardKind, CollectionPage, DownloadProgress, DownloadsPage, Hold,
+    ImportOutcome, ImportProgress, LyricsPage, Now, Phase, Profile, QueueRow, Repeat, SearchPage,
+    Settings, Shelf, Song, cards, songs,
 };
 
 /// How often the engine says where it is.
@@ -76,11 +79,17 @@ pub trait Listener: Send + Sync {
     fn on_home(&self, shelves: Vec<Shelf>);
     /// The sign-in reaches several accounts. It goes on once [`Core::pick_account`] names one.
     fn on_accounts(&self, accounts: Vec<Account>);
+    /// A download was added, started, came in, failed or was removed.
+    fn on_downloads(&self);
 }
 
 /// Everything playback is made of, behind one lock that is never held across a wait.
 struct State {
     session: Option<Arc<ProviderSession>>,
+    /// What starts the engine: the session's own, or one that plays downloads without a session.
+    playback: Option<Arc<dyn PlaybackFactory>>,
+    /// Whether the running engine is an older session's, which a pause replaces.
+    outdated: bool,
     player: Option<Arc<dyn Player>>,
     /// Counts the engines started, so the events of one that was replaced are dropped.
     engine: u64,
@@ -103,6 +112,11 @@ struct State {
     asking_radio: bool,
     liked: HashSet<TrackId>,
     kept_at: Instant,
+    /// Whether playback stops once this song ends.
+    last: bool,
+    online: bool,
+    /// Whether the network counts the data that goes through it.
+    metered: bool,
 }
 
 /// What is kept between runs.
@@ -115,11 +129,13 @@ struct Kept {
     queue: Option<Resume<String>>,
 }
 
-struct Inner {
+pub struct Inner {
     runtime: tokio::runtime::Runtime,
     provider: YouTubeProvider,
     lyrics: Vec<Arc<dyn LyricsProvider>>,
-    listener: Arc<dyn Listener>,
+    pub listener: Arc<dyn Listener>,
+    pub downloads: Downloads,
+    imports: Imports,
     equalizer: EqualizerWriter,
     /// What the sign-in under way reads its answers from.
     answers: Mutex<Option<UnboundedSender<String>>>,
@@ -190,11 +206,15 @@ impl Core {
                 Arc::new(youtube::YouTubeLyrics::new()),
             ],
             listener,
+            downloads: Downloads::open(&folder, &PathBuf::from(&cache).join("fuka")),
+            imports: Imports::default(),
             equalizer: EqualizerWriter::new(false, Curve::bands(&[])),
             answers: Mutex::new(None),
             kept,
             state: Mutex::new(State {
                 session: None,
+                playback: None,
+                outdated: false,
                 player: None,
                 engine: 0,
                 order,
@@ -211,9 +231,17 @@ impl Core {
                 asking_radio: false,
                 liked: HashSet::new(),
                 kept_at: Instant::now(),
+                last: false,
+                online: true,
+                metered: false,
             }),
         });
         inner.runtime.spawn(watch_tokens(Arc::downgrade(&inner)));
+        for _ in 0..downloads::AT_ONCE {
+            inner
+                .runtime
+                .spawn(downloads::fetch(Arc::downgrade(&inner)));
+        }
         Ok(Self { inner })
     }
 
@@ -260,6 +288,9 @@ impl Core {
         let shuffle = state.order.shuffle();
         state.engine += 1;
         state.session = None;
+        state.playback = None;
+        state.outdated = false;
+        state.last = false;
         state.order = Order::new(shuffle);
         state.phase = Phase::Idle;
         state.wanted = false;
@@ -382,8 +413,25 @@ impl Core {
         if let Some(player) = &state.player {
             player.pause();
         }
-        drop(state);
+        if state.outdated {
+            let at = state.live_position();
+            self.inner.start_engine(&mut state);
+            state.settle(at);
+            if state.order.current().is_some() {
+                state.phase = Phase::Paused;
+            }
+            drop(state);
+            self.inner.announce();
+        } else {
+            drop(state);
+        }
         self.inner.keep();
+    }
+
+    /// Stops once the current song ends, or takes that back.
+    pub fn stop_after_this(&self, on: bool) {
+        self.inner.state().last = on;
+        self.inner.edited();
     }
 
     pub fn next(&self) {
@@ -446,15 +494,96 @@ impl Core {
         let mut state = self.inner.state();
         let autoplay = settings.autoplay;
         state.settings = settings;
-        if let Some(player) = &state.player {
-            player.retune(tuning(settings));
-        }
+        state.retune();
         if !autoplay {
             state.radio = None;
             state.order.clear_similar();
         }
         drop(state);
+        self.inner.downloads.retry();
         self.inner.edited();
+    }
+
+    /// Says what network the phone is on, which decides the quality and whether downloads go on.
+    pub fn set_network(&self, online: bool, metered: bool) {
+        let mut state = self.inner.state();
+        if (state.online, state.metered) == (online, metered) {
+            return;
+        }
+        let before = state.tuning();
+        state.online = online;
+        state.metered = metered;
+        if state.tuning() != before {
+            state.retune();
+        }
+        drop(state);
+        self.inner.downloads.retry();
+    }
+
+    /// Gets ready to play the downloads while YouTube is out of reach. Answers whether there is a
+    /// stored sign-in to do it with.
+    pub fn open_offline(&self) -> bool {
+        let Some(playback) = self.inner.provider.offline_playback() else {
+            return false;
+        };
+        let mut state = self.inner.state();
+        state.playback = Some(playback);
+        self.inner.start_engine(&mut state);
+        self.inner.take_up(&mut state);
+        true
+    }
+
+    pub fn downloads(&self) -> DownloadsPage {
+        self.inner.downloads.page()
+    }
+
+    /// How far the downloads have got, or `None` with nothing left to fetch.
+    pub fn download_progress(&self) -> Option<DownloadProgress> {
+        let hold = self.inner.state().hold();
+        self.inner.downloads.progress(hold)
+    }
+
+    pub fn download(&self, songs: Vec<Song>) {
+        self.inner.downloads.add(songs);
+        self.inner.listener.on_downloads();
+    }
+
+    /// Downloads an album or a playlist whole. One that is downloaded already gets its new songs.
+    pub fn download_set(&self, page: CollectionPage, kind: CardKind) {
+        self.inner.downloads.add_set(page, kind);
+        self.inner.listener.on_downloads();
+    }
+
+    pub fn remove_download(&self, song: String) {
+        self.inner.downloads.remove(&song);
+        self.inner.listener.on_downloads();
+    }
+
+    pub fn remove_downloaded_set(&self, kind: CardKind, id: String) {
+        self.inner.downloads.remove_set(kind, &id);
+        self.inner.listener.on_downloads();
+    }
+
+    /// Gives up on the downloads that are not in yet.
+    pub fn stop_downloads(&self) {
+        self.inner.downloads.stop();
+        self.inner.listener.on_downloads();
+    }
+
+    /// What the downloads take on the phone, in bytes. It walks their folder, so it does not
+    /// belong on the main thread.
+    pub fn downloaded_bytes(&self) -> u64 {
+        self.inner.downloads.usage().1
+    }
+
+    /// How far the Spotify import has got, or `None` with none under way.
+    pub fn import_progress(&self) -> Option<ImportProgress> {
+        self.inner.imports.progress()
+    }
+
+    /// Stops the Spotify import, which then writes nothing.
+    pub fn stop_import(&self) {
+        self.inner.imports.stop();
     }
 
     /// Files the token the web view minted for `binding`, or `None` when it could not.
@@ -590,7 +719,20 @@ impl Core {
             .await
     }
 
+    /// Brings the playlists `source` holds over from Spotify, where `source` is a shared link or
+    /// the path of a file. The saved songs become a playlist named `liked`.
+    pub async fn import_spotify(
+        &self,
+        source: String,
+        liked: String,
+    ) -> Result<ImportOutcome, Failure> {
+        self.inner
+            .ask(|inner, api| async move { inner.imports.run(source, &liked, api).await })
+            .await
+    }
+
     pub async fn album(&self, id: String) -> Result<CollectionPage, Failure> {
+        let kept = id.clone();
         self.inner
             .ask(|_, api| async move {
                 let mut detail = api.album(&id).await?;
@@ -614,9 +756,11 @@ impl Core {
                 })
             })
             .await
+            .or_else(|failure| self.inner.downloaded_page(CardKind::Album, &kept, failure))
     }
 
     pub async fn playlist(&self, id: String) -> Result<CollectionPage, Failure> {
+        let kept = id.clone();
         self.inner
             .ask(|_, api| async move {
                 let mut detail = api.playlist(&id).await?;
@@ -642,6 +786,10 @@ impl Core {
                 })
             })
             .await
+            .or_else(|failure| {
+                self.inner
+                    .downloaded_page(CardKind::Playlist, &kept, failure)
+            })
     }
 
     pub async fn artist(&self, id: String) -> Result<ArtistPage, Failure> {
@@ -818,12 +966,52 @@ impl State {
                 .is_some_and(|id| self.liked.contains(id)),
             has_next: self.order.has_next() || self.repeat == Repeat::All,
             has_previous: track.is_some(),
+            last: self.last,
+        }
+    }
+
+    /// What the engine is to do, as the settings and the network say.
+    fn tuning(&self) -> Tuning {
+        let quality = match self.metered {
+            true => self.settings.metered_quality,
+            false => self.settings.wifi_quality,
+        };
+        Tuning {
+            normalisation: self.settings.normalisation,
+            gapless: true,
+            ask: Ask {
+                quality: quality.into(),
+                ..Ask::default()
+            },
+            crossfade: Duration::from_secs(self.settings.crossfade_seconds.into()),
+        }
+    }
+
+    /// Hands the engine the settings as they are now. A change of quality reaches the next song
+    /// fetched, and drops one that was lined up at the old.
+    fn retune(&mut self) {
+        let tuning = self.tuning();
+        if let Some(player) = &self.player {
+            player.retune(tuning);
+        }
+        self.lined_up = None;
+    }
+
+    /// Why downloads would not go on now.
+    fn hold(&self) -> Hold {
+        if !self.online || self.player.is_none() {
+            Hold::Offline
+        } else if self.metered && self.settings.download_on_wifi_only {
+            Hold::Metered
+        } else {
+            Hold::Nothing
         }
     }
 
     /// The song that plays once this one ends.
     fn following(&self) -> Option<&Track> {
         match self.repeat {
+            _ if self.last => None,
             Repeat::One => None,
             Repeat::All if self.order.ahead() == 0 => self
                 .order
@@ -859,12 +1047,14 @@ impl Inner {
         T: Send + 'static,
         F: Future<Output = anyhow::Result<T>> + Send + 'static,
     {
-        let api = self
-            .state()
-            .session
-            .as_ref()
-            .map(|session| session.api.clone())
-            .ok_or(Failure::SignedOut)?;
+        let api = {
+            let state = self.state();
+            match (&state.session, &state.playback) {
+                (Some(session), _) => session.api.clone(),
+                (None, Some(_)) => return Err(Failure::Offline),
+                (None, None) => return Err(Failure::SignedOut),
+            }
+        };
         self.run(|inner| work(inner, api)).await
     }
 
@@ -876,31 +1066,73 @@ impl Inner {
             guest: !session.authenticated,
         };
         let mut state = self.state();
+        state.playback = Some(session.playback.clone());
         state.session = Some(Arc::new(session));
-        self.start_engine(&mut state);
+        // a song from the downloads that plays already goes on in the engine it is in
+        if matches!(state.phase, Phase::Playing) && state.loaded {
+            state.outdated = true;
+        } else {
+            self.start_engine(&mut state);
+            self.take_up(&mut state);
+        }
         drop(state);
+        self.downloads.retry();
         self.announce();
         profile
+    }
+
+    /// Plays the current song in a fresh engine, when play was pressed before there was one.
+    fn take_up(self: &Arc<Self>, state: &mut State) {
+        if !state.wanted || state.loaded {
+            return;
+        }
+        let at = state.position;
+        if let Some(track) = state.order.current().cloned() {
+            self.load(state, &track, at, false);
+        }
+    }
+
+    /// The player to download with, when the network and the settings allow it now.
+    pub fn download_player(&self) -> Option<Arc<dyn Player>> {
+        let state = self.state();
+        match state.hold() {
+            Hold::Nothing => state.player.clone(),
+            _ => None,
+        }
+    }
+
+    /// The downloaded copy of a page YouTube could not be reached for, or the `failure` again.
+    fn downloaded_page(
+        &self,
+        kind: CardKind,
+        id: &str,
+        failure: Failure,
+    ) -> Result<CollectionPage, Failure> {
+        match &failure {
+            Failure::Offline => self.downloads.collection(kind, id).ok_or(failure),
+            _ => Err(failure),
+        }
     }
 
     /// Starts an engine of the session in place of the running one. The current song has to be
     /// loaded into it again.
     fn start_engine(self: &Arc<Self>, state: &mut State) {
-        let Some(session) = state.session.clone() else {
+        let Some(playback) = state.playback.clone() else {
             return;
         };
         let _runtime = self.runtime.enter();
-        let (player, events) = session.playback.start(PlaybackConfig {
-            tuning: tuning(state.settings),
+        let (player, events) = playback.start(PlaybackConfig {
+            tuning: state.tuning(),
             position_interval: POSITION_INTERVAL,
             gain: 1.,
             equalizer: self.equalizer.reader(),
             meter: Default::default(),
             analyzer: Default::default(),
-            vault: None,
+            vault: Some(self.downloads.vault()),
         });
         state.engine += 1;
         state.player = Some(Arc::from(player));
+        state.outdated = false;
         state.loaded = false;
         state.lined_up = None;
         self.runtime
@@ -913,6 +1145,9 @@ impl Inner {
         state.phase = Phase::Loading;
         state.settle(at);
         state.lined_up = None;
+        if state.outdated && !seamless {
+            self.start_engine(state);
+        }
         let (Some(player), Some(id)) = (state.player.clone(), track.id.clone()) else {
             return;
         };
@@ -1165,8 +1400,28 @@ impl Inner {
                     .refresh(|wanted| (*wanted == id).then_some(&track));
             }
             PlaybackEvent::Ended { .. } => {
-                self.advance(&mut state, true);
+                match std::mem::take(&mut state.last) {
+                    true => self.rest(&mut state),
+                    false => self.advance(&mut state, true),
+                }
                 drop(state);
+                return self.changed();
+            }
+            PlaybackEvent::Unavailable { .. } if !state.online => {
+                // only what is on the phone can play, so the queue goes on from there
+                match self.next_downloaded(&state) {
+                    Some(position) => {
+                        if let Some(track) = state.order.select(position) {
+                            self.load(&mut state, &track, Duration::ZERO, false);
+                        }
+                        drop(state);
+                    }
+                    None => {
+                        self.halt(&mut state);
+                        drop(state);
+                        self.listener.on_trouble(String::new(), true);
+                    }
+                }
                 return self.changed();
             }
             PlaybackEvent::Unavailable { .. } | PlaybackEvent::Throttled { .. } => {
@@ -1219,6 +1474,32 @@ impl Inner {
         self.announce();
     }
 
+    /// Where the next song that is on the phone stands in the queue.
+    fn next_downloaded(&self, state: &State) -> Option<QueuePosition> {
+        state
+            .order
+            .upcoming()
+            .position(|track| {
+                track
+                    .id
+                    .as_ref()
+                    .is_some_and(|id| self.downloads.holds(&id.to_string()))
+            })
+            .map(QueuePosition::Upcoming)
+    }
+
+    /// Ends the evening: the next song stands ready at its start, and waits for a play.
+    fn rest(&self, state: &mut State) {
+        if state.repeat != Repeat::One {
+            state.order.advance();
+        }
+        if let Some(player) = &state.player {
+            player.stop();
+        }
+        state.position = Duration::ZERO;
+        self.halt(state);
+    }
+
     /// Stops on the current song, which the next play tries again.
     fn halt(&self, state: &mut State) {
         state.wanted = false;
@@ -1249,15 +1530,6 @@ async fn watch_tokens(inner: Weak<Inner>) {
         if let Some(binding) = music::potoken::wanted() {
             inner.listener.on_token_wanted(binding);
         }
-    }
-}
-
-fn tuning(settings: Settings) -> Tuning {
-    Tuning {
-        normalisation: settings.normalisation,
-        gapless: true,
-        crossfade: Duration::from_secs(settings.crossfade_seconds.into()),
-        ..Tuning::default()
     }
 }
 

@@ -7,8 +7,11 @@
 #[cfg(target_os = "android")]
 mod android;
 mod core;
+mod downloads;
+mod imports;
 mod model;
 
 pub use crate::core::{Core, Failure, Listener};
+pub use crate::model::*;
 
 uniffi::setup_scaffolding!();

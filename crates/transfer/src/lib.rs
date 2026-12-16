@@ -1,6 +1,5 @@
 //! Playlists brought over from another service: what the source holds, read without signing in
-//! to it. Finding each song on the listener's own provider and writing the playlist there is the
-//! app's job, in `state`, since it goes through the provider the listener is signed in to.
+//! to it, and then [`carry`]'d onto the listener's own provider.
 //!
 //! Only Spotify is read so far, from a shared link, from the data export Spotify sends on request,
 //! or from a CSV that a tool such as Exportify wrote. The reading follows the way Limusic does it
@@ -10,6 +9,7 @@ use std::fmt;
 
 use music::SongRef;
 
+pub mod carry;
 mod files;
 pub mod spotify;
 

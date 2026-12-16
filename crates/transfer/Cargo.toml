@@ -9,6 +9,7 @@ anyhow.workspace = true
 csv.workspace = true
 fastrand.workspace = true
 log.workspace = true
+logic.workspace = true
 music.workspace = true
 percent-encoding.workspace = true
 reqwest.workspace = true

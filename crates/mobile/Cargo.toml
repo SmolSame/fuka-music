@@ -19,8 +19,10 @@ rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sound.workspace = true
+reqwest.workspace = true
 thiserror = "2"
 tokio.workspace = true
+transfer.workspace = true
 uniffi = "0.33"
 youtube.workspace = true
 

@@ -8,9 +8,10 @@ use music::{
     Album, ArtistRef, GenreItem, GenreSection, ItemId, Lyrics, Playlist, SavedArtist, Track,
     TrackId,
 };
+use serde::{Deserialize, Serialize};
 
 /// A song as a row shows it. One without an `id` cannot be played.
-#[derive(Clone, Debug, uniffi::Record)]
+#[derive(Clone, Debug, Serialize, Deserialize, uniffi::Record)]
 pub struct Song {
     pub id: Option<String>,
     pub title: String,
@@ -24,7 +25,7 @@ pub struct Song {
     pub explicit: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 pub enum CardKind {
     Song,
     Album,
@@ -110,9 +111,7 @@ pub enum Phase {
     Paused,
 }
 
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Enum,
-)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
 pub enum Repeat {
     #[default]
     Off,
@@ -133,6 +132,8 @@ pub struct Now {
     pub liked: bool,
     pub has_next: bool,
     pub has_previous: bool,
+    /// Whether playback stops once this song ends.
+    pub last: bool,
 }
 
 /// One upcoming song. `uid` names this place in the queue, so a song queued twice has two.
@@ -144,10 +145,27 @@ pub struct QueueRow {
     pub suggested: bool,
 }
 
-/// What the listener can change about playback.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Record,
-)]
+/// How good a stream to fetch, in the levels YouTube serves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
+pub enum Quality {
+    #[default]
+    High,
+    Normal,
+    Low,
+}
+
+impl From<Quality> for music::Quality {
+    fn from(quality: Quality) -> Self {
+        match quality {
+            Quality::High => Self::High,
+            Quality::Normal => Self::Normal,
+            Quality::Low => Self::Low,
+        }
+    }
+}
+
+/// What the listener can change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, uniffi::Record)]
 #[serde(default)]
 pub struct Settings {
     /// Whether similar songs follow once the queue runs low.
@@ -155,6 +173,13 @@ pub struct Settings {
     /// How many seconds one song fades into the next, zero for none.
     pub crossfade_seconds: u32,
     pub normalisation: bool,
+    /// What to fetch on Wi-Fi, and on a network that counts the data.
+    pub wifi_quality: Quality,
+    pub metered_quality: Quality,
+    /// Whether downloads wait for a network that does not count the data.
+    pub download_on_wifi_only: bool,
+    /// Whether the app looks for a newer version of itself once a day.
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -163,6 +188,116 @@ impl Default for Settings {
             autoplay: true,
             crossfade_seconds: 0,
             normalisation: true,
+            wifi_quality: Quality::High,
+            metered_quality: Quality::Normal,
+            download_on_wifi_only: true,
+            check_updates: true,
+        }
+    }
+}
+
+/// Where a song stands on its way to the phone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum DownloadState {
+    Waiting,
+    Running,
+    Done,
+    /// YouTube would not serve it. Downloading it again tries once more.
+    Failed,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct DownloadRow {
+    pub song: Song,
+    pub state: DownloadState,
+}
+
+/// An album or a playlist that was downloaded whole.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct DownloadedSet {
+    pub card: Card,
+    pub songs: u32,
+    pub done: u32,
+}
+
+/// Everything downloaded or on its way, newest first.
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct DownloadsPage {
+    pub sets: Vec<DownloadedSet>,
+    pub songs: Vec<DownloadRow>,
+}
+
+/// Why downloads that are left do not go on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum Hold {
+    /// They do go on.
+    Nothing,
+    /// There is no network, or nobody is signed in.
+    Offline,
+    /// The network counts the data, which the settings keep downloads off.
+    Metered,
+    /// YouTube asked to slow down.
+    Resting,
+}
+
+/// How far the downloads under way have got.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct DownloadProgress {
+    /// The songs of this run, and how many of them are in.
+    pub total: u32,
+    pub done: u32,
+    /// How much of all of it is in, from 0 to 1.
+    pub fraction: f32,
+    pub hold: Hold,
+}
+
+/// How far a Spotify import has got. `total` is zero while the lists are being read.
+#[derive(Clone, Copy, Debug, uniffi::Record)]
+pub struct ImportProgress {
+    pub looked: u32,
+    pub total: u32,
+    /// Whether it waits for the hour to pass, having searched as much as is safe in one.
+    pub waiting: bool,
+}
+
+/// What a Spotify import came to.
+#[derive(Clone, Debug, uniffi::Enum)]
+pub enum ImportOutcome {
+    /// It made the playlists named `names`, the first of which has the id `first`. `cut_short`
+    /// says YouTube stopped it early, and `truncated` that Spotify showed only a first part.
+    Made {
+        first: String,
+        names: Vec<String>,
+        found: u32,
+        missing: u32,
+        truncated: bool,
+        cut_short: bool,
+    },
+    /// None of the songs turned up, or YouTube stopped it before any did.
+    Nothing { cut_short: bool },
+    /// The listener stopped it, which writes nothing.
+    Cancelled,
+    /// The link or the file cannot be read.
+    Unreadable { why: ImportTrouble },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ImportTrouble {
+    NotAList,
+    Private,
+    Changed,
+    Empty,
+    File,
+}
+
+impl From<transfer::Trouble> for ImportTrouble {
+    fn from(trouble: transfer::Trouble) -> Self {
+        match trouble {
+            transfer::Trouble::NotAList => Self::NotAList,
+            transfer::Trouble::Private => Self::Private,
+            transfer::Trouble::Changed => Self::Changed,
+            transfer::Trouble::Empty => Self::Empty,
+            transfer::Trouble::Unreadable | transfer::Trouble::Columns => Self::File,
         }
     }
 }
