@@ -1,0 +1,195 @@
+name: fuka
+
+# A push checks the code. A version tag, or a run started by hand, also builds the Linux AppImage
+# and the Windows installer. A tag then puts them on a draft release, which is published by hand.
+on:
+  push:
+    branches: [main, fuka]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: fuka-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_RELEASE_STRIP: symbols
+  RUST_BACKTRACE: 1
+  LINUX_PACKAGES: >-
+    build-essential pkg-config cmake
+    libasound2-dev libfontconfig1-dev libfreetype-dev
+    libx11-dev libxcb1-dev libxcursor-dev libxi-dev
+    libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
+    libvulkan-dev libdbus-1-dev
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES
+      - run: rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+
+  check-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  linux:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    # the oldest runner there is, so the AppImage starts on older systems too
+    runs-on: ubuntu-22.04
+    env:
+      # the runner has no libfuse2, so every AppImage tool has to unpack itself
+      APPIMAGE_EXTRACT_AND_RUN: 1
+      ARCH: x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - name: name the build
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) number="${GITHUB_REF_NAME#v}" ;;
+            *) number="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" ;;
+          esac
+          echo "NUMBER=$number" >> "$GITHUB_ENV"
+      - name: system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $LINUX_PACKAGES \
+            patchelf file desktop-file-utils
+      - run: rustup toolchain install
+      - run: cargo build --release --locked --package sonora
+
+      - name: fetch the AppImage tools
+        run: |
+          set -euo pipefail
+          github=https://github.com
+          curl -fsSL -o linuxdeploy "$github/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-$ARCH.AppImage"
+          curl -fsSL -o appimagetool "$github/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage"
+          chmod +x linuxdeploy appimagetool
+
+      - name: build the AppImage
+        run: |
+          set -euo pipefail
+          mkdir -p AppDir/usr/bin AppDir/usr/share/icons AppDir/usr/share/doc/fuka/icons desktop dist
+          cp target/release/fuka AppDir/usr/bin/fuka
+          jq -n --arg version "$NUMBER" --arg commit "$GITHUB_SHA" \
+            '{version: $version, channel: "stable", commit: $commit}' > AppDir/usr/bin/fuka-build.json
+          cp -R assets/linux/icons/hicolor AppDir/usr/share/icons/
+
+          cp assets/linux/fuka.desktop desktop/fuka.desktop
+          {
+            echo "X-AppImage-Name=Fuka"
+            echo "X-AppImage-Arch=$ARCH"
+            echo "X-AppImage-Version=$NUMBER"
+          } >> desktop/fuka.desktop
+          desktop-file-validate desktop/fuka.desktop
+
+          ./linuxdeploy --appdir AppDir --executable AppDir/usr/bin/fuka \
+            --desktop-file desktop/fuka.desktop --icon-file assets/linux/fuka.svg
+          # appimagetool takes the image's own icon only from a PNG in the top folder
+          cp assets/linux/icons/hicolor/256x256/apps/fuka.png AppDir/fuka.png
+          # the Vulkan loader has to be the system's, since it finds the system's driver
+          rm -f AppDir/usr/lib/libvulkan.so.1*
+
+          doc=AppDir/usr/share/doc/fuka
+          cp COPYING "$doc/LICENSE"
+          cp docs/THIRD-PARTY.md "$doc/"
+          cp assets/fonts/LICENSE.txt "$doc/LICENSE.Inter"
+          cp assets/icons/LICENSE "$doc/icons/LICENSE"
+          for licence in assets/icons/*/LICENSE; do
+            cp "$licence" "$doc/icons/LICENSE.$(basename "$(dirname "$licence")")"
+          done
+          ./appimagetool AppDir "dist/fuka-$NUMBER-$ARCH.AppImage"
+
+      - name: inspect the AppImage
+        run: |
+          set -euo pipefail
+          "./dist/fuka-$NUMBER-$ARCH.AppImage" --appimage-extract > /dev/null
+          test -x squashfs-root/usr/bin/fuka
+          test ! -e squashfs-root/usr/lib/libvulkan.so.1
+          if ldd squashfs-root/usr/bin/fuka | grep 'not found'; then exit 1; fi
+          squashfs-root/usr/bin/fuka --version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: name the build
+        shell: bash
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) number="${GITHUB_REF_NAME#v}" ;;
+            *) number="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" ;;
+          esac
+          echo "NUMBER=$number" >> "$GITHUB_ENV"
+      - run: rustup toolchain install
+      - run: cargo build --release --locked --package sonora
+      - run: choco install innosetup --yes --no-progress
+
+      - name: build the installer
+        shell: pwsh
+        env:
+          SONORA_ARCH: x64compatible
+          SONORA_SETUP: Fuka-Setup
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          @{ version = $env:NUMBER; channel = "stable"; commit = $env:GITHUB_SHA } |
+            ConvertTo-Json | Set-Content -Encoding utf8NoBOM build.json
+          $env:SONORA_VERSION = $env:NUMBER
+          $env:SONORA_BUILD_METADATA = (Resolve-Path build.json).Path
+          $env:SONORA_EXE = (Resolve-Path target/release/fuka.exe).Path
+          $env:SONORA_DIST = (Resolve-Path dist).Path
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/sonora.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item target/release/fuka.exe "dist/fuka-$env:NUMBER-x86_64-portable.exe"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [check, check-windows, linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      # the app refuses an update whose checksum is not listed in SHA256SUMS
+      - name: draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -- * > ../SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "Fuka ${GITHUB_REF_NAME#v}" --notes "See CHANGELOG.md for what changed." \
+            ./* ../SHA256SUMS

@@ -34,12 +34,22 @@ There are no packages yet, so Fuka is built from source with the Rust toolchain 
 ```sh
 git clone https://github.com/SmolSame/fuka-music
 cd fuka-music
-cargo build --release --locked --package sonora
-./target/release/fuka
+./scripts/install-linux.sh
 ```
+
+The script builds Fuka and installs it under `~/.local`, with its launcher and icons.
 
 The crates keep Sonora's names, so its updates can still be merged. Signing in to YouTube Music needs
 `webkit2gtk-4.1`.
+
+### Windows
+
+```powershell
+git clone https://github.com/SmolSame/fuka-music
+cd fuka-music
+cargo build --release --locked --package sonora
+.\target\release\fuka.exe
+```
 
 ## Translations
 
