@@ -1535,11 +1535,20 @@ impl<S: TableSource> TableState<S> {
     }
 
     fn select_next(&mut self, _: &SelectNext, window: &mut Window, cx: &mut Context<Self>) {
-        self.step(1, window, cx);
+        self.arrow(1, window, cx);
     }
 
     fn select_previous(&mut self, _: &SelectPrevious, window: &mut Window, cx: &mut Context<Self>) {
-        self.step(-1, window, cx);
+        self.arrow(-1, window, cx);
+    }
+
+    /// Takes the arrow keys while a row is picked. With none picked they go on to what else they
+    /// are bound to, which is the volume.
+    fn arrow(&mut self, delta: isize, window: &mut Window, cx: &mut Context<Self>) {
+        match self.delegate.selected.is_some() {
+            true => self.step(delta, window, cx),
+            false => cx.propagate(),
+        }
     }
 
     fn page_down(&mut self, _: &PageDown, window: &mut Window, cx: &mut Context<Self>) {

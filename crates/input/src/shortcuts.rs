@@ -5,7 +5,7 @@
 use std::{collections::BTreeMap, rc::Rc};
 
 use gpui::{Action, App, KeyBinding, KeyBindingContextPredicate, Keystroke, OperatingSystem};
-use ui::{FORM_CONTEXT, INPUT_CONTEXT, MENU_CONTEXT, TABLE_CONTEXT};
+use ui::{FORM_CONTEXT, INPUT_CONTEXT, MENU_CONTEXT};
 
 use crate::{
     CycleRepeat, DecreaseFontSize, IncreaseFontSize, NavigateBack, NavigateForward, OpenAlbums,
@@ -72,8 +72,8 @@ enum Scope {
     Anywhere,
     /// Anywhere in the workspace except a text field, for keys a field would take as typing.
     AwayFromText,
-    /// Only where no text field, list, menu, form, search or powerbar has the keys, so the page
-    /// keeps its own use of arrow keys. Keys a list takes for moving through rows stay with it.
+    /// Only where no text field, menu, form, search or powerbar has the keys, so each keeps its own
+    /// use of arrow keys. A list keeps the ones it moves through rows with while a row is picked.
     Browsing,
 }
 
@@ -584,11 +584,11 @@ fn bind<A: Action + Default>(
     .ok()
 }
 
-/// The context of a [`Scope::Browsing`] shortcut: the workspace with no text field, list, menu,
-/// form, search or powerbar in the focus path.
+/// The context of a [`Scope::Browsing`] shortcut: the workspace with no text field, menu, form,
+/// search or powerbar in the focus path.
 fn browsing_context() -> String {
     format!(
-        "{WORKSPACE_CONTEXT} && !{INPUT_CONTEXT} && !{MENU_CONTEXT} && !{FORM_CONTEXT} && !{TABLE_CONTEXT} && !{SEARCH_CONTEXT} && !{POWERBAR_CONTEXT}"
+        "{WORKSPACE_CONTEXT} && !{INPUT_CONTEXT} && !{MENU_CONTEXT} && !{FORM_CONTEXT} && !{SEARCH_CONTEXT} && !{POWERBAR_CONTEXT}"
     )
 }
 
@@ -597,6 +597,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use gpui::{KeyContext, TestAppContext};
+    use ui::TABLE_CONTEXT;
 
     use super::*;
 
@@ -741,7 +742,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn arrow_keys_yield_to_lists_menus_forms_search_and_the_powerbar(cx: &mut TestAppContext) {
+    fn arrow_keys_yield_to_menus_forms_search_and_the_powerbar(cx: &mut TestAppContext) {
         let predicates = cx.update(|cx| {
             [
                 binding_of::<VolumeUp>(cx),
@@ -750,18 +751,32 @@ mod tests {
                 binding_of::<SeekForward>(cx),
             ]
         });
-        let owners = [
-            TABLE_CONTEXT,
-            MENU_CONTEXT,
-            FORM_CONTEXT,
-            SEARCH_CONTEXT,
-            POWERBAR_CONTEXT,
-        ];
+        let owners = [MENU_CONTEXT, FORM_CONTEXT, SEARCH_CONTEXT, POWERBAR_CONTEXT];
         for binding in &predicates {
             let predicate = binding.predicate().expect("bound in a context");
             for owner in owners {
                 assert!(!predicate.eval(&stack(&["Workspace", owner])));
             }
         }
+    }
+
+    #[gpui::test]
+    fn arrow_keys_reach_the_volume_past_a_list_that_lets_them_go(cx: &mut TestAppContext) {
+        let keymap = cx.update(|cx| gpui::Keymap::new(crate::bindings(&BTreeMap::new(), cx)));
+        let heard = |key: &'static str, contexts: &[&str]| -> Vec<bool> {
+            let typed = [Keystroke::parse(key).expect("a valid key")];
+            let (bindings, _) = keymap.bindings_for_input(&typed, &stack(contexts));
+            bindings
+                .iter()
+                .map(|binding| {
+                    let action = binding.action().as_any();
+                    action.is::<VolumeUp>() || action.is::<SeekBack>()
+                })
+                .collect()
+        };
+        assert_eq!(heard("up", &["Workspace"]), [true]);
+        // the list answers first, and the volume stands behind it
+        assert_eq!(heard("up", &["Workspace", TABLE_CONTEXT]), [false, true]);
+        assert_eq!(heard("left", &["Workspace", TABLE_CONTEXT]), [true]);
     }
 }

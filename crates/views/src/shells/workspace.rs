@@ -11,8 +11,7 @@ use input::WORKSPACE_CONTEXT;
 use state::{AppSettings, Playback, Queue, SideTab, Sonora};
 use ui::{
     Activate, ActiveTheme as _, Deselect, Entrance, Listing, PageDown, PageUp, Remove,
-    SelectAllRows, SelectFirst, SelectLast, SelectNext, SelectPrevious, Sprung, Veiled as _,
-    shown_listing,
+    SelectAllRows, SelectFirst, SelectLast, Sprung, Veiled as _, shown_listing,
 };
 
 use crate::chrome::{
@@ -492,8 +491,6 @@ impl Render for Workspace {
             .min_h_0()
             .key_context(super::shell_context(WORKSPACE_CONTEXT))
             .track_focus(&self.focus)
-            .on_action(on_listing_focus::<SelectNext>(Listing::select_next))
-            .on_action(on_listing_focus::<SelectPrevious>(Listing::select_previous))
             .on_action(on_listing_focus::<PageDown>(Listing::page_down))
             .on_action(on_listing_focus::<PageUp>(Listing::page_up))
             .on_action(on_listing_focus::<SelectFirst>(Listing::select_first))
@@ -679,6 +676,8 @@ fn slid(
         .into_any_element()
 }
 
+/// Runs `run` on the list the page shows and hands it the focus. A page without one lets the key
+/// go to whatever else it is bound to.
 fn on_listing_focus<A: gpui::Action>(
     run: fn(&(dyn Listing + 'static), &mut Window, &mut App),
 ) -> impl Fn(&A, &mut Window, &mut App) {
@@ -687,6 +686,8 @@ fn on_listing_focus<A: gpui::Action>(
             table.focus(window, cx);
             run(table.as_ref(), window, cx);
             cx.stop_propagation();
+        } else {
+            cx.propagate();
         }
     }
 }
@@ -698,6 +699,8 @@ fn on_listing<A: gpui::Action>(
         if let Some(table) = shown_listing(cx) {
             run(table.as_ref(), cx);
             cx.stop_propagation();
+        } else {
+            cx.propagate();
         }
     }
 }

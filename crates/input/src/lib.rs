@@ -90,8 +90,8 @@ pub const FILTER_CONTEXT: &str = "Filter";
 
 /// Every key binding, in precedence order: GPUI prefers the deepest matching context and,
 /// within one, the binding registered last, so the macOS set at the end overrides the shared one.
-/// The shortcuts come before the shared set so that a key the page takes for a list, such as
-/// Up and Down, keeps the list's binding when both match. Once the list lets the key go, GPUI
+/// The shortcuts come before the shared set so that a key a list takes, such as Up and Down,
+/// keeps the list's binding when both match. A list with no row picked lets the key go, and GPUI
 /// tries the next binding, which is how the arrow keys reach the volume and seek shortcuts.
 /// `overrides` holds the keys the user chose for shortcuts under Settings, Keybinds, by
 /// shortcut id. A shortcut missing from it keeps its defaults, and an empty list unbinds it.
@@ -146,8 +146,6 @@ fn shared() -> Vec<KeyBinding> {
         KeyBinding::new("escape", Deselect, table),
         KeyBinding::new("alt-up", MoveRowUp, table),
         KeyBinding::new("alt-down", MoveRowDown, table),
-        KeyBinding::new("down", SelectNext, Some(&browsing)),
-        KeyBinding::new("up", SelectPrevious, Some(&browsing)),
         KeyBinding::new("shift-down", SelectNext, Some(&browsing)),
         KeyBinding::new("shift-up", SelectPrevious, Some(&browsing)),
         KeyBinding::new("pagedown", PageDown, Some(&browsing)),
