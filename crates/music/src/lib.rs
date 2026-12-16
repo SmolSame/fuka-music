@@ -662,6 +662,10 @@ pub struct Tuning {
     /// Only Soloist reads this. Sonora's own engine joins whatever track the app lines up.
     pub gapless: bool,
     pub ask: Ask,
+    /// How long one track fades into the next, zero for none. Sonora's own engine overlaps the
+    /// end of a track with the start of the one lined up behind it, and a track the listener
+    /// picks with the one playing. Soloist plays through Spotify's own player and ignores it.
+    pub crossfade: Duration,
 }
 
 /// What a track is fetched at. The engine hands it to every fetch, so a change reaches the

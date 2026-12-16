@@ -48,6 +48,7 @@ unit-kbps = { $value } kbps
 unit-gb = { $value } GB
 unit-mb = { $value } MB
 unit-px = { $value } px
+unit-seconds = { $value } giây
 runtime-seconds = { $seconds } giây
 runtime-minutes = { $minutes } phút { $seconds } giây
 runtime-hours = { $hours } giờ { $minutes } phút

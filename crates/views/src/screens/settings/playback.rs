@@ -7,11 +7,11 @@ use i18n::t;
 use music::drm::Origin;
 use music::features::{AiMarks, SkipSegments, Transcodes};
 use music::{Codec, Encoding, Offer, Quality, Transcode};
-use state::{CdmState, Shelf, Sleep, SoloistState};
+use state::{CROSSFADE_LEAST, CROSSFADE_MOST, CdmState, Shelf, Sleep, SoloistState};
 use ui::{ActiveTheme as _, Button, Label, MenuItem, OptionCard, Picker, Scrubber, Switch, Text};
 
 use super::Row;
-use super::rows::{Announced as _, grid};
+use super::rows::{Announced as _, Stepper, grid};
 use super::{Group, SettingsView, Slot};
 use crate::shared::confirm::{Confirm, Kind};
 
@@ -36,7 +36,7 @@ impl SettingsView {
     pub(super) fn playback_groups(&self, cx: &App) -> Vec<Group> {
         let session = self.session.read(cx);
         let features = session.features_of(Shelf::Streaming);
-        let mut playing = vec![Slot::Normalisation, Slot::Gapless];
+        let mut playing = vec![Slot::Normalisation, Slot::Gapless, Slot::Crossfade];
         if features.has::<dyn SkipSegments>() {
             playing.push(Slot::SponsorBlock);
         }
@@ -98,6 +98,58 @@ impl SettingsView {
             })),
         )
         .into_any_element()
+    }
+
+    /// Fading one track into the next: a switch, and while it is on, how many seconds a fade
+    /// lasts beside it. A Session holds fading off, which the row says under its title.
+    pub(super) fn crossfade_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let playback = self.playback.read(cx);
+        let (on, seconds, held) = (
+            playback.crossfade(),
+            playback.crossfade_seconds(),
+            playback.crossfade_held(),
+        );
+        let step = |delta: i64| {
+            let wanted = (i64::from(seconds) + delta)
+                .clamp(i64::from(CROSSFADE_LEAST), i64::from(CROSSFADE_MOST));
+            let wanted = u32::try_from(wanted).unwrap_or(seconds);
+            (wanted != seconds).then_some(wanted)
+        };
+        let length = Stepper::new(
+            Label::new(seconds_label(seconds))
+                .steady([CROSSFADE_LEAST, CROSSFADE_MOST].map(seconds_label))
+                .spoken("settings-crossfade-value"),
+            [
+                (
+                    "crossfade-shorter",
+                    t!("settings-crossfade-shorter"),
+                    step(-1),
+                ),
+                ("crossfade-longer", t!("settings-crossfade-longer"), step(1)),
+            ],
+        )
+        .group("settings-crossfade-length", t!("settings-crossfade-length"))
+        .on_step(cx.listener(|this, seconds: &u32, _, cx| {
+            let seconds = *seconds;
+            this.playback.update(cx, |playback, cx| {
+                playback.set_crossfade_seconds(seconds, cx)
+            });
+        }));
+        let switch = Switch::new("crossfade", on)
+            .name(t!("settings-crossfade"))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.playback
+                    .update(cx, |playback, cx| playback.set_crossfade(!on, cx));
+            }));
+        let control = div()
+            .flex()
+            .items_center()
+            .gap_3()
+            .when(on, |control| control.child(length))
+            .child(switch);
+        Row::new(t!("settings-crossfade"), control)
+            .when(held, |row| row.status(t!("settings-crossfade-held")))
+            .into_any_element()
     }
 
     pub(super) fn sponsorblock_row(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -715,4 +767,9 @@ fn signal(rank: usize, steps: usize, cx: &App) -> Div {
                     false => theme.muted,
                 })
         }))
+}
+
+/// A fade's length as the stepper shows it.
+fn seconds_label(seconds: u32) -> SharedString {
+    t!("unit-seconds", value = i64::from(seconds))
 }

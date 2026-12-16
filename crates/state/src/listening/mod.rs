@@ -585,6 +585,10 @@ impl Listening {
                 self.echoed = self.sent;
                 self.baseline = None;
                 self.shared = state.clone();
+                if first {
+                    self.playback
+                        .update(cx, |playback, cx| playback.hold_crossfade(true, cx));
+                }
                 let playback = self.playback.read(cx);
                 (self.seeks, self.ends, self.fails) =
                     (playback.seeks(), playback.ends(), playback.fails());
@@ -724,6 +728,8 @@ impl Listening {
     /// Drops the session and everything kept about it.
     fn reset(&mut self, cx: &mut Context<Self>) {
         self.room = None;
+        self.playback
+            .update(cx, |playback, cx| playback.hold_crossfade(false, cx));
         self.link = None;
         self.hearing = None;
         self.asking = false;

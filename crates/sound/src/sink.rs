@@ -435,6 +435,12 @@ impl Paced {
         self.queue.full()
     }
 
+    /// Whether the queue holds under half of what it should, so a writer holding audio back has
+    /// to let some out before the output runs dry.
+    pub fn starving(&self) -> bool {
+        self.queue.live.load(Ordering::Relaxed) < QUEUED_CHUNKS / 2
+    }
+
     /// Flush the resampler. This ends the stream, so it is for when nothing follows: the end of
     /// the queue, or a writer that stops.
     pub fn flush(&mut self) -> usize {

@@ -705,6 +705,12 @@ pub struct Playback {
     sliding: Option<Slide>,
     normalisation: bool,
     gapless: bool,
+    /// Whether one track fades into the next, and for how many seconds.
+    crossfade: bool,
+    crossfade_seconds: u32,
+    /// Whether a Session holds fading off, since the members' players follow the host's track
+    /// changes to the second and a fade would set them apart.
+    crossfade_held: bool,
     transcode: Transcode,
     quality: Quality,
     /// Whether tracks that played are cached in `vault`, so playing one again downloads nothing.
@@ -907,6 +913,8 @@ impl Playback {
         let level = settings.read(cx).volume();
         let normalisation = settings.read(cx).normalisation();
         let gapless = settings.read(cx).gapless();
+        let crossfade = settings.read(cx).crossfade();
+        let crossfade_seconds = settings.read(cx).crossfade_seconds();
         let transcode = settings.read(cx).transcode();
         let quality = settings.read(cx).quality();
         let keep_tracks = settings.read(cx).keep_tracks();
@@ -934,6 +942,9 @@ impl Playback {
             sliding: None,
             normalisation,
             gapless,
+            crossfade,
+            crossfade_seconds,
+            crossfade_held: false,
             transcode,
             quality,
             keep_tracks,
@@ -2461,9 +2472,15 @@ impl Playback {
         let Some(duration) = self.track.as_ref().map(|track| track.duration) else {
             return;
         };
+        // A fade starts that much earlier, and the engine decides on it as its decoder reaches
+        // the end, which runs a fade's length and a few seconds of queue ahead of what is heard.
+        let lead = match self.crossfade_length() {
+            fade if fade.is_zero() => PRELOAD_BEFORE_END,
+            fade => PRELOAD_BEFORE_END + fade * 2,
+        };
         if duration.is_zero()
             || self.state != PlaybackState::Playing
-            || duration.saturating_sub(position) > PRELOAD_BEFORE_END
+            || duration.saturating_sub(position) > lead
         {
             return;
         }
@@ -3879,6 +3896,58 @@ impl Playback {
         cx.notify();
     }
 
+    pub fn crossfade(&self) -> bool {
+        self.crossfade
+    }
+
+    pub fn crossfade_seconds(&self) -> u32 {
+        self.crossfade_seconds
+    }
+
+    /// Whether fading is on but a Session holds it off for now.
+    pub fn crossfade_held(&self) -> bool {
+        self.crossfade && self.crossfade_held
+    }
+
+    pub fn set_crossfade(&mut self, on: bool, cx: &mut Context<Self>) {
+        if self.crossfade == on {
+            return;
+        }
+        self.crossfade = on;
+        self.settings
+            .update(cx, |settings, cx| settings.set_crossfade(on, cx));
+        self.retune(false, cx);
+    }
+
+    pub fn set_crossfade_seconds(&mut self, seconds: u32, cx: &mut Context<Self>) {
+        let seconds = seconds.clamp(crate::CROSSFADE_LEAST, crate::CROSSFADE_MOST);
+        if self.crossfade_seconds == seconds {
+            return;
+        }
+        self.crossfade_seconds = seconds;
+        self.settings.update(cx, |settings, cx| {
+            settings.set_crossfade_seconds(seconds, cx)
+        });
+        self.retune(false, cx);
+    }
+
+    /// Holds fading off while a Session runs, and lets it back once the Session ends.
+    pub(crate) fn hold_crossfade(&mut self, held: bool, cx: &mut Context<Self>) {
+        if self.crossfade_held == held {
+            return;
+        }
+        self.crossfade_held = held;
+        self.retune(false, cx);
+    }
+
+    /// How long one track fades into the next right now, zero for not at all.
+    fn crossfade_length(&self) -> Duration {
+        match self.crossfade && !self.crossfade_held {
+            true => Duration::from_secs(u64::from(self.crossfade_seconds)),
+            false => Duration::ZERO,
+        }
+    }
+
     pub fn set_gapless(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.gapless == on {
             return;
@@ -3964,6 +4033,7 @@ impl Playback {
                 quality: self.quality,
                 transcode: self.transcode,
             },
+            crossfade: self.crossfade_length(),
         }
     }
 

@@ -406,6 +406,11 @@ const RELOAD_RETRY_DELAY: Duration = Duration::from_secs(1);
 const RELOAD_RETRIES: usize = 3;
 const THEMES_DIRECTORY: &str = "themes";
 const DEFAULT_VOLUME: f32 = 0.7;
+/// The shortest and longest a crossfade may be, in seconds, and how long it is until changed. A
+/// fade under a second is heard as a cut, and one past ten eats into short tracks.
+pub const CROSSFADE_LEAST: u32 = 1;
+pub const CROSSFADE_MOST: u32 = 10;
+const CROSSFADE_DEFAULT: u32 = 5;
 /// The lowest frame rate cap settings.toml can set, so a typo cannot leave the window unusable.
 const MIN_FRAME_RATE: u32 = 15;
 /// How many chosen search results the history keeps, across every provider.
@@ -627,6 +632,10 @@ struct Visualizer {
 struct Playback {
     normalisation: bool,
     gapless: bool,
+    /// Whether one track fades into the next.
+    crossfade: bool,
+    /// How long a fade lasts, in whole seconds, kept while fading is off.
+    crossfade_seconds: u32,
     sponsorblock: bool,
     /// Whether songs the streaming service marks as made by AI are taken out of the queue.
     skip_ai_music: bool,
@@ -1063,6 +1072,8 @@ impl Default for Playback {
         Self {
             normalisation: false,
             gapless: true,
+            crossfade: false,
+            crossfade_seconds: CROSSFADE_DEFAULT,
             sponsorblock: false,
             skip_ai_music: false,
             stream_quality: Quality::default().id().to_owned(),
@@ -1580,6 +1591,19 @@ impl AppSettings {
 
     pub fn normalisation(&self) -> bool {
         self.values.playback.normalisation
+    }
+
+    pub fn crossfade(&self) -> bool {
+        self.values.playback.crossfade
+    }
+
+    /// How long a fade lasts, in whole seconds, within the range the setting allows whatever
+    /// the file says.
+    pub fn crossfade_seconds(&self) -> u32 {
+        self.values
+            .playback
+            .crossfade_seconds
+            .clamp(CROSSFADE_LEAST, CROSSFADE_MOST)
     }
 
     pub fn gapless(&self) -> bool {
@@ -2356,6 +2380,16 @@ impl AppSettings {
 
     pub fn set_gapless(&mut self, gapless: bool, cx: &mut Context<Self>) {
         self.values.playback.gapless = gapless;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_crossfade(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.values.playback.crossfade = on;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_crossfade_seconds(&mut self, seconds: u32, cx: &mut Context<Self>) {
+        self.values.playback.crossfade_seconds = seconds.clamp(CROSSFADE_LEAST, CROSSFADE_MOST);
         self.schedule_save(cx);
     }
 

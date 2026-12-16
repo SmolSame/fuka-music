@@ -50,6 +50,7 @@ unit-kbps = { $value } kbps
 unit-gb = { $value } GB
 unit-mb = { $value } MB
 unit-px = { $value } px
+unit-seconds = { $value } s
 runtime-seconds = { $seconds }s
 runtime-minutes = { $minutes }m { $seconds }s
 runtime-hours = { $hours }h { $minutes }m

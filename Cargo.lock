@@ -2072,6 +2072,7 @@ name = "engine"
 version = "0.54.0"
 dependencies = [
  "anyhow",
+ "ardftsrc",
  "async-trait",
  "futures",
  "log",

@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Crossfade under Settings → Playback fades the end of one song into the start of the next, and into a song you pick while one plays, for 1 to 10 seconds. It pauses while you are in a Session.
+- Bring a Spotify playlist or album over to your streaming account with From Spotify… in the dialog that creates a playlist: paste a link to a public one, or pick Spotify's data export or a CSV from Exportify for private playlists and Liked Songs. No Spotify account is needed.
+
+### Changed
+
+- Adding many songs to a YouTube Music playlist at once takes a few requests instead of one per song.
+
 ## [0.54.0] - 2026-12-15
 
 ### Added
