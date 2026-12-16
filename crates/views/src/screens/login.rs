@@ -14,7 +14,7 @@ use music::{AccountChoices, SignIn, SignInPrompt};
 
 use crate::shared::row_button::RowButton as _;
 use crate::shared::sign_in::SignInChoice as _;
-use state::{ProviderInfo, Session, SessionState, Sonora};
+use state::{ProviderInfo, Session, SessionState};
 use ui::ActiveTheme as _;
 use ui::Label;
 use ui::{Button, Hint, Input, LEADING, Lattice, Modal, Scrollbar, Scroller, Separator, Text, mix};
@@ -648,7 +648,8 @@ impl Render for LoginView {
         };
 
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-        let radius = crate::chrome::window_radius(Sonora::global(cx).settings.read(cx), cx, window);
+        let radius =
+            crate::chrome::window_radius(state::Sonora::global(cx).settings.read(cx), cx, window);
         #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let radius: Option<Pixels> = None;
 

@@ -19,6 +19,8 @@ app=android/app/src/main
 # the bindings and other build scripts run on this machine, so each target gets its own folder
 target="${CARGO_TARGET_DIR:-target/android}"
 export CARGO_TARGET_DIR="$target"
+# the bindings are read from the library's symbols, so it is stripped only once they are written
+export CARGO_PROFILE_RELEASE_STRIP=none
 
 for abi in "${abis[@]}"; do
   case "$abi" in
