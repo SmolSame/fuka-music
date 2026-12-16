@@ -132,7 +132,71 @@ fn open(cx: &mut App) {
 fn view(window: &mut gpui::Window, cx: &mut App) -> gpui::Entity<MiniPlayer> {
     use ui::ActiveTheme as _;
     window.set_rem_size(cx.theme().font_size);
-    cx.new(|cx| MiniPlayer::new(crate::show_window, turn, close, cx))
+    cx.new(|cx| {
+        #[cfg(windows)]
+        {
+            // the corners follow the theme, and a screen of another scale
+            shape(window, cx);
+            cx.observe_global_in::<ui::Theme>(window, |_, window, cx| shape(window, cx))
+                .detach();
+            cx.observe_window_bounds(window, |_, window, cx| shape(window, cx))
+                .detach();
+        }
+        MiniPlayer::new(crate::show_window, turn, close, window, cx)
+    })
+}
+
+/// Cuts the window to the round shape the player draws. Windows shades the whole rectangle of a
+/// see-through window and casts its shadow around it, which shows past the round corners.
+#[cfg(windows)]
+fn shape(window: &gpui::Window, cx: &App) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use ui::ActiveTheme as _;
+    use windows_sys::Win32::Graphics::Dwm::{
+        DWMNCRP_DISABLED, DWMWA_NCRENDERING_POLICY, DWMWA_WINDOW_CORNER_PREFERENCE,
+        DWMWCP_DONOTROUND, DwmSetWindowAttribute,
+    };
+    use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+
+    let Ok(RawWindowHandle::Win32(handle)) =
+        HasWindowHandle::window_handle(window).map(|handle| handle.as_raw())
+    else {
+        return;
+    };
+    let handle = handle.hwnd.get() as *mut std::ffi::c_void;
+    let scale = window.scale_factor();
+    let device = |length: Pixels| (f32::from(length) * scale).round() as i32;
+    let round = device(views::mini_radius(cx.theme()) * 2.);
+    for (attribute, value) in [
+        (DWMWA_NCRENDERING_POLICY, DWMNCRP_DISABLED),
+        (DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND),
+    ] {
+        // SAFETY: the handle is the live window's, and the value is the four bytes it is said to be.
+        unsafe {
+            DwmSetWindowAttribute(
+                handle,
+                attribute as u32,
+                &value as *const _ as *const std::ffi::c_void,
+                size_of_val(&value) as u32,
+            );
+        }
+    }
+    // SAFETY: the region is fresh, and the window owns it once it takes it.
+    unsafe {
+        // a region leaves out its last row and column
+        let region = CreateRoundRectRgn(
+            0,
+            0,
+            device(MINI_SIZE.width) + 1,
+            device(MINI_SIZE.height) + 1,
+            round,
+            round,
+        );
+        if SetWindowRgn(handle, region, 1) == 0 {
+            log::warn!("mini: cannot round the window's corners");
+            DeleteObject(region);
+        }
+    }
 }
 
 /// The kinds of window to try, the one that stays on top first.

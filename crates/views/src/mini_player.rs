@@ -5,12 +5,13 @@
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    App, Context, Entity, Pixels, Render, SharedString, Size, Window, WindowControlArea, div, px,
-    relative, size,
+    App, Context, Entity, FocusHandle, Pixels, Render, SharedString, Size, Window,
+    WindowControlArea, div, px, relative, size,
 };
 use i18n::t;
+use input::WORKSPACE_CONTEXT;
 use state::{Playback, Sonora};
-use ui::{ActiveTheme as _, Artwork, Button, Text};
+use ui::{ActiveTheme as _, Artwork, Button, Text, Theme};
 
 /// How large the window stands.
 pub const MINI_SIZE: Size<Pixels> = size(px(380.), px(76.));
@@ -25,11 +26,19 @@ const LINE: Pixels = px(2.);
 const VEIL_DARK: f32 = 0.62;
 const VEIL_LIGHT: f32 = 0.8;
 
+/// How round the corners of the window are under `theme`.
+pub fn mini_radius(theme: &Theme) -> Pixels {
+    (theme.radius * 1.5).min(MINI_SIZE.height / 2.)
+}
+
 /// What a press on one of the window's own buttons does.
 type Press = fn(&mut App);
 
 pub struct MiniPlayer {
     playback: Entity<Playback>,
+    /// Holds the keyboard where the platform gives the window one, so the playback keys work here
+    /// as they do in the app.
+    focus: FocusHandle,
     /// How far along the line is drawn, in device pixels, so a report that moves it by less
     /// redraws nothing.
     filled: i32,
@@ -41,7 +50,15 @@ pub struct MiniPlayer {
 }
 
 impl MiniPlayer {
-    pub fn new(open: Press, turn: Press, close: Press, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        open: Press,
+        turn: Press,
+        close: Press,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
         let sonora = Sonora::global(cx);
         let (playback, queue) = (sonora.playback.clone(), sonora.queue.clone());
         let ticks = playback.read(cx).ticks().clone();
@@ -55,6 +72,7 @@ impl MiniPlayer {
         .detach();
         Self {
             playback,
+            focus,
             filled: 0,
             open,
             turn,
@@ -140,7 +158,7 @@ impl Render for MiniPlayer {
         };
         // the cover softened once and stretched under everything, with enough of the theme's own
         // background over it for the words to read on any cover
-        let radius = (theme.radius * 1.5).min(MINI_SIZE.height / 2.);
+        let radius = mini_radius(&theme);
         let veil = match theme.background.l < 0.5 {
             true => VEIL_DARK,
             false => VEIL_LIGHT,
@@ -172,6 +190,8 @@ impl Render for MiniPlayer {
 
         div()
             .id("mini-player")
+            .key_context(WORKSPACE_CONTEXT)
+            .track_focus(&self.focus)
             .role(Role::Group)
             .aria_label(t!("mini-player"))
             .relative()
