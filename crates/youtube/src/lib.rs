@@ -15,6 +15,7 @@ mod lounge;
 mod lyrics;
 mod playback;
 mod radio;
+mod releases;
 mod search;
 mod segments;
 mod sponsorblock;
@@ -28,7 +29,7 @@ use std::time::{Duration, SystemTime};
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
 use music::features::{
-    AiMarks, ArtistBios, CollectionRadio, Comments, Downloads, Keeps, PlaylistArrival,
+    AiMarks, ArtistBios, CollectionRadio, Comments, Downloads, Keeps, NewReleases, PlaylistArrival,
     PlaylistCovers, PlaylistOrder, PlaylistVisibility, PublicService, Qualities, Radio, ServiceIds,
     SkipSegments, SongArrival, SongPages,
 };
@@ -192,6 +193,7 @@ impl YouTubeProvider {
         keep_fresh(Arc::downgrade(&api), since);
         let client = YouTubeClient::new(api.clone())
             .owned_by(profile.display_name.clone())
+            .remembering(credentials::root().join("youtube").join("released.json"))
             .with_remote(cast::start(
                 self.remote_id(),
                 Some(lounge::Account {
@@ -211,6 +213,8 @@ impl YouTubeProvider {
             features: features(&client)
                 .with::<dyn PlaylistCovers>(client.clone())
                 .with::<dyn PlaylistOrder>(client.clone())
+                // following artists takes an account, so a guest has no releases to list
+                .with::<dyn NewReleases>(client.clone())
                 .fact(PlaylistArrival(Arrival::OldestFirst)),
             api: client,
         }

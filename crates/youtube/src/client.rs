@@ -8,8 +8,8 @@ use futures::{StreamExt as _, stream};
 use music::connect::Connect;
 use music::cover::{self, CoverLimits};
 use music::features::{
-    CollectionRadio, Comments, PlaylistCovers, PlaylistOrder, PlaylistVisibility, Radio,
-    SkipSegments, SongPages,
+    CollectionRadio, Comments, NewReleases, PlaylistCovers, PlaylistOrder, PlaylistVisibility,
+    Radio, SkipSegments, SongPages,
 };
 use music::{
     Album, AlbumCatalogue, AlbumDetail, Artist, ArtistCatalogue, ArtistProfile, Comment, Feed,
@@ -21,6 +21,7 @@ use ytmusic::YtMusic;
 use ytmusic::dedup;
 use ytmusic::library::LIKED_SONGS;
 
+use crate::releases::Releases;
 use crate::sponsorblock::SponsorBlock;
 use crate::{genres, radio, search, subscriptions, wire};
 
@@ -52,6 +53,7 @@ pub struct YouTubeClient {
     /// out.
     remote: Option<Arc<Connect>>,
     sponsorblock: SponsorBlock,
+    releases: Releases,
 }
 
 impl YouTubeClient {
@@ -61,6 +63,7 @@ impl YouTubeClient {
             account: String::new(),
             remote: None,
             sponsorblock: SponsorBlock::default(),
+            releases: Releases::new(None),
         }
     }
 
@@ -68,6 +71,12 @@ impl YouTubeClient {
     /// runtime, since the handle's worker is already running.
     pub(crate) fn with_remote(mut self, remote: Arc<Connect>) -> Self {
         self.remote = Some(remote);
+        self
+    }
+
+    /// Keeps the release days it reads in `file`, so each is asked for once.
+    pub(crate) fn remembering(mut self, file: std::path::PathBuf) -> Self {
+        self.releases = Releases::new(Some(file));
         self
     }
 
@@ -675,6 +684,19 @@ impl Radio for YouTubeClient {
         from: Option<&str>,
     ) -> Result<(Vec<Track>, Option<String>)> {
         radio::station(&self.api, track_id, from).await
+    }
+}
+
+#[async_trait]
+impl NewReleases for YouTubeClient {
+    /// Appearances are never among them, since no page of an artist lists those.
+    async fn releases_since(
+        &self,
+        artist_ids: &[String],
+        since: jiff::civil::Date,
+        _appearances: bool,
+    ) -> Result<Vec<Result<(ArtistCatalogue, bool)>>> {
+        Ok(self.releases.since(&self.api, artist_ids, since).await)
     }
 }
 

@@ -14,6 +14,7 @@ local.workspace = true
 logic.workspace = true
 lyric-sources.workspace = true
 lyrics.workspace = true
+jiff.workspace = true
 music.workspace = true
 plex.workspace = true
 reqwest.workspace = true
