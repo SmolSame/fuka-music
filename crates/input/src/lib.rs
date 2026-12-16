@@ -47,6 +47,7 @@ actions!(
         OpenPlaylists,
         OpenRadio,
         ToggleFullscreen,
+        ToggleMiniPlayer,
         ToggleQueue,
         ToggleLyrics,
         ToggleSidebar,

@@ -199,8 +199,9 @@ impl Control {
             Request::Session(command) => session(command, cx),
             Request::Lyrics => return lyrics(self.playback.read(cx), reply, cx),
             Request::Like(switch) => return self.like(switch, reply, cx),
-            // a watch is answered as a stream, by `watch`, and never reaches here
-            Request::Watch(_) => Reply::Failed(Failure::Malformed),
+            // a watch is answered as a stream, by `watch`, and the binary opens the mini player
+            // itself, so neither reaches here
+            Request::Watch(_) | Request::MiniPlayer => Reply::Failed(Failure::Malformed),
         };
         reply.send(answer).ok();
     }

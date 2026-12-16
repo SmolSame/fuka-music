@@ -108,6 +108,8 @@ enum Sub {
     },
     /// Print the lyrics of the current track, without looking any up.
     Lyrics,
+    /// Open the mini player that stays over every other window, or close it.
+    Mini,
     /// Print the volume, or set it: `50`, `+5`, `-5`.
     Volume {
         /// A level from 0 to 100, or a step from the current one.
@@ -376,6 +378,7 @@ fn into_command(args: Args, line: &mut Command) -> Result<CommandType, clap::Err
             Some(QueueEdit::Clear) => Request::Queue(QueueCommand::ClearUpcoming),
         },
         Sub::Lyrics => Request::Lyrics,
+        Sub::Mini => Request::MiniPlayer,
         Sub::Watch { position } => Request::Watch(Watch { position }),
         Sub::Volume { level } => play(PlaybackCommand::Volume(level)),
         Sub::Mute { switch } => play(PlaybackCommand::Mute(switch.map(Switch::from))),
@@ -650,6 +653,14 @@ mod tests {
             assert_eq!(format, expected);
             assert!(!request.streams());
         }
+    }
+
+    #[test]
+    fn mini_asks_the_running_app() {
+        let CommandType::Remote(request, _) = parsed(&["mini"]) else {
+            panic!("`fuka mini` should ask the running Fuka");
+        };
+        assert_eq!(request, Request::MiniPlayer);
     }
 
     #[test]

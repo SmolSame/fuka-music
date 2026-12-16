@@ -59,6 +59,8 @@ pub enum Item {
     /// The right panel's comments on the song playing.
     Comments,
     Sessions,
+    /// The small player that stays over every other window.
+    MiniPlayer,
     /// The quick search over pages, songs and actions.
     QuickSearch,
     /// A thin rule between two items.
@@ -124,7 +126,7 @@ impl Slot {
 }
 
 impl Item {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Home,
         Self::Search,
         Self::Picks,
@@ -146,6 +148,7 @@ impl Item {
         Self::Members,
         Self::Comments,
         Self::Sessions,
+        Self::MiniPlayer,
         Self::QuickSearch,
         Self::Separator,
     ];
@@ -175,6 +178,7 @@ impl Item {
             Self::Members => "members",
             Self::Comments => "comments",
             Self::Sessions => "sessions",
+            Self::MiniPlayer => "mini-player",
             Self::QuickSearch => "quick-search",
             Self::Separator => "separator",
         }
@@ -214,7 +218,7 @@ impl Default for Panels {
                 Vec::new(),
                 vec![Home, Search, Releases, History],
                 vec![Songs, Albums, Artists, Playlists, Radio],
-                vec![Sessions, Comments, Lyrics, Queue],
+                vec![Sessions, Comments, Lyrics, Queue, MiniPlayer],
             ],
         }
     }

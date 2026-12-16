@@ -4,8 +4,8 @@
 
 use gpui::{App, Window};
 use input::{
-    OpenSearch, ShowMembers, ToggleComments, ToggleFullscreen, ToggleLyrics, TogglePowerbar,
-    ToggleQueue,
+    OpenSearch, ShowMembers, ToggleComments, ToggleFullscreen, ToggleLyrics, ToggleMiniPlayer,
+    TogglePowerbar, ToggleQueue,
 };
 use router::{Destination, LibraryTab, NavEntry, SettingsPage, navigate, open_settings};
 use state::{Item, SideTab, Slot, Sonora};
@@ -104,6 +104,7 @@ pub(crate) fn tool(item: Item) -> &'static dyn Tool {
         Item::Members => &Side(SideTab::Members),
         Item::Comments => &Side(SideTab::Comments),
         Item::Sessions => &Sessions,
+        Item::MiniPlayer => &MiniPlayer,
         Item::QuickSearch => &QuickSearch,
         Item::Separator => &Separator,
     }
@@ -455,6 +456,23 @@ impl Tool for Sessions {
 
     fn pressable(&self) -> bool {
         false
+    }
+}
+
+/// The small player that floats over every other window. The binary opens it.
+struct MiniPlayer;
+
+impl Tool for MiniPlayer {
+    fn label(&self) -> &'static str {
+        "mini-player"
+    }
+
+    fn icon(&self) -> &'static str {
+        "icons/picture-in-picture-2.svg"
+    }
+
+    fn press(&self, window: &mut Window, cx: &mut App) {
+        window.dispatch_action(Box::new(ToggleMiniPlayer), cx);
     }
 }
 

@@ -74,6 +74,7 @@ keybind-toggle-fullscreen = Đang phát
 keybind-toggle-queue = Hiện hàng đợi
 keybind-toggle-lyrics = Hiện lời bài hát
 keybind-toggle-sidebar = Hiện hoặc ẩn thanh bên
+keybind-toggle-mini-player = Trình phát mini
 keybind-toggle-window-fullscreen = Cửa sổ toàn màn hình
 keybind-increase-font-size = Chữ lớn hơn
 keybind-decrease-font-size = Chữ nhỏ hơn

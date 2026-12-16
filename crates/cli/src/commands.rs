@@ -53,6 +53,8 @@ pub enum Request {
     Lyrics,
     /// Reads or changes whether the current track is a favorite. Stands for `sonora like`
     Like(Option<Switch>),
+    /// Opens the mini player, or closes it. Stands for `fuka mini`
+    MiniPlayer,
 }
 
 impl Request {

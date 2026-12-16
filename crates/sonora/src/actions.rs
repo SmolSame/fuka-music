@@ -3,8 +3,8 @@ use i18n::t;
 use input::{
     CloseWindow, CycleRepeat, DecreaseFontSize, Hide, HideOthers, IncreaseFontSize, MinimizeWindow,
     OpenSettings, Quit, Redo, Refresh, ResetFontSize, SeekBack, SeekForward, ShowAll, SignOut,
-    SongNext, SongPrevious, TogglePlayback, ToggleRepeat, ToggleShuffle, Undo, VolumeDown,
-    VolumeUp, ZoomWindow,
+    SongNext, SongPrevious, ToggleMiniPlayer, TogglePlayback, ToggleRepeat, ToggleShuffle, Undo,
+    VolumeDown, VolumeUp, ZoomWindow,
 };
 use music::ItemId;
 use router::Destination;
@@ -25,13 +25,20 @@ impl Global for HidingToTray {}
 /// since the tray it was hidden from brings it back.
 #[cfg(target_os = "linux")]
 pub fn hide_to_tray(cx: &mut App) {
-    let Some(window) = cx.windows().first().copied() else {
+    let Some(window) = crate::main_window(cx) else {
         return;
     };
     cx.set_global(HidingToTray);
     window
         .update(cx, |_, window, _| window.remove_window())
         .ok();
+}
+
+/// Forgets that the window was hidden, now that one opens again.
+pub fn shown(cx: &mut App) {
+    if cx.has_global::<HidingToTray>() {
+        cx.remove_global::<HidingToTray>();
+    }
 }
 
 pub fn register(lingers: bool, cx: &mut App) {
@@ -99,6 +106,8 @@ pub fn register(lingers: bool, cx: &mut App) {
             }
         },
     );
+
+    cx.on_action(|_: &ToggleMiniPlayer, cx: &mut App| crate::mini::toggle(cx));
 
     cx.on_action(|_: &TogglePlayback, cx: &mut App| {
         let playback = Sonora::global(cx).playback.clone();
