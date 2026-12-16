@@ -169,8 +169,10 @@ fn remix(samples: Vec<f32>, from: u16, to: u16) -> Vec<f32> {
             .flat_map(|&sample| [sample, sample])
             .collect(),
         (2, 1) => samples
-            .chunks_exact(2)
-            .map(|pair| (pair[0] + pair[1]) * 0.5)
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|[left, right]| (left + right) * 0.5)
             .collect(),
         _ => samples,
     }
