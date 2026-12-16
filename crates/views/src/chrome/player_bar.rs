@@ -76,9 +76,9 @@ const MINIMAL_MIDDLE: f32 = 1.3;
 /// How far below what stands over it the middle of the slim seek line stands, and as far again
 /// the row's content runs on below it, in pads. The line's hit area reaches no higher, so it
 /// never covers the artist link over it.
-pub(crate) const LINE_DROP: f32 = 0.5;
+pub(crate) const LINE_DROP: f32 = 0.75;
 /// The space inside the minimal bar above its content and below it, in pads.
-const MINIMAL_INSET: f32 = 1.;
+const MINIMAL_INSET: f32 = 0.85;
 /// How far the island keeps from the sheet's sides and the window's foot, in pads.
 const ISLAND_CLEAR: f32 = 1.5;
 /// The widest the island grows in every layout, so it stays a pill on a wide sheet rather than a

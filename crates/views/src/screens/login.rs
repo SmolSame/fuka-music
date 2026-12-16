@@ -17,7 +17,10 @@ use crate::shared::sign_in::SignInChoice as _;
 use state::{ProviderInfo, Session, SessionState};
 use ui::ActiveTheme as _;
 use ui::Label;
-use ui::{Button, Hint, Input, LEADING, Lattice, Modal, Scrollbar, Scroller, Separator, Text, mix};
+use ui::{
+    Button, FinWave, Hint, Input, LEADING, Lattice, Modal, Scrollbar, Scroller, Separator, Text,
+    mix,
+};
 
 /// How wide the sign-in card stands.
 const CARD: Pixels = px(400.);
@@ -46,13 +49,16 @@ const FADE_TICKS: u32 = 2;
 const EASE: f32 = 0.3;
 /// How close the glow has to come to its target before it counts as settled.
 const SETTLED: f32 = 0.01;
-/// The pools that light the lattice: indigo, violet and a cool teal, so no provider's brand
-/// colour owns the backdrop. The glow behind a hovered provider takes that provider's brand.
+/// The pools that light the lattice: the blues of the night sea the app is named after. The glow
+/// behind a hovered provider takes that provider's brand.
 const POOLS: [(f32, f32, f32, f32); 3] = [
-    (0.66, 0.75, 0.62, 0.95),
-    (0.78, 0.70, 0.64, 0.85),
-    (0.50, 0.65, 0.52, 0.7),
+    (0.58, 0.85, 0.55, 0.95),
+    (0.63, 0.75, 0.50, 0.85),
+    (0.52, 0.80, 0.48, 0.7),
 ];
+/// How tall the wave that runs out from the app icon stands, and how much room it leaves there.
+const WAVE: Pixels = px(58.);
+const WAVE_GAP: Pixels = px(88.);
 
 pub struct LoginView {
     session: Entity<Session>,
@@ -256,7 +262,7 @@ impl LoginView {
     }
 
     /// The Sonora icon, the welcome and the line under it saying what the screen is waiting on.
-    fn welcome(&self, status: SharedString, cx: &App) -> impl IntoElement {
+    fn welcome(&self, status: SharedString, time: f32, cx: &App) -> impl IntoElement {
         let theme = cx.theme();
         let title = t!("login-welcome-title");
         div()
@@ -264,8 +270,36 @@ impl LoginView {
             .flex_col()
             .items_center()
             .gap_2()
-            .child(img(APP_ICON).size(ICON).mb_2())
+            .child(
+                // the icon's own wave runs out from it across the card, swelling as if it sounded
+                div()
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(CARD * 0.84)
+                    .h(ICON)
+                    .mb_2()
+                    .child(
+                        div().absolute().inset_0().child(
+                            FinWave::new("fuka")
+                                .tall(WAVE)
+                                .bar(px(3.))
+                                .gap(WAVE_GAP)
+                                .fade(0.35)
+                                .time(time)
+                                .colors(theme.progress_bar, theme.progress_bar.opacity(0.6)),
+                        ),
+                    )
+                    .child(img(APP_ICON).size(ICON)),
+            )
             .child(Label::new(title).title().heading("login-title", 1))
+            .child(
+                div()
+                    .text_size(theme.text(Text::Small))
+                    .text_color(theme.progress_bar)
+                    .child(t!("settings-slogan")),
+            )
             .child(
                 div()
                     .id("login-status")
@@ -677,7 +711,7 @@ impl Render for LoginView {
                     .flex_none()
                     .items_center()
                     .gap_3()
-                    .child(self.welcome(status, cx))
+                    .child(self.welcome(status, time, cx))
                     .when_some(failure, |this, failure| {
                         this.child(crate::shared::trouble::trouble(failure, true, cx))
                     })

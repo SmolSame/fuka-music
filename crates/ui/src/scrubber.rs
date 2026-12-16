@@ -1,3 +1,4 @@
+use crate::fin_wave::FinWave;
 use crate::metrics::Text;
 use crate::theme::ActiveTheme as _;
 use std::cell::Cell;
@@ -18,6 +19,8 @@ const BUBBLE: f32 = 7.;
 const LIFT: Pixels = px(12.);
 /// How far one screen reader step moves the slider, as a share of its length.
 const STEP: f32 = 0.05;
+/// How much stronger the bars of a wave draw that are still to come than a plain track does.
+const WAVE_REST: f32 = 1.4;
 
 type Slide = Box<dyn Fn(&f32, &mut Window, &mut App) + 'static>;
 type Release = Box<dyn Fn(&MouseUpEvent, &mut Window, &mut App) + 'static>;
@@ -115,6 +118,9 @@ pub struct Scrubber {
     /// How far the hit area of a horizontal scrubber reaches over the middle of its line, when
     /// not half its height.
     above: Option<Pixels>,
+    /// Draws the line as the app icon's wave with the fin for a thumb: what seeds its bars and
+    /// how tall the fin stands.
+    wave: Option<(SharedString, Pixels)>,
     on_move: Option<Slide>,
     on_release: Option<Release>,
 }
@@ -139,6 +145,7 @@ impl Scrubber {
             thickness: 1.,
             thumb_scale: 1.,
             above: None,
+            wave: None,
             on_move: None,
             on_release: None,
         }
@@ -164,6 +171,13 @@ impl Scrubber {
     /// below as before.
     pub fn reach_above(mut self, above: Pixels) -> Self {
         self.above = Some(above);
+        self
+    }
+
+    /// Draws a horizontal scrubber as the app icon's sound wave, seeded by what it runs through,
+    /// with the fin `tall` standing where the thumb would. It is pressed and dragged the same.
+    pub fn wave(mut self, seed: impl Into<SharedString>, tall: Pixels) -> Self {
+        self.wave = Some((seed.into(), tall));
         self
     }
 
@@ -278,6 +292,7 @@ impl RenderOnce for Scrubber {
             thickness,
             thumb_scale,
             above,
+            wave,
             on_move,
             on_release,
         } = self;
@@ -349,6 +364,23 @@ impl RenderOnce for Scrubber {
             false => Pixels::ZERO,
         };
 
+        let wave = wave.filter(|_| !vertical).map(|(seed, tall)| {
+            // the bars stand apart, so they need more ink than the thin line they replace
+            let rest = empty.opacity(WAVE_REST);
+            let wave = FinWave::new(seed)
+                .tall(tall)
+                .colors(filled, rest)
+                .ranges(ranges.clone());
+            match enabled {
+                true => wave.fin(fraction, inset),
+                false => wave,
+            }
+        });
+        let waving = wave.is_some();
+        let tall = match &wave {
+            Some(_) => reach.max(line),
+            None => line,
+        };
         let ranges: Vec<_> = ranges
             .into_iter()
             .flat_map(|(start, end, color)| {
@@ -444,7 +476,17 @@ impl RenderOnce for Scrubber {
                 .h(line)
                 .when_some(above, |this, above| this.mt(above - line / 2.))
                 .rounded_full()
-                .bg(empty)
+                .when(!waving, |this| this.bg(empty))
+                .children(wave.map(|wave| {
+                    // centred on the line, however far the bars reach past it
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top((line - tall) / 2.)
+                        .h(tall)
+                        .child(wave)
+                }))
                 .child(
                     div()
                         .absolute()
@@ -452,27 +494,31 @@ impl RenderOnce for Scrubber {
                         .bottom_0()
                         .left(inset)
                         .right(inset)
-                        .child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .bottom_0()
-                                .left(Pixels::ZERO - inset)
-                                .right(relative(1. - fraction))
-                                .rounded_full()
-                                .bg(filled),
-                        )
-                        .children(ranges.into_iter().map(|(start, end, color)| {
-                            div()
-                                .absolute()
-                                .top_0()
-                                .bottom_0()
-                                .left(relative(start))
-                                .w(relative(end - start))
-                                .rounded_full()
-                                .bg(color)
-                        }))
-                        .when(enabled, |this| {
+                        .when(!waving, |this| {
+                            this.child(
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .bottom_0()
+                                    .left(Pixels::ZERO - inset)
+                                    .right(relative(1. - fraction))
+                                    .rounded_full()
+                                    .bg(filled),
+                            )
+                        })
+                        .children(ranges.into_iter().filter(|_| !waving).map(
+                            |(start, end, color)| {
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .bottom_0()
+                                    .left(relative(start))
+                                    .w(relative(end - start))
+                                    .rounded_full()
+                                    .bg(color)
+                            },
+                        ))
+                        .when(enabled && !waving, |this| {
                             this.child(knob(
                                 div()
                                     .absolute()

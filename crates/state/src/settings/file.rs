@@ -566,7 +566,7 @@ show_paused = true
         let previous = "\
 [appearance]
 # pinned on purpose
-theme = \"dark\"
+theme = \"fuka/night\"
 
 [lyrics.romanization]
 japanese = true
@@ -575,7 +575,7 @@ japanese = true
         values.lyrics.romanization.cyrillic = true;
         let text = write(&values, previous).unwrap();
         assert!(
-            text.contains("# pinned on purpose\ntheme = \"dark\""),
+            text.contains("# pinned on purpose\ntheme = \"fuka/night\""),
             "{text}"
         );
         assert!(text.contains("japanese = true\ncyrillic = true"), "{text}");
@@ -590,7 +590,7 @@ japanese = true
 
         values.appearance.theme = "light".to_owned();
         let previous = write(&values, &text).unwrap();
-        values.appearance.theme = "dark".to_owned();
+        values.appearance.theme = "fuka/night".to_owned();
         let text = write(&values, &previous).unwrap();
         assert!(!text.contains("[appearance]"), "{text}");
 

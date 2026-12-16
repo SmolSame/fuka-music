@@ -12,15 +12,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A gear beside the account button opens the settings.
 - Every setting says under its name what it does and when to turn it off.
 - The welcome screen and the list of services say that Spotify needs Premium and that YouTube Music is free. When Spotify refuses to play, one button goes over to YouTube Music.
+- The seek bar is the sound wave of the app icon, with its fin standing where the song is. Settings → Appearance → Player bar turns it back into a line.
+- Two themes of Fuka's own, Fuka Night and Fuka Day. Fuka Night is the one a new install starts with; a theme you picked stays.
+- The welcome screen has the icon's wave moving around the logo, and an empty library page says how to fill it.
 
 ### Changed
 
 - The buttons along the top of the window, the ones of a playlist page included, are larger and drawn in full ink.
+- The mini player takes the colours of the cover.
+- The account menu no longer has Settings in it, since the gear stands beside it.
 - Crossfade is on from the start, at 5 seconds. Settings → Playback turns it off.
 
 ### Fixed
 
 - Windows starts Fuka without the Visual C++ runtime installed.
+- A YouTube Music mix that has no page of its own opens from its queue, where it said "Could not load".
+- Opening a playlist of music videos, its cover, or Liked Songs no longer sends YouTube Music a search for every video at once, which could get the network blocked for a while and leave other pages failing to load. Fuka looks up a few each time and remembers them.
 - A page that fails to load writes the reason in the log.
 
 ## [1.0.0] - 2026-12-16

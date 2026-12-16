@@ -341,8 +341,8 @@ impl TitleBar {
     }
 
     /// The account button and the menu it opens: the connected services to switch between, a
-    /// stored guest session, offline, a way to manage them, then Settings. Guest mode
-    /// itself starts from its provider's sign-in.
+    /// stored guest session, offline, and a way to manage them. Guest mode itself
+    /// starts from its provider's sign-in.
     fn account(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let session = Sonora::global(cx).session.clone();
         let mut infos: Vec<ProviderInfo> = Vec::new();
@@ -481,12 +481,6 @@ impl TitleBar {
                             .on_click(|_, _, cx| {
                                 navigate(Destination::Settings(SettingsPage::Accounts), cx)
                             }),
-                    )
-                    .item(MenuItem::separator("account-pages"))
-                    .item(
-                        MenuItem::new("account-settings", t!("nav-settings"))
-                            .icon("icons/settings.svg")
-                            .on_click(|_, _, cx| open_settings(cx)),
                     ),
             )
     }

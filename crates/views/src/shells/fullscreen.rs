@@ -58,6 +58,8 @@ const COVER_MAX_REST: f32 = 560.;
 const COVER_LAYER_PAD: f32 = 2.;
 /// The page's own `gap_5`, bottom padding and the meta block's `gap_1`, in rems, so the cover can be
 /// fitted against the room actually left over. GPUI's spacing scale is a quarter rem a step.
+/// How tall the seek wave's fin stands, in pads.
+const WAVE: f32 = 4.;
 const COLUMN_GAP: f32 = 1.25;
 const PAGE_PAD: f32 = 1.5;
 const META_GAP: f32 = 0.25;
@@ -1132,6 +1134,21 @@ impl FullscreenView {
             .filter(|_| !streaming)
             .map(|at| (at, clock(total.mul_f32(at))));
 
+        let wave = self
+            .settings
+            .read(cx)
+            .player_bar_wave()
+            .then(|| self.playback.read(cx).shown_track(cx))
+            .flatten()
+            .filter(|_| !streaming)
+            .map(|track| {
+                let seed = track
+                    .id
+                    .as_ref()
+                    .map_or_else(|| track.name.clone(), ToString::to_string);
+                (SharedString::from(seed), theme.metrics.pad * WAVE)
+            });
+
         let label = move |id: &'static str, value: SharedString, align_end: bool| {
             Label::new(value)
                 .spoken(id)
@@ -1165,6 +1182,7 @@ impl FullscreenView {
                         )
                         .enabled(seekable)
                         .when_some(bubble, |this, (at, text)| this.bubble(at, text))
+                        .when_some(wave, |this, (seed, tall)| this.wave(seed, tall))
                         .on_move(cx.listener(|this, fraction: &f32, _, cx| {
                             this.pending = Some(*fraction);
                             cx.notify();

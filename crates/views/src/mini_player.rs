@@ -16,8 +16,14 @@ use ui::{ActiveTheme as _, Artwork, Button, Text};
 pub const MINI_SIZE: Size<Pixels> = size(px(380.), px(76.));
 /// The cover at its left.
 const COVER: Pixels = px(52.);
+/// The line around it, which the backdrop lies inside.
+const EDGE: Pixels = px(1.);
 /// The line along the foot that says how far the song is.
 const LINE: Pixels = px(2.);
+/// How much of the theme's background lies over the softened cover behind the words, under a dark
+/// theme and a light one. A dark cover turns a light theme's dark words muddy sooner.
+const VEIL_DARK: f32 = 0.62;
+const VEIL_LIGHT: f32 = 0.8;
 
 /// What a press on one of the window's own buttons does.
 type Press = fn(&mut App);
@@ -132,8 +138,37 @@ impl Render for MiniPlayer {
             ),
             None => (t!("player-nothing-playing"), SharedString::default()),
         };
+        // the cover softened once and stretched under everything, with enough of the theme's own
+        // background over it for the words to read on any cover
+        let radius = (theme.radius * 1.5).min(MINI_SIZE.height / 2.);
+        let veil = match theme.background.l < 0.5 {
+            true => VEIL_DARK,
+            false => VEIL_LIGHT,
+        };
+        let backdrop = cover.clone().map(|cover| {
+            div()
+                .absolute()
+                .inset_0()
+                .p(EDGE)
+                .child(
+                    // a hair inside the veil, so no dark cover shows through its soft rim
+                    Artwork::new(Some(SharedString::from(cover.to_string())))
+                        .size(MINI_SIZE.width - EDGE * 4.)
+                        .wide(MINI_SIZE.height - EDGE * 4.)
+                        .sampled_at(COVER)
+                        .corner_radius((radius - EDGE * 2.).max(Pixels::ZERO))
+                        .soft(true)
+                        .overlay(),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded((radius - EDGE).max(Pixels::ZERO))
+                        .bg(theme.background.opacity(veil)),
+                )
+        });
         let (open, turn, close) = (self.open, self.turn, self.close);
-        let radius = theme.radius * 1.5;
 
         div()
             .id("mini-player")
@@ -147,11 +182,12 @@ impl Render for MiniPlayer {
             .pl_3()
             .pr_2()
             .rounded(radius)
-            .border_1()
+            .border(EDGE)
             .border_color(theme.border)
             .bg(theme.background)
             .text_color(theme.foreground)
             .overflow_hidden()
+            .children(backdrop)
             .child(
                 div()
                     .id("mini-cover")
@@ -217,13 +253,20 @@ impl Render for MiniPlayer {
                     ),
             )
             .child(
+                // it keeps to the straight of the foot, clear of the round corners
                 div()
                     .absolute()
-                    .left_0()
+                    .left(radius)
+                    .right(radius)
                     .bottom_0()
                     .h(LINE)
-                    .w(relative(self.share(cx)))
-                    .bg(theme.primary),
+                    .child(
+                        div()
+                            .h_full()
+                            .w(relative(self.share(cx)))
+                            .rounded_full()
+                            .bg(theme.primary),
+                    ),
             )
     }
 }

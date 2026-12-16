@@ -620,6 +620,10 @@ impl LibraryView {
                 cx,
             ),
             None => Vacancy::new(i18n::lookup(self.section.vacancy(lead, shape), None))
+                .detail(i18n::lookup(
+                    &format!("{}-detail", self.section.vacancy(lead, shape)),
+                    None,
+                ))
                 .spoken("library-vacancy")
                 .icon(self.section.glyph(shape)),
         })

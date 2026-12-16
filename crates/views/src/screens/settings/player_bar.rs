@@ -7,7 +7,7 @@ use i18n::t;
 use state::{PlayerBarIsland, PlayerBarLayout};
 use ui::{ActiveTheme as _, OptionCard, Switch};
 
-use super::rows::{Announced as _, grid};
+use super::rows::{Announced as _, grid, told};
 use super::{Group, Row, SettingsView, Slot};
 
 /// How much of the page a transparent bar's miniature lets through. The real bar is far more
@@ -22,6 +22,7 @@ impl SettingsView {
             Slot::PlayerBarIsland,
             Slot::PlayerBarIslandPage,
             Slot::PlayerBarTransparent,
+            Slot::PlayerBarWave,
             Slot::PlayerBarTimeLeft,
         ])]
     }
@@ -71,6 +72,19 @@ impl SettingsView {
             true => t!("settings-player-bar-island-page-detail"),
             false => t!("settings-player-bar-island-page-needs-island"),
         })
+        .into_any_element()
+    }
+
+    /// Whether the seek bar draws as the icon's wave, in the bar and in Now playing alike.
+    pub(super) fn player_bar_wave_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let on = self.settings.read(cx).player_bar_wave();
+        Row::switch(
+            told("settings-player-bar-wave"),
+            Switch::new("player-bar-wave", on).on_click(cx.listener(move |this, _, _, cx| {
+                this.settings
+                    .update(cx, |settings, cx| settings.set_player_bar_wave(!on, cx));
+            })),
+        )
         .into_any_element()
     }
 

@@ -613,6 +613,8 @@ struct PlayerBar {
     /// Whether the player bar's right clock counts down what is left of the track instead of
     /// showing its length.
     time_left: bool,
+    /// Whether the seek bar draws as the app icon's sound wave rather than a plain line.
+    wave: bool,
 }
 
 /// The `[visualizer]` table: the visualizer.
@@ -993,7 +995,7 @@ impl Default for Updates {
 impl Default for Appearance {
     fn default() -> Self {
         Self {
-            theme: "dark".to_owned(),
+            theme: "fuka/night".to_owned(),
             adaptive_theme: false,
             ambient: true,
             ambient_motion: true,
@@ -1055,6 +1057,7 @@ impl Default for PlayerBar {
             island_page: true,
             transparent: true,
             time_left: false,
+            wave: true,
         }
     }
 }
@@ -2091,6 +2094,11 @@ impl AppSettings {
     /// Whether the player bar shows the time left in the track where it would show its length.
     pub fn player_bar_time_left(&self) -> bool {
         self.values.player_bar.time_left
+    }
+
+    /// Whether the seek bar draws as the app icon's sound wave.
+    pub fn player_bar_wave(&self) -> bool {
+        self.values.player_bar.wave
     }
 
     /// Whether fullscreen paints the ambient background sampled from the cover.
@@ -3169,6 +3177,11 @@ impl AppSettings {
 
     pub fn set_player_bar_time_left(&mut self, time_left: bool, cx: &mut Context<Self>) {
         self.values.player_bar.time_left = time_left;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_player_bar_wave(&mut self, wave: bool, cx: &mut Context<Self>) {
+        self.values.player_bar.wave = wave;
         self.schedule_save(cx);
     }
 

@@ -1,9 +1,10 @@
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Div, ElementId, SharedString, StyleRefinement, TextAlign, Window, div, svg,
+    AnyElement, App, Div, ElementId, SharedString, StyleRefinement, TextAlign, Window, div, px, svg,
 };
 
+use crate::fin_wave::FinWave;
 use crate::label::Label;
 use crate::metrics::Text;
 use crate::theme::ActiveTheme as _;
@@ -13,6 +14,13 @@ const GLYPH_SIZE: f32 = 0.5;
 const COMPACT_SIZE: f32 = 0.22;
 const DETAIL: f32 = 0.8;
 const WORDS: f32 = 2.5;
+/// How wide the wave runs behind the glyph, and how tall and how strongly it draws, against the
+/// glyph itself.
+const WAVE_WIDE: f32 = 5.;
+const WAVE_TALL: f32 = 0.9;
+const WAVE: f32 = 0.22;
+/// How much room the wave leaves around the glyph.
+const WAVE_GAP: f32 = 1.7;
 
 #[derive(IntoElement)]
 pub struct Vacancy {
@@ -102,16 +110,42 @@ impl RenderOnce for Vacancy {
             .items_center()
             .justify_center()
             .when_some(icon, |this, icon| {
+                // the app's own wave runs out to both sides of the glyph, where there is room
+                let wave = (!compact).then(|| {
+                    div().absolute().inset_0().child(
+                        FinWave::new(&icon)
+                            .tall(glyph * WAVE_TALL)
+                            .bar(px(3.))
+                            .gap(glyph * WAVE_GAP)
+                            .fade(0.4)
+                            .colors(theme.progress_bar, theme.progress_bar.opacity(WAVE)),
+                    )
+                });
                 this.child(
-                    svg()
-                        .path(icons::path(icon))
-                        .size(glyph)
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .h(glyph)
+                        .max_w_full()
+                        .w(match compact {
+                            true => glyph,
+                            false => glyph * WAVE_WIDE,
+                        })
                         .mt(match compact {
                             true => theme.metrics.pad,
                             false => theme.metrics.inset,
                         })
-                        .flex_none()
-                        .text_color(theme.muted_foreground.opacity(GLYPH)),
+                        .children(wave)
+                        .child(
+                            svg()
+                                .path(icons::path(icon))
+                                .size(glyph)
+                                .flex_none()
+                                .text_color(theme.muted_foreground.opacity(GLYPH)),
+                        ),
                 )
             })
             .child(match detail {

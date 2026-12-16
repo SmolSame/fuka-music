@@ -28,6 +28,11 @@ const THUMB: f32 = 1.5;
 /// clocks turn over. A slower bar moves at most this far a second late, which reads the same and
 /// halves the frames a playing track draws. A faster one keeps stepping on every position report.
 const STEP_WITH_CLOCKS: f32 = 3.;
+/// How tall the wave's fin stands, in pads: in the full seek bar, and along the slim line at rest
+/// and wide open. The slim line rests close under the title, so its wave rests low.
+const WAVE: f32 = 2.75;
+const WAVE_THIN: f32 = 1.75;
+const WAVE_THICK: f32 = 2.5;
 
 /// The window y of the middle of the seek line as the player bar last painted it.
 #[derive(Default)]
@@ -286,6 +291,24 @@ impl Render for Timeline {
         let lift = self
             .low
             .then(|| theme.metrics.pad * (TRACK * thickness + THUMB * dot) / 2.);
+        let wave = self
+            .settings
+            .read(cx)
+            .player_bar_wave()
+            .then(|| playback.shown_track(cx))
+            .flatten()
+            .filter(|_| !streaming)
+            .map(|track| {
+                let pads = match self.spread {
+                    Some(spread) => WAVE_THIN + (WAVE_THICK - WAVE_THIN) * spread,
+                    None => WAVE,
+                };
+                let seed = track
+                    .id
+                    .as_ref()
+                    .map_or_else(|| track.name.clone(), ToString::to_string);
+                (SharedString::from(seed), theme.metrics.pad * pads)
+            });
         // The slim line stands just under the title and artist, so its hit area reaches no
         // higher than the gap between them.
         let above = self.spread.map(|_| theme.metrics.pad * LINE_DROP);
@@ -338,6 +361,7 @@ impl Render for Timeline {
                         .when_some(bubble, |this, (at, text)| this.bubble(at, text))
                         .when_some(lift, |this, lift| this.lift(lift))
                         .when_some(above, |this, above| this.reach_above(above))
+                        .when_some(wave, |this, (seed, tall)| this.wave(seed, tall))
                         .on_move(cx.listener(|this, fraction: &f32, _, cx| {
                             this.pending = Some(*fraction);
                             cx.notify();
