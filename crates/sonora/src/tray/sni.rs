@@ -10,7 +10,6 @@ use tokio::sync::mpsc::UnboundedSender;
 use super::{Art, Event, Shown};
 
 const ID: &str = "fuka";
-const ICON_NAME: &str = "fuka";
 /// Flatpak writes this file into every sandbox it starts.
 const FLATPAK_INFO: &str = "/.flatpak-info";
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
@@ -36,7 +35,6 @@ impl Icon {
         let item = Item {
             sender,
             pixmap: Arc::default(),
-            icon_name: icon_name(sandboxed()),
             shown: None,
         };
         Some(Self { item, handle: None })
@@ -90,7 +88,6 @@ struct Item {
     /// The icon in every size a host may draw, decoded on the tray's own thread the first time a
     /// host asks for it, so an icon that stays out of the tray decodes nothing.
     pixmap: Arc<OnceLock<Vec<ksni::Icon>>>,
-    icon_name: String,
     shown: Option<Shown>,
 }
 
@@ -132,10 +129,8 @@ impl ksni::Tray for Item {
         "Fuka".to_owned()
     }
 
-    fn icon_name(&self) -> String {
-        self.icon_name.clone()
-    }
-
+    /// The icon itself rather than its name, since a panel that started before Fuka was installed
+    /// does not find the name in its icon theme and draws a placeholder.
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         self.pixmap.get_or_init(pixmap).clone()
     }
@@ -236,18 +231,6 @@ fn watched() -> Result<bool> {
 
 fn sandboxed() -> bool {
     std::path::Path::new(FLATPAK_INFO).exists()
-}
-
-/// The themed icon to ask the host for, or none when the host's theme cannot be counted on to
-/// have it. A Flatpak, AppImage or Snap install puts no `sonora` icon where the host looks, and hosts
-/// such as Quickshell draw a placeholder for a name they cannot find rather than the pixmap.
-fn icon_name(sandboxed: bool) -> String {
-    let packaged =
-        sandboxed || std::env::var_os("APPIMAGE").is_some() || std::env::var_os("SNAP").is_some();
-    match packaged {
-        true => String::new(),
-        false => ICON_NAME.to_owned(),
-    }
 }
 
 /// The cover as the png a menu item carries. A cover that cannot be encoded is simply left off
