@@ -193,3 +193,12 @@ confirm-delete-comment = It goes from the song for everyone, and this cannot be 
 confirm-open-website-title = Open a website?
 confirm-open-website = This opens { $url } in your browser.
 confirm-continue = Continue
+
+# spotify import, in the dialog that creates a playlist
+spotify-import-open = From Spotify…
+spotify-import-title = Bring over from Spotify
+spotify-import-detail = Paste a link to a public Spotify playlist or album. For private playlists and your liked songs, pick the data export Spotify sends you, or a CSV from Exportify.
+spotify-import-link-placeholder = https://open.spotify.com/playlist/…
+spotify-import-file = Choose file…
+spotify-import-start = Import
+spotify-import-liked = Liked Songs from Spotify

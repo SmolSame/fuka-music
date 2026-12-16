@@ -6,7 +6,9 @@ use gpui::{
 use i18n::t;
 use music::features::{FixedCovers, FolderEdits, PlaylistCovers};
 use music::{CoverOrigin, Filed, ItemId, Playlist, TrackId};
-use state::{Addition, CoverEdit, Leaving, Outcome, Shelf, Sonora, Toasts, cover_problem};
+use state::{
+    Addition, CoverEdit, Leaving, Outcome, Shelf, Sonora, SpotifySource, Toasts, cover_problem,
+};
 use ui::{
     ActiveTheme as _, Artwork, Button, Field, Form, Input, Modal, ModalFocus, PinKind, TabBar,
 };
@@ -42,6 +44,9 @@ pub(crate) enum Edit {
         id: ItemId,
         name: String,
     },
+    /// A Spotify playlist or album to bring over to the streaming account, from a pasted link
+    /// or a file picked from Spotify's data export or a CSV.
+    Spotify,
 }
 
 impl Edit {
@@ -54,6 +59,7 @@ impl Edit {
             Self::CreateFolder { .. } => t!("folder-create-title"),
             Self::RenameFolder { .. } => t!("folder-rename-title"),
             Self::DeleteFolder { .. } => t!("folder-delete-title"),
+            Self::Spotify => t!("spotify-import-title"),
         }
     }
 
@@ -65,6 +71,7 @@ impl Edit {
                 Some(t!("playlist-again-confirm", name = &playlist.name))
             }
             Self::DeleteFolder { name, .. } => Some(t!("folder-delete-confirm", name = name)),
+            Self::Spotify => Some(t!("spotify-import-detail")),
             _ => None,
         }
     }
@@ -75,6 +82,7 @@ impl Edit {
             Self::Details(playlist) => (playlist.name.clone(), "playlist-name-placeholder"),
             Self::CreateFolder { .. } => (String::new(), "folder-name-placeholder"),
             Self::RenameFolder { name, .. } => (name.clone(), "folder-name-placeholder"),
+            Self::Spotify => (String::new(), "spotify-import-link-placeholder"),
             _ => (String::new(), "playlist-name-placeholder"),
         }
     }
@@ -94,6 +102,7 @@ impl Edit {
     fn confirm(&self) -> SharedString {
         match self {
             Self::Again { .. } => t!("playlist-again-add"),
+            Self::Spotify => t!("spotify-import-start"),
             _ if self.deletes() => t!("common-delete"),
             _ => t!("common-save"),
         }
@@ -193,6 +202,34 @@ impl PlaylistEditor {
         }));
     }
 
+    /// Asks for Spotify's data export, one of its JSON files or a CSV, and starts bringing what
+    /// it holds over once one is picked.
+    fn choose_spotify_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let receiver = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: None,
+        });
+        self.close(window, cx);
+        self.picking = Some(cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = receiver.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.picking = None;
+                let library = Sonora::global(cx).library.clone();
+                library.update(cx, |library, cx| {
+                    library.import_spotify(SpotifySource::File(path), cx);
+                });
+            })
+            .ok();
+        }));
+    }
+
     fn choose_shelf(&mut self, chosen: Shelf, cx: &mut Context<Self>) {
         if let Some(Edit::Create { shelf, .. }) = &mut self.edit {
             *shelf = chosen;
@@ -267,6 +304,17 @@ impl PlaylistEditor {
             Edit::DeleteFolder { id, .. } => {
                 library.update(cx, |library, cx| library.delete_folder(id, cx))
             }
+            Edit::Spotify if !name.is_empty() => match SpotifySource::link(&name) {
+                Some(source) => {
+                    library.update(cx, |library, cx| library.import_spotify(source, cx))
+                }
+                None => {
+                    Toasts::show(Outcome::Failed, "spotify-import-not-a-list", cx);
+                    // The dialog stays open with what was pasted, so it can be fixed.
+                    self.show(Edit::Spotify, window, cx);
+                    self.name.update(cx, |input, cx| input.set_text(name, cx));
+                }
+            },
             _ => {}
         }
         cx.notify();
@@ -314,9 +362,21 @@ impl PlaylistEditor {
     /// What else the dialog for a blank new playlist offers. The local shelf takes a playlist
     /// from a playlist file or from a folder of music, once a music folder is there and, when the
     /// dialog offers a choice of shelf, only while the local one is chosen. A streaming shelf
-    /// whose provider files playlists into folders takes a new folder instead. The buttons take a
-    /// row of their own that wraps, so a long translation never squeezes the title.
+    /// whose provider files playlists into folders takes a new folder instead, and a streaming
+    /// account other than Spotify takes a playlist brought over from Spotify. The dialog that
+    /// brings one over offers a file instead of a link. The buttons take a row of their own that
+    /// wraps, so a long translation never squeezes the title.
     fn imports(&self, edit: &Edit, choosing: bool, cx: &mut Context<Self>) -> Option<Div> {
+        let button = |id, icon, label| Button::new(id).outline().small().icon(icon).label(label);
+        if let Edit::Spotify = edit {
+            let file = button(
+                "spotify-import-file",
+                "icons/file-music.svg",
+                t!("spotify-import-file"),
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.choose_spotify_file(window, cx)));
+            return Some(div().flex().flex_wrap().gap_2().child(file));
+        }
         let Edit::Create { addition, shelf } = edit else {
             return None;
         };
@@ -327,14 +387,17 @@ impl PlaylistEditor {
         let session = Sonora::global(cx).session.read(cx);
         let importable = !session.local_paths().is_empty() && (!choosing || shelf.local());
         let filing = session.features_of(shelf).has::<dyn FolderEdits>();
-        let button = |id, icon, label| Button::new(id).outline().small().icon(icon).label(label);
+        let spotify = !shelf.local()
+            && session.authenticated()
+            && !session.guest()
+            && session.provider_slug() != Some("spotify");
         let import = |id, icon, label, run: fn(&mut App)| {
             button(id, icon, label).on_click(cx.listener(move |this, _, window, cx| {
                 this.close(window, cx);
                 run(cx);
             }))
         };
-        let offered = match (importable, filing) {
+        let mut offered = match (importable, filing) {
             (true, _) => vec![
                 import(
                     "import-playlist",
@@ -364,8 +427,21 @@ impl PlaylistEditor {
                     this.show(edit, window, cx);
                 })),
             ],
-            (false, false) => return None,
+            (false, false) => Vec::new(),
         };
+        if spotify {
+            offered.push(
+                button(
+                    "spotify-import",
+                    "icons/download.svg",
+                    t!("spotify-import-open"),
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.show(Edit::Spotify, window, cx))),
+            );
+        }
+        if offered.is_empty() {
+            return None;
+        }
         Some(div().flex().flex_wrap().gap_2().children(offered))
     }
 

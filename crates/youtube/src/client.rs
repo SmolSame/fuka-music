@@ -41,6 +41,9 @@ const LISTING_RETRY: Duration = Duration::from_secs(1);
 /// How long a song's page waits on the song's watch panel, which only adds to what the player
 /// says of it, before it opens without.
 const PANEL_TIMEOUT: Duration = Duration::from_secs(2);
+/// How many tracks one write adds to a playlist. `browse/edit_playlist` takes many actions at
+/// once, and a modest batch keeps one refused write from losing many tracks.
+const ADD_BATCH: usize = 50;
 
 pub struct YouTubeClient {
     api: Arc<YtMusic>,
@@ -390,6 +393,38 @@ impl MusicApi for YouTubeClient {
 
     async fn add_track_to_playlist(&self, playlist_id: &str, track_id: &str) -> Result<()> {
         self.api.add_playlist_track(playlist_id, track_id).await
+    }
+
+    /// Adds the tracks in writes of up to [`ADD_BATCH`] rather than one write per track, so a
+    /// long playlist made at once costs a few requests. A refused write stops there and leaves
+    /// the batches before it in.
+    async fn add_tracks_to_playlist(&self, playlist_id: &str, track_ids: &[String]) -> Result<()> {
+        let playlist_id = playlist_id.trim_start_matches("VL");
+        for batch in track_ids.chunks(ADD_BATCH) {
+            let actions: Vec<serde_json::Value> = batch
+                .iter()
+                .map(|video_id| {
+                    serde_json::json!({
+                        "action": "ACTION_ADD_VIDEO",
+                        "addedVideoId": video_id,
+                        "dedupeOption": "DEDUPE_OPTION_SKIP",
+                    })
+                })
+                .collect();
+            let reply = self
+                .api
+                .execute(
+                    "browse/edit_playlist",
+                    ytmusic::Client::Music,
+                    serde_json::json!({ "playlistId": playlist_id, "actions": actions }),
+                )
+                .await?;
+            match reply["status"].as_str() {
+                Some("STATUS_SUCCEEDED") | None => {}
+                Some(status) => anyhow::bail!("YouTube refused the tracks: {status}"),
+            }
+        }
+        Ok(())
     }
 
     async fn remove_track_from_playlist(&self, playlist_id: &str, track_id: &str) -> Result<()> {

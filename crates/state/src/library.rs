@@ -21,6 +21,10 @@ use music::{
 use tokio::sync::{Semaphore, oneshot};
 use tokio::task::AbortHandle;
 
+mod spotify;
+
+pub use spotify::SpotifySource;
+
 use crate::outline::{Filed, Outline, OutlineChange};
 use crate::session::folder_name;
 use crate::snapshot::{Kind, Remembered, Snapshots};
@@ -1765,6 +1769,9 @@ pub struct Library {
     session: Entity<Session>,
     io: Io,
     playlist_task: Option<Task<()>>,
+    /// The Spotify import under way, which runs beside the other playlist changes since it takes
+    /// minutes.
+    spotify: Option<spotify::Running>,
     /// Reads the streaming playlists again after one changed elsewhere, without the rest of
     /// the shelf.
     relisting: Option<Task<()>>,
@@ -1928,6 +1935,7 @@ impl Library {
             session,
             io,
             playlist_task: None,
+            spotify: None,
             relisting: None,
             pending_relist: None,
             pin_targets_task: None,

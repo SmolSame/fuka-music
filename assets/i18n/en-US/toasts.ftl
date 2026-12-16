@@ -279,3 +279,33 @@ toast-sample-lasting = This one stays until you close it
 toast-sample-burst = Toast number { $name }
 toast-scrobble-key-refused = { $name } refused your API key
 toast-scrobble-key-refused-note = Since 1 December 2026, Last.fm only accepts Last.fm Pro accounts.
+
+# spotify import
+spotify-import-reading = Reading from Spotify…
+spotify-import-matching = Looking for { $count ->
+        [one] one song
+       *[other] { $count } songs
+    } on your account
+spotify-import-waiting = Taking a break so your account is not flagged. The import goes on within the hour
+spotify-import-busy = A Spotify import is already running
+spotify-import-done = Imported { $name } from Spotify
+spotify-import-done-partly = Imported { $name } from Spotify, leaving out { $count ->
+        [one] one song
+       *[other] { $count } songs
+    } not found here
+spotify-import-done-many = Imported { $name } playlists from Spotify
+spotify-import-done-many-partly = Imported { $name } playlists from Spotify, leaving out { $count ->
+        [one] one song
+       *[other] { $count } songs
+    } not found here
+spotify-import-truncated = Only the first 100 songs of the playlist could be read
+spotify-import-cut-short = The import stopped early, so some songs were not looked for
+spotify-import-stopped-early = The import stopped before any song was found
+spotify-import-nothing-found = None of the songs were found on your account
+spotify-import-not-a-list = That is not a link to a Spotify playlist or album
+spotify-import-private = This playlist is private or was deleted. Import it from your Spotify data export instead
+spotify-import-changed = Spotify's page has changed, so the playlist could not be read
+spotify-import-empty = There are no songs in it
+spotify-import-unreadable = This file is not a Spotify data export, JSON or CSV
+spotify-import-columns = This CSV has no column for song titles
+spotify-import-failed = The import from Spotify failed

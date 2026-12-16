@@ -136,3 +136,12 @@ confirm-delete-named = Xóa “{ $name }”? Không thể hoàn tác thao tác n
 confirm-open-website-title = Mở trang web?
 confirm-open-website = { $url } sẽ được mở trong trình duyệt.
 confirm-continue = Tiếp tục
+
+# spotify import, in the dialog that creates a playlist
+spotify-import-open = Từ Spotify…
+spotify-import-title = Chuyển từ Spotify sang
+spotify-import-detail = Dán link của một playlist hoặc album Spotify công khai. Với playlist riêng tư và bài hát đã thích, hãy chọn tệp dữ liệu Spotify gửi cho bạn, hoặc tệp CSV từ Exportify.
+spotify-import-link-placeholder = https://open.spotify.com/playlist/…
+spotify-import-file = Chọn tệp…
+spotify-import-start = Nhập
+spotify-import-liked = Bài hát đã thích từ Spotify

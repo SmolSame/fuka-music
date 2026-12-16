@@ -214,3 +214,30 @@ toast-sample-lasting = Thông báo này sẽ hiển thị cho đến khi bạn �
 toast-sample-burst = Thông báo số { $name }
 toast-scrobble-key-refused = { $name } đã từ chối khóa API của bạn
 toast-scrobble-key-refused-note = Kể từ ngày 1 tháng 12 năm 2026, Last.fm chỉ chấp nhận tài khoản Last.fm Pro.
+
+# spotify import
+spotify-import-reading = Đang đọc từ Spotify…
+spotify-import-matching = Đang tìm { $count ->
+       *[other] { $count } bài hát
+    } trên tài khoản của bạn
+spotify-import-waiting = Đang tạm nghỉ để tài khoản của bạn không bị đánh dấu. Việc nhập sẽ tiếp tục trong vòng một giờ
+spotify-import-busy = Đang có một lượt nhập từ Spotify
+spotify-import-done = Đã nhập { $name } từ Spotify
+spotify-import-done-partly = Đã nhập { $name } từ Spotify, bỏ qua { $count ->
+       *[other] { $count } bài hát
+    } không tìm thấy
+spotify-import-done-many = Đã nhập { $name } danh sách phát từ Spotify
+spotify-import-done-many-partly = Đã nhập { $name } danh sách phát từ Spotify, bỏ qua { $count ->
+       *[other] { $count } bài hát
+    } không tìm thấy
+spotify-import-truncated = Chỉ đọc được 100 bài đầu tiên của playlist
+spotify-import-cut-short = Việc nhập đã dừng sớm nên một số bài chưa được tìm
+spotify-import-stopped-early = Việc nhập đã dừng trước khi tìm thấy bài nào
+spotify-import-nothing-found = Không tìm thấy bài nào trên tài khoản của bạn
+spotify-import-not-a-list = Đây không phải link playlist hoặc album Spotify
+spotify-import-private = Playlist này riêng tư hoặc đã bị xóa. Hãy nhập từ tệp dữ liệu Spotify gửi cho bạn
+spotify-import-changed = Trang của Spotify đã thay đổi nên không đọc được playlist
+spotify-import-empty = Không có bài hát nào trong đó
+spotify-import-unreadable = Tệp này không phải tệp dữ liệu Spotify, JSON hoặc CSV
+spotify-import-columns = Tệp CSV này không có cột tên bài hát
+spotify-import-failed = Nhập từ Spotify thất bại
