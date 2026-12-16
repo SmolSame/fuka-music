@@ -2,22 +2,7 @@
 
 Sonora does not require a Sonora account. It does not collect or store users' music libraries, listening history, streaming credentials or personal profiles on any server of its own.
 
-Sonora does reach the network on its own in a few cases: the installation count, update checks and lyrics lookups. Everything else on this page happens only after the user does something that needs it, such as signing in to a service, turning a feature on, opening a shared link or opening the About page. This page lists every place Sonora sends data and what it sends.
-
-## Installation count
-
-On the first launch, the sign-in screen asks whether Sonora may send a one-time installation report to the installation counter (sonora-stats.nolight.dev), which estimates how many times the application has been installed. The checkbox is ticked by default, and the report is sent with the first action on that screen.
-
-The report only contains:
-
-- application version
-- operating system
-
-Sonora does not assign an installation identifier, device identifier, streaming account identifier, listening history, music library information, or other application data in this request.
-
-Unticking the checkbox stops the report for good, and Sonora does not ask again. Opting out does not affect Sonora's functionality.
-
-As with any network request, the hosting and network infrastructure (Cloudflare) may process standard connection metadata such as an IP address as necessary to deliver the request. Sonora does not include the IP address in the report or use it as an identifier.
+Sonora does reach the network on its own in two cases: update checks and lyrics lookups. Everything else on this page happens only after the user does something that needs it, such as signing in to a service, turning a feature on, opening a shared link or opening the About page. This page lists every place Sonora sends data and what it sends.
 
 ## Update checks
 
