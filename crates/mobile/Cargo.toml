@@ -1,0 +1,40 @@
+[package]
+name = "mobile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "fuka_mobile"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+
+[dependencies]
+anyhow.workspace = true
+log.workspace = true
+logic.workspace = true
+lyric-sources.workspace = true
+lyrics.workspace = true
+music.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sound.workspace = true
+thiserror = "2"
+tokio.workspace = true
+uniffi = { version = "0.33", features = ["cli"] }
+youtube.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+jni = "0.22"
+ndk-context = "0.1"
+rustls-platform-verifier.workspace = true
+# rquickjs ships no bindings for Android, so they are made while it compiles
+rquickjs = { version = "0.12", default-features = false, features = ["bindgen"] }
+
+[lints]
+workspace = true

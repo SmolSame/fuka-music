@@ -1,0 +1,374 @@
+//! What the Android side is handed: flat copies of the core's models, with ids as plain text.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use logic::queue::QueueKind;
+use music::{
+    Album, ArtistRef, GenreItem, GenreSection, ItemId, Lyrics, Playlist, SavedArtist, Track,
+    TrackId,
+};
+
+/// A song as a row shows it. One without an `id` cannot be played.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct Song {
+    pub id: Option<String>,
+    pub title: String,
+    pub artists: String,
+    pub artist_id: Option<String>,
+    pub album: String,
+    pub album_id: Option<String>,
+    pub cover: Option<String>,
+    pub duration_ms: u64,
+    pub playable: bool,
+    pub explicit: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum CardKind {
+    Song,
+    Album,
+    Artist,
+    Playlist,
+}
+
+/// One card of a shelf or a library list. `song` is set on a song's card alone.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct Card {
+    pub kind: CardKind,
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub cover: Option<String>,
+    pub song: Option<Song>,
+}
+
+/// What a shelf is, for the ones the app names itself. `title` is empty on those.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum ShelfKind {
+    QuickPicks,
+    ListenAgain,
+    /// One that YouTube Music names.
+    Titled,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct Shelf {
+    pub kind: ShelfKind,
+    pub title: String,
+    pub cards: Vec<Card>,
+}
+
+#[derive(Clone, Debug, Default, uniffi::Record)]
+pub struct SearchPage {
+    pub songs: Vec<Song>,
+    pub albums: Vec<Card>,
+    pub artists: Vec<Card>,
+    pub playlists: Vec<Card>,
+}
+
+/// An album or a playlist with its songs. `editable` says whether songs can be added and removed.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct CollectionPage {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub cover: Option<String>,
+    pub songs: Vec<Song>,
+    pub editable: bool,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct ArtistPage {
+    pub id: String,
+    pub name: String,
+    pub cover: Option<String>,
+    pub songs: Vec<Song>,
+    pub albums: Vec<Card>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct Profile {
+    pub name: String,
+    pub avatar: Option<String>,
+    pub guest: bool,
+}
+
+/// One account or channel of the browser session, to be picked during a sign-in.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct Account {
+    pub id: String,
+    pub name: String,
+    pub detail: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum Phase {
+    Idle,
+    Loading,
+    Playing,
+    Paused,
+}
+
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Enum,
+)]
+pub enum Repeat {
+    #[default]
+    Off,
+    All,
+    One,
+}
+
+/// What plays now. `position_ms` is where it was as this was made, and moves on with the clock
+/// while `phase` is `Playing`.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct Now {
+    pub song: Option<Song>,
+    pub phase: Phase,
+    pub position_ms: u64,
+    pub duration_ms: u64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
+    pub liked: bool,
+    pub has_next: bool,
+    pub has_previous: bool,
+}
+
+/// One upcoming song. `uid` names this place in the queue, so a song queued twice has two.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct QueueRow {
+    pub uid: String,
+    pub song: Song,
+    /// Whether it follows as a suggestion rather than from what the listener chose.
+    pub suggested: bool,
+}
+
+/// What the listener can change about playback.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Record,
+)]
+#[serde(default)]
+pub struct Settings {
+    /// Whether similar songs follow once the queue runs low.
+    pub autoplay: bool,
+    /// How many seconds one song fades into the next, zero for none.
+    pub crossfade_seconds: u32,
+    pub normalisation: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            autoplay: true,
+            crossfade_seconds: 0,
+            normalisation: true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct LyricsRow {
+    /// When the line is sung, or `None` in lyrics without timing.
+    pub at_ms: Option<u64>,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct LyricsPage {
+    pub source: String,
+    pub rows: Vec<LyricsRow>,
+}
+
+impl From<&Track> for Song {
+    fn from(track: &Track) -> Self {
+        Self {
+            id: track.id.as_ref().map(ToString::to_string),
+            title: track.name.clone(),
+            artists: track.artists.to_string(),
+            artist_id: track
+                .artist_refs
+                .iter()
+                .find_map(|artist| artist.id.as_ref())
+                .map(|id| id.text().to_string()),
+            album: track.album.to_string(),
+            album_id: track.album_id.as_ref().map(|id| id.text().to_string()),
+            cover: track.cover.as_deref().map(str::to_owned),
+            duration_ms: track.duration.as_millis() as u64,
+            playable: track.playable && track.id.is_some(),
+            explicit: track.explicit,
+        }
+    }
+}
+
+/// A song handed back from the screen, as the queue keeps it.
+impl From<Song> for Track {
+    fn from(song: Song) -> Self {
+        Self {
+            id: song.id.map(TrackId::from),
+            name: song.title,
+            playable: song.playable,
+            artist_refs: Arc::from([ArtistRef {
+                name: song.artists.clone(),
+                id: song.artist_id.map(ItemId::provider),
+                ..ArtistRef::default()
+            }]),
+            artists: song.artists.into(),
+            album: song.album.into(),
+            album_id: song.album_id.map(ItemId::provider),
+            cover: song.cover.map(Into::into),
+            duration: Duration::from_millis(song.duration_ms),
+            explicit: song.explicit,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<&Album> for Card {
+    fn from(album: &Album) -> Self {
+        let year = (album.year > 0).then(|| album.year.to_string());
+        Self {
+            kind: CardKind::Album,
+            id: album.id.text().to_string(),
+            title: album.name.clone(),
+            subtitle: joined([Some(album.artists.clone()), year]),
+            cover: album.cover.clone().or_else(|| album.cover_large.clone()),
+            song: None,
+        }
+    }
+}
+
+impl From<&Playlist> for Card {
+    fn from(playlist: &Playlist) -> Self {
+        Self {
+            kind: CardKind::Playlist,
+            id: playlist.id.text().to_string(),
+            title: playlist.name.clone(),
+            subtitle: playlist.owner.clone(),
+            cover: playlist.cover.clone(),
+            song: None,
+        }
+    }
+}
+
+impl From<&SavedArtist> for Card {
+    fn from(artist: &SavedArtist) -> Self {
+        Self {
+            kind: CardKind::Artist,
+            id: artist.id.text().to_string(),
+            title: artist.name.clone(),
+            subtitle: String::new(),
+            cover: artist.cover.clone(),
+            song: None,
+        }
+    }
+}
+
+impl Card {
+    /// The card of a song, or `None` for one that cannot be played.
+    pub fn of_track(track: &Track) -> Option<Self> {
+        let song = Song::from(track);
+        Some(Self {
+            kind: CardKind::Song,
+            id: song.id.clone()?,
+            title: song.title.clone(),
+            subtitle: song.artists.clone(),
+            cover: song.cover.clone(),
+            song: Some(song),
+        })
+    }
+
+    /// The card of a shelf's item. A genre has no page here, so it gets none.
+    fn of(item: &GenreItem) -> Option<Self> {
+        match item {
+            GenreItem::Playlist(playlist) => Some(playlist.into()),
+            GenreItem::Album(album) => Some(album.into()),
+            GenreItem::Artist(artist) => Some(artist.into()),
+            GenreItem::Track(track) => Self::of_track(track),
+            GenreItem::Genre(_) => None,
+        }
+    }
+}
+
+impl Shelf {
+    /// The shelf of the songs YouTube Music picked to start with, or `None` when there are none.
+    pub fn quick_picks(tracks: &[Track]) -> Option<Self> {
+        let cards = tracks.iter().filter_map(Card::of_track).collect();
+        Self::filled(ShelfKind::QuickPicks, "", cards)
+    }
+
+    /// The shelf of what was played lately, or `None` when nothing was.
+    pub fn listen_again(items: &[GenreItem]) -> Option<Self> {
+        let cards = items.iter().filter_map(Card::of).collect();
+        Self::filled(ShelfKind::ListenAgain, "", cards)
+    }
+
+    pub fn of_section(section: &GenreSection) -> Option<Self> {
+        let cards = section.items.iter().filter_map(Card::of).collect();
+        Self::filled(ShelfKind::Titled, &section.title, cards)
+    }
+
+    fn filled(kind: ShelfKind, title: &str, cards: Vec<Card>) -> Option<Self> {
+        (!cards.is_empty()).then(|| Self {
+            kind,
+            title: title.to_owned(),
+            cards,
+        })
+    }
+}
+
+impl QueueRow {
+    pub fn new(uid: &str, track: &Track, kind: Option<QueueKind>) -> Self {
+        Self {
+            uid: uid.to_owned(),
+            song: track.into(),
+            suggested: kind == Some(QueueKind::Suggested),
+        }
+    }
+}
+
+impl LyricsPage {
+    pub fn of(source: &str, lyrics: &Lyrics) -> Self {
+        let rows = match lyrics {
+            Lyrics::Synced { lines } => lines
+                .iter()
+                .map(|line| LyricsRow {
+                    at_ms: Some(line.start.as_millis() as u64),
+                    text: line.text.clone(),
+                })
+                .collect(),
+            Lyrics::Plain { text, .. } => text
+                .lines()
+                .map(|line| LyricsRow {
+                    at_ms: None,
+                    text: line.to_owned(),
+                })
+                .collect(),
+        };
+        Self {
+            source: source.to_owned(),
+            rows,
+        }
+    }
+}
+
+pub fn songs(tracks: &[Track]) -> Vec<Song> {
+    tracks.iter().map(Song::from).collect()
+}
+
+pub fn cards<'a, T>(items: &'a [T]) -> Vec<Card>
+where
+    Card: From<&'a T>,
+{
+    items.iter().map(Card::from).collect()
+}
+
+/// The parts that say something, with a dot between them.
+fn joined(parts: [Option<String>; 2]) -> String {
+    let parts: Vec<String> = parts
+        .into_iter()
+        .flatten()
+        .filter(|part| !part.is_empty())
+        .collect();
+    parts.join(" · ")
+}

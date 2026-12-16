@@ -1,0 +1,1257 @@
+//! The session, the queue and the player, as one object the Android app holds.
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::time::{Duration, Instant};
+
+use logic::queue::{Order, QueuePlacement, QueuePosition, Resume};
+use logic::station;
+use music::features::Radio;
+use music::{
+    LyricsProvider, LyricsQuery, MusicApi, MusicProvider as _, PlaybackConfig, PlaybackEvent,
+    PlaybackEvents, Player, ProviderSession, SignIn, SignInPrompt, Track, TrackId, TrackKey,
+    Tuning,
+};
+use serde::{Deserialize, Serialize};
+use sound::equalizer::{Curve, EqualizerWriter};
+use tokio::sync::mpsc::UnboundedSender;
+use youtube::YouTubeProvider;
+
+use crate::model::{
+    Account, ArtistPage, Card, CollectionPage, LyricsPage, Now, Phase, Profile, QueueRow, Repeat,
+    SearchPage, Settings, Shelf, Song, cards, songs,
+};
+
+/// How often the engine says where it is.
+const POSITION_INTERVAL: Duration = Duration::from_millis(500);
+/// How long before a song ends the next one is lined up behind it.
+const PRELOAD_BEFORE_END: Duration = Duration::from_secs(10);
+/// How many songs may fail in a row before playback stops.
+const FAILURE_LIMIT: u32 = 3;
+/// How far into a song Previous starts it over instead of going back.
+const RESTART_AFTER: Duration = Duration::from_secs(5);
+/// How long the lyrics sources together may take.
+const LYRICS_PATIENCE: Duration = Duration::from_secs(8);
+/// The provider the saved queue and the lyrics lookups name.
+const PROVIDER: &str = "youtube";
+
+#[derive(Debug, thiserror::Error, uniffi::Error)]
+pub enum Failure {
+    #[error("the network is unreachable")]
+    Offline,
+    #[error("nobody is signed in")]
+    SignedOut,
+    #[error("{reason}")]
+    Other { reason: String },
+}
+
+impl From<anyhow::Error> for Failure {
+    fn from(error: anyhow::Error) -> Self {
+        let reason = format!("{error:#}");
+        log::warn!("mobile: {reason}");
+        match music::trouble::offline(&reason) {
+            true => Self::Offline,
+            false => Self::Other { reason },
+        }
+    }
+}
+
+/// What the Android app hears from the core. Calls come from the core's own threads and must
+/// return at once.
+#[uniffi::export(with_foreign)]
+pub trait Listener: Send + Sync {
+    /// What plays, or how it plays, changed.
+    fn on_now(&self, now: Now);
+    /// The upcoming songs changed.
+    fn on_queue(&self);
+    /// A song could not be played. `stopped` says playback gave up.
+    fn on_trouble(&self, title: String, stopped: bool);
+    /// YouTube wants a proof-of-origin token, to be minted in a web view and filed with
+    /// [`Core::give_token`].
+    fn on_token_wanted(&self, binding: String);
+    /// More of the home page arrived.
+    fn on_home(&self, shelves: Vec<Shelf>);
+    /// The sign-in reaches several accounts. It goes on once [`Core::pick_account`] names one.
+    fn on_accounts(&self, accounts: Vec<Account>);
+}
+
+/// Everything playback is made of, behind one lock that is never held across a wait.
+struct State {
+    session: Option<Arc<ProviderSession>>,
+    player: Option<Arc<dyn Player>>,
+    /// Counts the engines started, so the events of one that was replaced are dropped.
+    engine: u64,
+    order: Order<String>,
+    phase: Phase,
+    /// Whether the listener wants it to play, whatever the engine is doing about it.
+    wanted: bool,
+    position: Duration,
+    /// When `position` was true, which the clock runs on from while playing.
+    heard_at: Instant,
+    repeat: Repeat,
+    settings: Settings,
+    failures: u32,
+    /// The song last lined up behind the current one.
+    lined_up: Option<TrackId>,
+    /// Whether the player holds the current song. A restored queue waits for the first play.
+    loaded: bool,
+    /// The song and the continuation the suggestions come from, while there is more.
+    radio: Option<(TrackId, Option<String>)>,
+    asking_radio: bool,
+    liked: HashSet<TrackId>,
+}
+
+/// What is kept between runs.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Kept {
+    settings: Settings,
+    shuffle: bool,
+    repeat: Repeat,
+    queue: Option<Resume<String>>,
+}
+
+struct Inner {
+    runtime: tokio::runtime::Runtime,
+    provider: YouTubeProvider,
+    lyrics: Vec<Arc<dyn LyricsProvider>>,
+    listener: Arc<dyn Listener>,
+    equalizer: EqualizerWriter,
+    /// What the sign-in under way reads its answers from.
+    answers: Mutex<Option<UnboundedSender<String>>>,
+    kept: PathBuf,
+    state: Mutex<State>,
+}
+
+/// The whole of Fuka's core. One is made when the app starts and lives as long as the process.
+#[derive(uniffi::Object)]
+pub struct Core {
+    inner: Arc<Inner>,
+}
+
+#[uniffi::export]
+impl Core {
+    /// Starts the core with its files under `data` and what it can fetch again under `cache`.
+    /// Nothing is signed in yet.
+    #[uniffi::constructor]
+    pub fn new(data: String, cache: String, listener: Arc<dyn Listener>) -> Result<Self, Failure> {
+        // SAFETY: this runs once, before any thread of the core exists to read the environment.
+        unsafe {
+            std::env::set_var("HOME", &data);
+            std::env::set_var("XDG_DATA_HOME", &data);
+            std::env::set_var("XDG_CONFIG_HOME", &data);
+            std::env::set_var("XDG_CACHE_HOME", &cache);
+            std::env::set_var("TMPDIR", &cache);
+        }
+        rustls::crypto::ring::default_provider()
+            .install_default()
+            .ok();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("fuka-io")
+            .enable_all()
+            .build()
+            .map_err(anyhow::Error::from)?;
+
+        let folder = PathBuf::from(&data).join("fuka");
+        std::fs::create_dir_all(&folder).map_err(anyhow::Error::from)?;
+        let kept = folder.join("mobile.json");
+        let Kept {
+            settings,
+            shuffle,
+            repeat,
+            queue,
+        } = std::fs::read(&kept)
+            .ok()
+            .and_then(|body| serde_json::from_slice(&body).ok())
+            .unwrap_or_default();
+        let mut order = Order::new(shuffle);
+        let mut position = Duration::ZERO;
+        if let Some(queue) = queue {
+            position = Duration::from_secs_f32(queue.position.max(0.));
+            order.revive(queue);
+        }
+        let phase = match order.current() {
+            Some(_) => Phase::Paused,
+            None => Phase::Idle,
+        };
+
+        let http = music::tls::client();
+        let inner = Arc::new(Inner {
+            runtime,
+            provider: YouTubeProvider::new(),
+            lyrics: vec![
+                Arc::new(lyric_sources::lrcred::LrcRed::new(http.clone())),
+                Arc::new(lyric_sources::lrclib::LrcLib::new(http)),
+                Arc::new(youtube::YouTubeLyrics::new()),
+            ],
+            listener,
+            equalizer: EqualizerWriter::new(false, Curve::bands(&[])),
+            answers: Mutex::new(None),
+            kept,
+            state: Mutex::new(State {
+                session: None,
+                player: None,
+                engine: 0,
+                order,
+                phase,
+                wanted: false,
+                position,
+                heard_at: Instant::now(),
+                repeat,
+                settings,
+                failures: 0,
+                lined_up: None,
+                loaded: false,
+                radio: None,
+                asking_radio: false,
+                liked: HashSet::new(),
+            }),
+        });
+        inner.runtime.spawn(watch_tokens(Arc::downgrade(&inner)));
+        Ok(Self { inner })
+    }
+
+    /// The page that signs in to YouTube Music, for the app's web view.
+    pub fn sign_in_url(&self) -> String {
+        self.inner
+            .provider
+            .web_sign_in()
+            .map(|web| web.url.to_owned())
+            .unwrap_or_default()
+    }
+
+    /// Whether the cookies of `header`, as the web view holds them, belong to a finished sign-in.
+    pub fn signed_in_with(&self, header: String) -> bool {
+        let Some(web) = self.inner.provider.web_sign_in() else {
+            return false;
+        };
+        header
+            .split(';')
+            .filter_map(|pair| pair.trim().split_once('='))
+            .any(|(name, value)| web.proof.contains(&name) && !value.is_empty())
+    }
+
+    /// Picks one of the accounts [`Listener::on_accounts`] offered, or gives the sign-in up with
+    /// `None`.
+    pub fn pick_account(&self, id: Option<String>) {
+        let mut answers = lock(&self.inner.answers);
+        match id {
+            Some(id) => {
+                if let Some(sender) = answers.as_ref() {
+                    sender.send(id).ok();
+                }
+            }
+            None => *answers = None,
+        }
+    }
+
+    pub fn sign_out(&self) {
+        self.inner.provider.sign_out();
+        let mut state = self.inner.state();
+        if let Some(player) = state.player.take() {
+            player.stop();
+        }
+        let shuffle = state.order.shuffle();
+        state.engine += 1;
+        state.session = None;
+        state.order = Order::new(shuffle);
+        state.phase = Phase::Idle;
+        state.wanted = false;
+        state.loaded = false;
+        state.position = Duration::ZERO;
+        state.radio = None;
+        state.liked.clear();
+        drop(state);
+        self.inner.announce();
+        self.inner.listener.on_queue();
+    }
+
+    /// Plays `songs` from the one at `index`. `from` names where they come from.
+    pub fn play(&self, songs: Vec<Song>, index: u32, from: Option<String>) {
+        let tracks: Vec<Track> = songs.into_iter().map(Track::from).collect();
+        let mut state = self.inner.state();
+        state.radio = None;
+        state.failures = 0;
+        let Some(track) = state.order.start(tracks, index as usize, from) else {
+            return;
+        };
+        self.inner.load(&mut state, &track, Duration::ZERO, false);
+        drop(state);
+        self.inner.changed();
+    }
+
+    /// Queues `songs`, right after the current one with `next` and after the others queued by hand
+    /// without it. An empty queue starts playing them.
+    pub fn enqueue(&self, songs: Vec<Song>, next: bool) {
+        if self.inner.state().order.current().is_none() {
+            return self.play(songs, 0, None);
+        }
+        let placement = match next {
+            true => QueuePlacement::Next,
+            false => QueuePlacement::End,
+        };
+        self.inner
+            .state()
+            .order
+            .insert(songs.into_iter().map(Track::from), None, placement);
+        self.inner.edited();
+    }
+
+    /// The songs still to come, in play order.
+    pub fn queue(&self) -> Vec<QueueRow> {
+        let state = self.inner.state();
+        state
+            .order
+            .upcoming_uids()
+            .zip(state.order.upcoming())
+            .enumerate()
+            .map(|(index, (uid, track))| {
+                QueueRow::new(uid, track, state.order.kind(QueuePosition::Upcoming(index)))
+            })
+            .collect()
+    }
+
+    /// Plays the queued song `uid` now.
+    pub fn jump_to(&self, uid: String) {
+        let mut state = self.inner.state();
+        let Some(position) = state.order.position(&uid) else {
+            return;
+        };
+        state.failures = 0;
+        if let Some(track) = state.order.select(position) {
+            self.inner.load(&mut state, &track, Duration::ZERO, false);
+        }
+        drop(state);
+        self.inner.changed();
+    }
+
+    pub fn remove_from_queue(&self, uid: String) {
+        let mut state = self.inner.state();
+        if let Some(position) = state.order.position(&uid) {
+            state.order.remove(position);
+        }
+        drop(state);
+        self.inner.edited();
+    }
+
+    /// Moves the upcoming song at `from` to where the one at `to` is.
+    pub fn move_in_queue(&self, from: u32, to: u32) {
+        let (from, to) = (from as usize, to as usize);
+        // a gap counts the places between songs, so moving down lands behind the song at `to`
+        let gap = match to > from {
+            true => to + 1,
+            false => to,
+        };
+        self.inner.state().order.move_upcoming_to_gap(from, gap);
+        self.inner.edited();
+    }
+
+    pub fn now(&self) -> Now {
+        self.inner.state().now()
+    }
+
+    pub fn resume(&self) {
+        let mut state = self.inner.state();
+        if state.order.current().is_none() {
+            return;
+        }
+        state.wanted = true;
+        state.failures = 0;
+        match (state.loaded, state.player.clone()) {
+            (true, Some(player)) => player.play(),
+            _ => {
+                let at = state.position;
+                if let Some(track) = state.order.current().cloned() {
+                    self.inner.load(&mut state, &track, at, false);
+                }
+            }
+        }
+        drop(state);
+        self.inner.announce();
+    }
+
+    pub fn pause(&self) {
+        let mut state = self.inner.state();
+        state.wanted = false;
+        if let Some(player) = &state.player {
+            player.pause();
+        }
+        drop(state);
+        self.inner.keep();
+    }
+
+    pub fn next(&self) {
+        let mut state = self.inner.state();
+        state.failures = 0;
+        self.inner.advance(&mut state, false);
+        drop(state);
+        self.inner.changed();
+    }
+
+    /// Goes back a song, or starts this one over when it is well under way.
+    pub fn previous(&self) {
+        let mut state = self.inner.state();
+        if state.live_position() > RESTART_AFTER || !state.order.has_previous() {
+            drop(state);
+            return self.seek(0);
+        }
+        if let Some(track) = state.order.previous() {
+            self.inner.load(&mut state, &track, Duration::ZERO, false);
+        }
+        drop(state);
+        self.inner.changed();
+    }
+
+    pub fn seek(&self, position_ms: u64) {
+        let position = Duration::from_millis(position_ms);
+        let mut state = self.inner.state();
+        state.settle(position);
+        if state.loaded
+            && let Some(player) = &state.player
+        {
+            player.seek(position);
+        }
+        drop(state);
+        self.inner.announce();
+    }
+
+    pub fn set_shuffle(&self, on: bool) {
+        self.inner.state().order.set_shuffle(on);
+        self.inner.edited();
+    }
+
+    pub fn set_repeat(&self, repeat: Repeat) {
+        self.inner.state().repeat = repeat;
+        self.inner.edited();
+    }
+
+    /// Turns the sound down without pausing, as while a notification plays over it.
+    pub fn set_gain(&self, gain: f32) {
+        if let Some(player) = &self.inner.state().player {
+            player.set_gain(gain.clamp(0., 1.));
+        }
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.inner.state().settings
+    }
+
+    pub fn set_settings(&self, settings: Settings) {
+        let mut state = self.inner.state();
+        let autoplay = settings.autoplay;
+        state.settings = settings;
+        if let Some(player) = &state.player {
+            player.retune(tuning(settings));
+        }
+        if !autoplay {
+            state.radio = None;
+            state.order.clear_similar();
+        }
+        drop(state);
+        self.inner.edited();
+    }
+
+    /// Files the token the web view minted for `binding`, or `None` when it could not.
+    pub fn give_token(&self, binding: String, token: Option<String>) {
+        match token {
+            Some(token) => {
+                music::potoken::give(&binding, token);
+                music::potoken::set_warm(true);
+            }
+            None => {
+                music::potoken::set_warm(false);
+                music::potoken::failed();
+            }
+        }
+    }
+
+    /// Says the web view that mints tokens is gone, so a song does not wait on it.
+    pub fn token_page_closed(&self) {
+        music::potoken::set_warm(false);
+    }
+
+    /// The cover `url` at no more than it takes to cover `edge` pixels.
+    pub fn cover_at(&self, url: String, edge: u32) -> String {
+        YouTubeProvider::thumbnail_at(&url, edge).unwrap_or(url)
+    }
+}
+
+#[uniffi::export]
+impl Core {
+    /// Signs back in with what is stored. `None` means there is nothing stored, or YouTube no
+    /// longer takes it.
+    pub async fn restore(&self) -> Result<Option<Profile>, Failure> {
+        self.inner
+            .run(|inner| async move {
+                Ok(inner
+                    .provider
+                    .restore()
+                    .await?
+                    .map(|session| inner.open(session)))
+            })
+            .await
+    }
+
+    /// Signs in with the cookies of the web view.
+    pub async fn sign_in(&self, cookies: String) -> Result<Profile, Failure> {
+        self.inner
+            .run(|inner| async move {
+                let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
+                sender.send(cookies).ok();
+                *lock(&inner.answers) = Some(sender);
+                let listener = inner.listener.clone();
+                let prompt = Arc::new(move |prompt| {
+                    if let SignInPrompt::Accounts(choices) = prompt {
+                        listener.on_accounts(
+                            choices
+                                .accounts
+                                .into_iter()
+                                .map(|account| Account {
+                                    id: account.id,
+                                    name: account.name,
+                                    detail: account.detail,
+                                })
+                                .collect(),
+                        );
+                    }
+                });
+                let session = inner
+                    .provider
+                    .sign_in(SignIn::Secret, prompt, receiver)
+                    .await;
+                *lock(&inner.answers) = None;
+                Ok(inner.open(session?))
+            })
+            .await
+    }
+
+    /// Carries on without an account.
+    pub async fn sign_in_as_guest(&self) -> Result<Profile, Failure> {
+        self.inner
+            .run(|inner| async move {
+                let (_, receiver) = tokio::sync::mpsc::unbounded_channel();
+                let session = inner
+                    .provider
+                    .sign_in(SignIn::Anonymous, Arc::new(|_| {}), receiver)
+                    .await?;
+                Ok(inner.open(session))
+            })
+            .await
+    }
+
+    /// The home page. Its first shelves reach [`Listener::on_home`] while the rest still load.
+    pub async fn home(&self) -> Result<Vec<Shelf>, Failure> {
+        self.inner
+            .ask(|inner, api| async move {
+                let mut feed = api.home_paged().await?;
+                let mut shelves = Vec::new();
+                while let Some(page) = feed.recv().await {
+                    let page = match page {
+                        Ok(page) => page,
+                        // what already arrived is worth showing
+                        Err(_) if !shelves.is_empty() => break,
+                        Err(error) => return Err(error),
+                    };
+                    shelves = Shelf::quick_picks(&page.quick_picks.unwrap_or_default())
+                        .into_iter()
+                        .chain(Shelf::listen_again(&page.listen_again))
+                        .chain(page.sections.iter().filter_map(Shelf::of_section))
+                        .collect();
+                    inner.listener.on_home(shelves.clone());
+                }
+                Ok(shelves)
+            })
+            .await
+    }
+
+    pub async fn search(&self, query: String) -> Result<SearchPage, Failure> {
+        self.inner
+            .ask(|_, api| async move {
+                let found = api.search_all(&query).await;
+                // one kind that failed leaves the others, but nothing at all is a failure
+                let tracks = match (&found.albums, &found.playlists, &found.artists) {
+                    (Err(_), Err(_), Err(_)) => found.tracks?,
+                    _ => found.tracks.unwrap_or_default(),
+                };
+                Ok(SearchPage {
+                    songs: songs(&tracks),
+                    albums: cards(&found.albums.unwrap_or_default()),
+                    artists: cards(&found.artists.unwrap_or_default()),
+                    playlists: cards(&found.playlists.unwrap_or_default()),
+                })
+            })
+            .await
+    }
+
+    pub async fn album(&self, id: String) -> Result<CollectionPage, Failure> {
+        self.inner
+            .ask(|_, api| async move {
+                let mut detail = api.album(&id).await?;
+                let card = Card::from(&detail.album);
+                // an album's rows leave out what the page already says
+                for track in &mut detail.tracks {
+                    if track.cover.is_none() {
+                        track.cover = card.cover.as_deref().map(Into::into);
+                    }
+                    if track.album.is_empty() {
+                        track.album = detail.album.name.as_str().into();
+                    }
+                }
+                Ok(CollectionPage {
+                    id,
+                    cover: detail.album.cover_large.clone().or(card.cover),
+                    title: card.title,
+                    subtitle: card.subtitle,
+                    songs: songs(&detail.tracks),
+                    editable: false,
+                })
+            })
+            .await
+    }
+
+    pub async fn playlist(&self, id: String) -> Result<CollectionPage, Failure> {
+        self.inner
+            .ask(|_, api| async move {
+                let mut detail = api.playlist(&id).await?;
+                while let Some(from) = detail.continuation.take() {
+                    let more = api.playlist_continuation(&from).await;
+                    match more {
+                        Ok((tracks, next)) if !tracks.is_empty() => {
+                            detail.tracks.extend(tracks);
+                            detail.continuation = next;
+                        }
+                        Ok(_) => {}
+                        Err(error) => log::warn!("mobile: a playlist is cut short: {error:#}"),
+                    }
+                }
+                let playlist = &detail.playlist;
+                Ok(CollectionPage {
+                    title: playlist.name.clone(),
+                    subtitle: playlist.owner.clone(),
+                    cover: playlist.cover.clone(),
+                    songs: songs(&detail.tracks),
+                    editable: playlist.takes_tracks(),
+                    id,
+                })
+            })
+            .await
+    }
+
+    pub async fn artist(&self, id: String) -> Result<ArtistPage, Failure> {
+        self.inner
+            .ask(|_, api| async move {
+                let artist = api.artist(&id).await?;
+                Ok(ArtistPage {
+                    name: artist.name.clone(),
+                    cover: artist.banner.clone().or_else(|| artist.cover_large.clone()),
+                    songs: songs(&artist.top_tracks),
+                    albums: cards(&artist.albums),
+                    id,
+                })
+            })
+            .await
+    }
+
+    pub async fn playlists(&self) -> Result<Vec<Card>, Failure> {
+        self.inner
+            .ask(|_, api| async move { Ok(cards(&api.playlists().await?)) })
+            .await
+    }
+
+    /// The listener's own playlists, the ones a song can be added to.
+    pub async fn own_playlists(&self) -> Result<Vec<Card>, Failure> {
+        self.inner
+            .ask(|_, api| async move {
+                let playlists = api.playlists().await?;
+                Ok(playlists
+                    .iter()
+                    .filter(|playlist| playlist.takes_tracks())
+                    .map(Card::from)
+                    .collect())
+            })
+            .await
+    }
+
+    pub async fn saved_albums(&self) -> Result<Vec<Card>, Failure> {
+        self.inner
+            .ask(|_, api| async move { Ok(cards(&api.saved_albums().await?)) })
+            .await
+    }
+
+    pub async fn saved_artists(&self) -> Result<Vec<Card>, Failure> {
+        self.inner
+            .ask(|_, api| async move { Ok(cards(&api.saved_artists().await?)) })
+            .await
+    }
+
+    /// The liked songs, newest first.
+    pub async fn liked_songs(&self) -> Result<Vec<Song>, Failure> {
+        self.inner
+            .ask(|inner, api| async move {
+                let tracks = api.saved_tracks().await?;
+                inner.state().liked = tracks.iter().filter_map(|track| track.id.clone()).collect();
+                inner.announce();
+                Ok(songs(&tracks))
+            })
+            .await
+    }
+
+    pub async fn set_liked(&self, song: String, liked: bool) -> Result<(), Failure> {
+        self.inner
+            .ask(|inner, api| async move {
+                api.set_track_saved(&song, liked).await?;
+                let id = TrackId::from(song);
+                let mut state = inner.state();
+                match liked {
+                    true => state.liked.insert(id),
+                    false => state.liked.remove(&id),
+                };
+                drop(state);
+                inner.announce();
+                Ok(())
+            })
+            .await
+    }
+
+    /// Makes a playlist and answers its id.
+    pub async fn create_playlist(&self, name: String) -> Result<String, Failure> {
+        self.inner
+            .ask(|_, api| async move { api.create_playlist(&name).await })
+            .await
+    }
+
+    pub async fn add_to_playlist(
+        &self,
+        playlist: String,
+        songs: Vec<String>,
+    ) -> Result<(), Failure> {
+        self.inner
+            .ask(|_, api| async move { api.add_tracks_to_playlist(&playlist, &songs).await })
+            .await
+    }
+
+    pub async fn remove_from_playlist(
+        &self,
+        playlist: String,
+        song: String,
+    ) -> Result<(), Failure> {
+        self.inner
+            .ask(|_, api| async move { api.remove_track_from_playlist(&playlist, &song).await })
+            .await
+    }
+
+    /// The best lyrics any source has for `song`.
+    pub async fn lyrics(&self, song: Song) -> Result<Option<LyricsPage>, Failure> {
+        self.inner
+            .run(|inner| async move {
+                let key = song.id.clone().map(|id| TrackKey {
+                    provider: PROVIDER,
+                    kind: PROVIDER,
+                    id,
+                });
+                let query = LyricsQuery {
+                    title: song.title,
+                    artist: song.artists,
+                    album: Some(song.album).filter(|album| !album.is_empty()),
+                    duration: Duration::from_millis(song.duration_ms),
+                    track: key,
+                };
+                let (sender, mut answers) = tokio::sync::mpsc::unbounded_channel();
+                let asking = logic::lyrics::gather(inner.lyrics.clone(), query.clone(), sender);
+                tokio::time::timeout(LYRICS_PATIENCE, asking).await.ok();
+                let mut hits = Vec::new();
+                while let Ok((_, found)) = answers.try_recv() {
+                    hits.extend(found);
+                }
+                let priority: Vec<String> = inner
+                    .lyrics
+                    .iter()
+                    .map(|source| source.name().to_owned())
+                    .collect();
+                Ok(logic::lyrics::ordered(&query, hits, &priority, false)
+                    .into_iter()
+                    .find(|hit| !hit.instrumental)
+                    .map(|hit| LyricsPage::of(hit.source, &hit.lyrics)))
+            })
+            .await
+    }
+}
+
+impl State {
+    /// Where the song is now, with the time since the last report counted in.
+    fn live_position(&self) -> Duration {
+        let length = self.order.current().map(|track| track.duration);
+        let position = match self.phase {
+            Phase::Playing => self.position + self.heard_at.elapsed(),
+            Phase::Idle | Phase::Loading | Phase::Paused => self.position,
+        };
+        match length {
+            Some(length) if !length.is_zero() => position.min(length),
+            _ => position,
+        }
+    }
+
+    /// Sets the clock to `position` as of now.
+    fn settle(&mut self, position: Duration) {
+        self.position = position;
+        self.heard_at = Instant::now();
+    }
+
+    fn now(&self) -> Now {
+        let track = self.order.current();
+        Now {
+            song: track.map(Song::from),
+            phase: self.phase,
+            position_ms: self.live_position().as_millis() as u64,
+            duration_ms: track.map_or(0, |track| track.duration.as_millis() as u64),
+            shuffle: self.order.shuffle(),
+            repeat: self.repeat,
+            liked: track
+                .and_then(|track| track.id.as_ref())
+                .is_some_and(|id| self.liked.contains(id)),
+            has_next: self.order.has_next() || self.repeat == Repeat::All,
+            has_previous: track.is_some(),
+        }
+    }
+
+    /// The song that plays once this one ends.
+    fn following(&self) -> Option<&Track> {
+        match self.repeat {
+            Repeat::One => None,
+            Repeat::All if self.order.ahead() == 0 => self
+                .order
+                .past()
+                .chain(self.order.current())
+                .find(|track| track.playable),
+            Repeat::Off | Repeat::All => self.order.upcoming().find(|track| track.playable),
+        }
+    }
+}
+
+impl Inner {
+    fn state(&self) -> MutexGuard<'_, State> {
+        lock(&self.state)
+    }
+
+    /// Runs `work` on the core's runtime and waits for it from wherever this is polled.
+    async fn run<T, F>(self: &Arc<Self>, work: impl FnOnce(Arc<Self>) -> F) -> Result<T, Failure>
+    where
+        T: Send + 'static,
+        F: Future<Output = anyhow::Result<T>> + Send + 'static,
+    {
+        let done = self.runtime.spawn(work(self.clone())).await;
+        Ok(done.map_err(anyhow::Error::from)??)
+    }
+
+    /// Runs `work` with the signed-in session's api.
+    async fn ask<T, F>(
+        self: &Arc<Self>,
+        work: impl FnOnce(Arc<Self>, Arc<dyn MusicApi>) -> F,
+    ) -> Result<T, Failure>
+    where
+        T: Send + 'static,
+        F: Future<Output = anyhow::Result<T>> + Send + 'static,
+    {
+        let api = self
+            .state()
+            .session
+            .as_ref()
+            .map(|session| session.api.clone())
+            .ok_or(Failure::SignedOut)?;
+        self.run(|inner| work(inner, api)).await
+    }
+
+    /// Takes a fresh session and starts its engine.
+    fn open(self: &Arc<Self>, session: ProviderSession) -> Profile {
+        let profile = Profile {
+            name: session.profile.display_name.clone(),
+            avatar: session.profile.avatar.clone(),
+            guest: !session.authenticated,
+        };
+        let mut state = self.state();
+        state.session = Some(Arc::new(session));
+        self.start_engine(&mut state);
+        drop(state);
+        self.announce();
+        profile
+    }
+
+    /// Starts an engine of the session in place of the running one. The current song has to be
+    /// loaded into it again.
+    fn start_engine(self: &Arc<Self>, state: &mut State) {
+        let Some(session) = state.session.clone() else {
+            return;
+        };
+        let _runtime = self.runtime.enter();
+        let (player, events) = session.playback.start(PlaybackConfig {
+            tuning: tuning(state.settings),
+            position_interval: POSITION_INTERVAL,
+            gain: 1.,
+            equalizer: self.equalizer.reader(),
+            meter: Default::default(),
+            analyzer: Default::default(),
+            vault: None,
+        });
+        state.engine += 1;
+        state.player = Some(Arc::from(player));
+        state.loaded = false;
+        state.lined_up = None;
+        self.runtime
+            .spawn(listen(Arc::downgrade(self), events, state.engine));
+    }
+
+    /// Plays `track` from `at`. With `seamless` the engine joins it to what it has queued.
+    fn load(self: &Arc<Self>, state: &mut State, track: &Track, at: Duration, seamless: bool) {
+        state.wanted = true;
+        state.phase = Phase::Loading;
+        state.settle(at);
+        state.lined_up = None;
+        let (Some(player), Some(id)) = (state.player.clone(), track.id.clone()) else {
+            return;
+        };
+        if let Err(error) = player.load(&id, at, seamless) {
+            log::warn!("mobile: cannot load {}: {error:#}", track.name);
+        }
+        state.loaded = true;
+        self.count_play(state, id);
+    }
+
+    /// Tells YouTube the song started, so it joins the account's history.
+    fn count_play(&self, state: &State, id: TrackId) {
+        let Some(session) = state
+            .session
+            .clone()
+            .filter(|session| session.authenticated)
+        else {
+            return;
+        };
+        self.runtime.spawn(async move {
+            let Some(id) = id.provider() else {
+                return;
+            };
+            if let Err(error) = session.api.report_play(id, None).await {
+                log::warn!("mobile: cannot count a play: {error:#}");
+            }
+        });
+    }
+
+    /// Moves on to the next song, or ends the queue when there is none. `ended` says the song ran
+    /// out by itself, which joins the next one to it and is what repeating one song waits for.
+    fn advance(self: &Arc<Self>, state: &mut State, ended: bool) {
+        let next = match state.repeat {
+            Repeat::One if ended => state.order.current().cloned(),
+            Repeat::All if state.order.ahead() == 0 && !state.order.next_is_suggested() => {
+                state.order.rewind()
+            }
+            Repeat::Off | Repeat::All | Repeat::One => loop {
+                match state.order.advance() {
+                    Some(track) if !track.playable => {}
+                    next => break next,
+                }
+            },
+        };
+        match next {
+            Some(track) => self.load(state, &track, Duration::ZERO, ended),
+            None => {
+                state.phase = Phase::Idle;
+                state.wanted = false;
+                state.loaded = false;
+                state.settle(Duration::ZERO);
+                if let Some(player) = &state.player {
+                    player.stop();
+                }
+            }
+        }
+    }
+
+    /// Lines the next song up behind the current one. `segue` queues it to join without a gap,
+    /// which is asked only near the end.
+    fn line_up(&self, state: &mut State, segue: bool) {
+        let Some(id) = state.following().and_then(|track| track.id.clone()) else {
+            return;
+        };
+        if segue && state.lined_up.as_ref() == Some(&id) {
+            return;
+        }
+        let Some(player) = &state.player else {
+            return;
+        };
+        if let Err(error) = player.preload(&id, segue) {
+            log::warn!("mobile: cannot fetch the next song: {error:#}");
+        }
+        if segue {
+            state.lined_up = Some(id);
+        }
+    }
+
+    /// Tells the app what plays.
+    fn announce(&self) {
+        let now = self.state().now();
+        self.listener.on_now(now);
+    }
+
+    /// What follows a change of the order: a song already lined up may no longer be next.
+    fn edited(self: &Arc<Self>) {
+        let mut state = self.state();
+        if state.lined_up.take().is_some()
+            && let Some(player) = &state.player
+        {
+            player.unline();
+        }
+        drop(state);
+        self.changed();
+    }
+
+    /// What follows every change of song or queue.
+    fn changed(self: &Arc<Self>) {
+        self.announce();
+        self.listener.on_queue();
+        self.suggest();
+        self.keep();
+    }
+
+    /// Saves the queue and the settings for the next run.
+    fn keep(&self) {
+        let state = self.state();
+        let kept = Kept {
+            settings: state.settings,
+            shuffle: state.order.shuffle(),
+            repeat: state.repeat,
+            queue: state.order.record(PROVIDER).map(|queue| Resume {
+                position: state.live_position().as_secs_f32(),
+                ..queue
+            }),
+        };
+        drop(state);
+        let path = self.kept.clone();
+        self.runtime.spawn_blocking(move || {
+            static WRITING: Mutex<()> = Mutex::new(());
+            let _writing = lock(&WRITING);
+            let partial = path.with_extension("partial");
+            let saved = serde_json::to_vec(&kept)
+                .map_err(anyhow::Error::from)
+                .and_then(|body| Ok(std::fs::write(&partial, body)?))
+                .and_then(|()| Ok(std::fs::rename(&partial, &path)?));
+            if let Err(error) = saved {
+                log::warn!("mobile: cannot save the queue: {error:#}");
+            }
+        });
+    }
+
+    /// Adds similar songs once the queue runs low, from a radio of the song that plays.
+    fn suggest(self: &Arc<Self>) {
+        let mut state = self.state();
+        if !state.settings.autoplay
+            || state.asking_radio
+            || state.repeat != Repeat::Off
+            || !station::runs_low(state.order.upcoming().len())
+        {
+            return;
+        }
+        let Some(radio) = state
+            .session
+            .as_ref()
+            .and_then(|session| session.features.get::<dyn Radio>())
+        else {
+            return;
+        };
+        let current = state.order.current().and_then(|track| track.id.clone());
+        let Some((seed, from)) = state
+            .radio
+            .clone()
+            .filter(|(_, from)| from.is_some())
+            .or_else(|| current.map(|id| (id, None)))
+        else {
+            return;
+        };
+        state.asking_radio = true;
+        drop(state);
+
+        let inner = self.clone();
+        self.runtime.spawn(async move {
+            let Some(id) = seed.provider() else {
+                return;
+            };
+            let answer = radio.track_radio(id, from.as_deref()).await;
+            let mut state = inner.state();
+            state.asking_radio = false;
+            match answer {
+                Ok((mut tracks, next)) => {
+                    station::unheard(&mut tracks, &state.order.ids());
+                    let origin = seed.to_string();
+                    let fresh = !tracks.is_empty();
+                    // the listener may have turned it off while the songs were on their way
+                    if fresh && state.settings.autoplay {
+                        state.order.extend_similar(tracks, origin);
+                    }
+                    state.radio = Some((seed.clone(), next));
+                    drop(state);
+                    if fresh {
+                        inner.announce();
+                        inner.listener.on_queue();
+                        inner.keep();
+                    }
+                }
+                Err(error) => log::warn!("mobile: cannot load similar songs: {error:#}"),
+            }
+        });
+    }
+
+    /// Acts on one event of the engine `engine`.
+    fn heard(self: &Arc<Self>, event: PlaybackEvent, engine: u64) {
+        let mut state = self.state();
+        if state.engine != engine {
+            return;
+        }
+        match event {
+            PlaybackEvent::Loading { at, .. } => {
+                state.phase = Phase::Loading;
+                state.settle(at);
+            }
+            PlaybackEvent::Playing { at, .. } => {
+                state.phase = Phase::Playing;
+                state.failures = 0;
+                state.settle(at);
+                // a pause that came in while the song was still loading holds
+                if !state.wanted
+                    && let Some(player) = &state.player
+                {
+                    player.pause();
+                }
+            }
+            PlaybackEvent::Paused { at, .. } => {
+                state.phase = Phase::Paused;
+                state.settle(at);
+            }
+            PlaybackEvent::Seeked { at, .. } => state.settle(at),
+            PlaybackEvent::Position { at, .. } => {
+                let fade = Duration::from_secs(state.settings.crossfade_seconds.into());
+                let lead = PRELOAD_BEFORE_END + fade * 2;
+                let length = state.order.current().map(|track| track.duration);
+                if let Some(length) = length
+                    && !length.is_zero()
+                    && length.saturating_sub(at) <= lead
+                {
+                    self.line_up(&mut state, true);
+                }
+                return;
+            }
+            PlaybackEvent::Downloaded { .. } => {
+                self.line_up(&mut state, false);
+                return;
+            }
+            PlaybackEvent::Length { duration, .. } => {
+                let Some(mut track) = state.order.current().cloned() else {
+                    return;
+                };
+                let Some(id) = track.id.clone().filter(|_| !duration.is_zero()) else {
+                    return;
+                };
+                track.duration = duration;
+                state
+                    .order
+                    .refresh(|wanted| (*wanted == id).then_some(&track));
+            }
+            PlaybackEvent::Ended { .. } => {
+                self.advance(&mut state, true);
+                drop(state);
+                return self.changed();
+            }
+            PlaybackEvent::Unavailable { .. } | PlaybackEvent::Throttled { .. } => {
+                let title = state
+                    .order
+                    .current()
+                    .map(|track| track.name.clone())
+                    .unwrap_or_default();
+                state.failures += 1;
+                let stopped = state.failures >= FAILURE_LIMIT
+                    || !state.wanted
+                    || matches!(event, PlaybackEvent::Throttled { .. });
+                match stopped {
+                    true => self.halt(&mut state),
+                    false => {
+                        let repeat = std::mem::take(&mut state.repeat);
+                        self.advance(&mut state, false);
+                        state.repeat = repeat;
+                    }
+                }
+                drop(state);
+                self.listener.on_trouble(title, stopped);
+                return self.changed();
+            }
+            PlaybackEvent::Refused
+            | PlaybackEvent::Gated
+            | PlaybackEvent::Blocked
+            | PlaybackEvent::Unsubscribed { .. } => {
+                self.halt(&mut state);
+                drop(state);
+                self.listener.on_trouble(String::new(), true);
+                return self.announce();
+            }
+            PlaybackEvent::OutputChanged { heard } => {
+                let at = heard.map_or_else(|| state.live_position(), |(_, at)| at);
+                let wanted = state.wanted;
+                self.start_engine(&mut state);
+                state.settle(at);
+                match (wanted, state.order.current().cloned()) {
+                    (true, Some(track)) => self.load(&mut state, &track, at, false),
+                    _ => state.phase = Phase::Paused,
+                }
+            }
+            PlaybackEvent::Titled { .. }
+            | PlaybackEvent::SteppedBack { .. }
+            | PlaybackEvent::Commanded(_)
+            | PlaybackEvent::Signal { .. } => return,
+        }
+        drop(state);
+        self.announce();
+    }
+
+    /// Stops on the current song, which the next play tries again.
+    fn halt(&self, state: &mut State) {
+        state.wanted = false;
+        state.loaded = false;
+        state.phase = Phase::Paused;
+        let at = state.position;
+        state.settle(at);
+    }
+}
+
+/// Hands every event of one engine over until it or the core is gone.
+async fn listen(inner: Weak<Inner>, mut events: Box<dyn PlaybackEvents>, engine: u64) {
+    while let Some(event) = events.next().await {
+        let Some(inner) = inner.upgrade() else {
+            return;
+        };
+        inner.heard(event, engine);
+    }
+}
+
+/// Passes on every ask for a proof-of-origin token.
+async fn watch_tokens(inner: Weak<Inner>) {
+    loop {
+        music::potoken::asked().await;
+        let Some(inner) = inner.upgrade() else {
+            return;
+        };
+        if let Some(binding) = music::potoken::wanted() {
+            inner.listener.on_token_wanted(binding);
+        }
+    }
+}
+
+fn tuning(settings: Settings) -> Tuning {
+    Tuning {
+        normalisation: settings.normalisation,
+        gapless: true,
+        crossfade: Duration::from_secs(settings.crossfade_seconds.into()),
+        ..Tuning::default()
+    }
+}
+
+/// The lock, whatever became of the thread that held it last.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
