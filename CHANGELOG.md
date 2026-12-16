@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-16
+
 ### Added
 
 - A gear beside the account button opens the settings.
@@ -3323,7 +3325,8 @@ The first release of Fuka, based on Sonora 0.54.0. Everything below 1.0.0 is Son
 Initial release: a native Spotify client with playback, an interactive queue, the saved library,
 search, album, playlist, artist and song pages, context menus and adaptive theming.
 
-[unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/SmolSame/fuka-music/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/SmolSame/fuka-music/releases/tag/v1.0.0
 [0.54.0]: https://github.com/sonorahq/sonora/compare/v0.53.0...v0.54.0
 [0.53.0]: https://github.com/sonorahq/sonora/compare/v0.52.0...v0.53.0
