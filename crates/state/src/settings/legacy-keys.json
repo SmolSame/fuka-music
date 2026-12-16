@@ -81,7 +81,6 @@
   "spotify_connect": "spotify.connect",
   "spotify_connect_name": "spotify.connect_name",
   "spotify_connect_custom_name": "spotify.connect_custom_name",
-  "sessions_official": "sessions.official",
   "sessions_server": "sessions.server",
   "discord_presence": "discord.presence",
   "discord_name": "discord.name",

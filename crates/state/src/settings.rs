@@ -747,10 +747,13 @@ struct Spotify {
 }
 
 /// The `[sessions]` table: sonora Sessions.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Sessions {
-    /// Whether Sonora Sessions go through the official server rather than `server`.
+    /// Whether Sonora Sessions go through the official server rather than `server`. It took a
+    /// new key when it came off by default, so settings copied from Sonora pick up the new
+    /// default.
+    #[serde(rename = "use_official")]
     official: bool,
     /// The WebSocket address of the Sonora Sessions server to use instead of the official one.
     server: String,
@@ -1126,15 +1129,6 @@ impl Default for Spotify {
             connect: true,
             connect_name: ConnectName::Both,
             connect_custom_name: String::new(),
-        }
-    }
-}
-
-impl Default for Sessions {
-    fn default() -> Self {
-        Self {
-            official: true,
-            server: String::new(),
         }
     }
 }

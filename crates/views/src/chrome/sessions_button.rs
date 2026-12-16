@@ -208,6 +208,9 @@ impl SessionsButton {
         let listening = self.listening.clone();
         let state = listening.read(cx);
         let Some(room) = state.room() else {
+            if !state.available(cx) {
+                return Vec::new();
+            }
             return vec![
                 MenuItem::new("session-start", t!("devices-session-start"))
                     .icon("icons/users-round-collaboration.svg")
@@ -268,14 +271,16 @@ impl Render for SessionsButton {
             true => self.connect_items(elsewhere.as_ref(), cx),
             false => Vec::new(),
         };
-        if !items.is_empty() {
+        let mut shared = Vec::new();
+        if connect && state.jams() {
+            shared.push(self.jam_item(cx));
+        }
+        shared.extend(self.members_item(window, cx));
+        shared.extend(self.session_items(cx));
+        if !items.is_empty() && !shared.is_empty() {
             items.push(MenuItem::separator("session-separator"));
         }
-        if connect && state.jams() {
-            items.push(self.jam_item(cx));
-        }
-        items.extend(self.members_item(window, cx));
-        items.extend(self.session_items(cx));
+        items.extend(shared);
         // an accent dot over the icon says a session or a Jam is under way, or that playback is on
         // another device
         let busy = together || state.jam().is_some_and(|_| connect) || elsewhere.is_some();

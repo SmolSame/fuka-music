@@ -130,6 +130,7 @@ toast-session-lost = Mất kết nối với Session
 toast-session-ended = Session đã kết thúc
 toast-session-left = Bạn đã rời Session
 toast-session-kicked = Chủ phòng đã xóa bạn khỏi Session
+toast-session-needs-server = Hãy đặt máy chủ Sessions trong phần cài đặt trước
 toast-sessions-server-saved = Đã lưu máy chủ Sessions
 toast-sessions-server-empty = Hãy nhập địa chỉ máy chủ của bạn trước
 toast-sessions-server-malformed = Đó không phải là địa chỉ máy chủ hợp lệ

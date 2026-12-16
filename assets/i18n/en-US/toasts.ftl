@@ -174,6 +174,7 @@ toast-session-lost = Lost the connection to the Session
 toast-session-ended = Session ended
 toast-session-left = You left the Session
 toast-session-kicked = The host removed you from the Session
+toast-session-needs-server = Set a Sessions server in the settings first
 toast-sessions-server-saved = Sessions server saved
 toast-sessions-server-empty = Type the address of your server first
 toast-sessions-server-malformed = That does not read as a server address

@@ -895,7 +895,7 @@ fn session(command: SessionCommand, cx: &mut App) -> Reply {
             });
             return Reply::Value(Value::Session(info));
         }
-        SessionCommand::Start if !listening.read(cx).available(cx) => {
+        SessionCommand::Start if !listening.read(cx).signed_in(cx) => {
             return Reply::Failed(Failure::SignedOut);
         }
         SessionCommand::Start => listening.update(cx, |listening, cx| listening.start(cx)),
