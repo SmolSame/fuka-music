@@ -27,6 +27,11 @@ Fuka is a personal fork of Sonora. On top of what Sonora does, it adds:
   export or a CSV from Exportify, and the songs are found on the service you are signed in to.
 - **Crossfade** of 1 to 10 seconds, at the end of a song and when you pick another one.
 - **New releases** of the artists you follow on YouTube Music.
+- **A mini player** that stays over every other window. Press `M`, or bind `fuka mini` to a key of
+  your desktop.
+- **An Android app** for YouTube Music, with downloads that play offline, a sleep timer, a sound
+  quality for Wi-Fi and one for mobile data, a home screen widget, and the same crossfade and
+  Spotify import.
 
 It leaves out Sonora's other services to stay small. Building with
 `--features other-services` brings Apple Music, Tidal, Deezer, SoundCloud, Subsonic, Jellyfin and
