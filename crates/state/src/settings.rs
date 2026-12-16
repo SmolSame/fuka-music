@@ -613,8 +613,10 @@ struct PlayerBar {
     /// Whether the player bar's right clock counts down what is left of the track instead of
     /// showing its length.
     time_left: bool,
-    /// Whether the seek bar draws as the app icon's sound wave rather than a plain line.
+    /// Whether the seek bar draws as water with a shark's fin rather than a plain line.
     wave: bool,
+    /// Whether that wave moves with the music.
+    wave_motion: bool,
 }
 
 /// The `[visualizer]` table: the visualizer.
@@ -1058,6 +1060,7 @@ impl Default for PlayerBar {
             transparent: true,
             time_left: false,
             wave: true,
+            wave_motion: true,
         }
     }
 }
@@ -2096,9 +2099,14 @@ impl AppSettings {
         self.values.player_bar.time_left
     }
 
-    /// Whether the seek bar draws as the app icon's sound wave.
+    /// Whether the seek bar draws as water with a shark's fin.
     pub fn player_bar_wave(&self) -> bool {
         self.values.player_bar.wave
+    }
+
+    /// Whether the wave of the seek bar moves with the music.
+    pub fn player_bar_wave_motion(&self) -> bool {
+        self.values.player_bar.wave_motion
     }
 
     /// Whether fullscreen paints the ambient background sampled from the cover.
@@ -3182,6 +3190,11 @@ impl AppSettings {
 
     pub fn set_player_bar_wave(&mut self, wave: bool, cx: &mut Context<Self>) {
         self.values.player_bar.wave = wave;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_player_bar_wave_motion(&mut self, moves: bool, cx: &mut Context<Self>) {
+        self.values.player_bar.wave_motion = moves;
         self.schedule_save(cx);
     }
 

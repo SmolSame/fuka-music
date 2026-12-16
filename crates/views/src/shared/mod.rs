@@ -56,6 +56,7 @@ pub(crate) mod trouble;
 pub(crate) mod unfold;
 pub(crate) mod visualizer;
 pub(crate) mod volume;
+pub(crate) mod wave;
 pub(crate) mod widevine;
 
 pub(crate) use ui::effects;

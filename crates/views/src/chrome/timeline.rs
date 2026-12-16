@@ -14,6 +14,7 @@ use ui::{Label, Scrubber, ScrubberState, clock, tabular};
 
 use crate::chrome::player_bar::LINE_DROP;
 use crate::shared::seek::{SeekTime, clock_ems, fraction, moved};
+use crate::shared::wave::WaveView;
 
 /// How thick the slim seek line draws at rest and wide open, as multiples of the usual track.
 const ISLAND_THIN: f32 = 0.6;
@@ -49,6 +50,8 @@ pub(crate) struct Timeline {
     playback: Entity<Playback>,
     settings: Entity<AppSettings>,
     seek: ScrubberState,
+    /// The wave the seek bar is drawn as, which moves on its own.
+    wave: Entity<WaveView>,
     /// Where a drag on the seek bar has the thumb, until it lets go and seeks there.
     pending: Option<f32>,
     /// Where the pointer rests over the seek bar, for the bubble.
@@ -99,8 +102,10 @@ impl Timeline {
         // a Session holding playback for a song this service lacks takes the seek bar with it
         let listening = Sonora::global(cx).listening.clone();
         cx.observe(&listening, |_, _, cx| cx.notify()).detach();
+        let wave = cx.new(|cx| WaveView::new(playback.clone(), cx));
         Self {
             playback,
+            wave,
             settings,
             seek: ScrubberState::new("seek"),
             pending: None,
@@ -291,24 +296,14 @@ impl Render for Timeline {
         let lift = self
             .low
             .then(|| theme.metrics.pad * (TRACK * thickness + THUMB * dot) / 2.);
-        let wave = self
-            .settings
-            .read(cx)
-            .player_bar_wave()
-            .then(|| playback.shown_track(cx))
-            .flatten()
-            .filter(|_| !streaming)
-            .map(|track| {
-                let pads = match self.spread {
-                    Some(spread) => WAVE_THIN + (WAVE_THICK - WAVE_THIN) * spread,
-                    None => WAVE,
-                };
-                let seed = track
-                    .id
-                    .as_ref()
-                    .map_or_else(|| track.name.clone(), ToString::to_string);
-                (SharedString::from(seed), theme.metrics.pad * pads)
-            });
+        let waves = self.settings.read(cx).player_bar_wave() && !streaming;
+        let wave = (waves && playback.has_shown_track(cx)).then(|| {
+            let pads = match self.spread {
+                Some(spread) => WAVE_THIN + (WAVE_THICK - WAVE_THIN) * spread,
+                None => WAVE,
+            };
+            theme.metrics.pad * pads
+        });
         // The slim line stands just under the title and artist, so its hit area reaches no
         // higher than the gap between them.
         let above = self.spread.map(|_| theme.metrics.pad * LINE_DROP);
@@ -361,7 +356,12 @@ impl Render for Timeline {
                         .when_some(bubble, |this, (at, text)| this.bubble(at, text))
                         .when_some(lift, |this, lift| this.lift(lift))
                         .when_some(above, |this, above| this.reach_above(above))
-                        .when_some(wave, |this, (seed, tall)| this.wave(seed, tall))
+                        .when_some(wave, |this, tall| {
+                            let (view, held) = (self.wave.clone(), self.pending.is_some());
+                            this.wave(tall).wave_through(move |wave, cx| {
+                                WaveView::place(&view, wave, held, cx)
+                            })
+                        })
                         .on_move(cx.listener(|this, fraction: &f32, _, cx| {
                             this.pending = Some(*fraction);
                             cx.notify();

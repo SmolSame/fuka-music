@@ -7,6 +7,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- The seek bar is a line of water with a shark's fin swimming where the song is. The waves behind the fin rise with the music, and the fin bobs on them. It all stands still while the song is paused or the window is hidden. Settings → Appearance → Player bar turns the motion or the water off.
+- The playback keys work in the mini player on Windows: Space, the arrow keys, and `M` to close it.
+
+### Changed
+
+- The left and right arrow keys seek on pages with a song list too. Up and down set the volume there until you pick a song, then they walk the list, and Escape gives them back to the volume.
+
+### Fixed
+
+- The up and down arrow keys change the volume again. They did nothing on any page.
+- The mini player on Windows no longer shows a faint rectangle around its round corners.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

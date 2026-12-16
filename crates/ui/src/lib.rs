@@ -9,6 +9,7 @@ mod deck;
 mod drag;
 mod dropdown;
 mod filters;
+mod fin_sea;
 mod fin_wave;
 mod flight;
 mod form;
@@ -92,6 +93,7 @@ pub use dropdown::Dropdown;
 pub use filters::{
     Filter, FilterChange, FlagAxis, RangeAxis, RangeScrubber, RangeState, SortAxis, Unit,
 };
+pub use fin_sea::{FinSea, Surge};
 pub use fin_wave::FinWave;
 pub use flight::{Flight, Zoom};
 pub use form::{FORM_CONTEXT, Field, Form, NextField, PreviousField, Submit, step_focus};

@@ -1,4 +1,4 @@
-use crate::fin_wave::FinWave;
+use crate::fin_sea::FinSea;
 use crate::metrics::Text;
 use crate::theme::ActiveTheme as _;
 use std::cell::Cell;
@@ -6,9 +6,9 @@ use std::rc::Rc;
 
 use gpui::prelude::*;
 use gpui::{
-    App, Bounds, Div, DragMoveEvent, ElementId, Empty, Hsla, MouseButton, MouseDownEvent,
-    MouseUpEvent, Pixels, Point, Render, SharedString, Stateful, StyleRefinement, Window, canvas,
-    div, px, relative,
+    AnyElement, App, Bounds, Div, DragMoveEvent, ElementId, Empty, Hsla, MouseButton,
+    MouseDownEvent, MouseUpEvent, Pixels, Point, Render, SharedString, Stateful, StyleRefinement,
+    Window, canvas, div, px, relative,
 };
 
 const TRACK: f32 = 0.5;
@@ -19,10 +19,14 @@ const BUBBLE: f32 = 7.;
 const LIFT: Pixels = px(12.);
 /// How far one screen reader step moves the slider, as a share of its length.
 const STEP: f32 = 0.05;
-/// How much stronger the bars of a wave draw that are still to come than a plain track does.
+/// How much stronger the water still to come draws than a plain track does.
 const WAVE_REST: f32 = 1.4;
+/// How much room a wave gets over the fin's height, which leans and swells out of it.
+const WAVE_ROOM: f32 = 1.5;
 
 type Slide = Box<dyn Fn(&f32, &mut Window, &mut App) + 'static>;
+/// Takes the wave a scrubber would draw and answers what stands there instead.
+type DrawWave = Box<dyn FnOnce(FinSea, &mut App) -> AnyElement + 'static>;
 type Release = Box<dyn Fn(&MouseUpEvent, &mut Window, &mut App) + 'static>;
 
 fn track(pad: Pixels) -> Pixels {
@@ -118,9 +122,10 @@ pub struct Scrubber {
     /// How far the hit area of a horizontal scrubber reaches over the middle of its line, when
     /// not half its height.
     above: Option<Pixels>,
-    /// Draws the line as the app icon's wave with the fin for a thumb: what seeds its bars and
-    /// how tall the fin stands.
-    wave: Option<(SharedString, Pixels)>,
+    /// Draws the line as water with a shark's fin for a thumb, this tall.
+    wave: Option<Pixels>,
+    /// What draws the wave in place of the scrubber.
+    draw_wave: Option<DrawWave>,
     on_move: Option<Slide>,
     on_release: Option<Release>,
 }
@@ -146,6 +151,7 @@ impl Scrubber {
             thumb_scale: 1.,
             above: None,
             wave: None,
+            draw_wave: None,
             on_move: None,
             on_release: None,
         }
@@ -174,10 +180,19 @@ impl Scrubber {
         self
     }
 
-    /// Draws a horizontal scrubber as the app icon's sound wave, seeded by what it runs through,
-    /// with the fin `tall` standing where the thumb would. It is pressed and dragged the same.
-    pub fn wave(mut self, seed: impl Into<SharedString>, tall: Pixels) -> Self {
-        self.wave = Some((seed.into(), tall));
+    /// Draws a horizontal scrubber as water with a shark's fin `tall` high where the thumb would
+    /// be. It is pressed and dragged the same.
+    pub fn wave(mut self, tall: Pixels) -> Self {
+        self.wave = Some(tall);
+        self
+    }
+
+    /// Hands the wave to `draw`, for an owner with a view of its own that keeps it moving.
+    pub fn wave_through(
+        mut self,
+        draw: impl FnOnce(FinSea, &mut App) -> AnyElement + 'static,
+    ) -> Self {
+        self.draw_wave = Some(Box::new(draw));
         self
     }
 
@@ -293,6 +308,7 @@ impl RenderOnce for Scrubber {
             thumb_scale,
             above,
             wave,
+            draw_wave,
             on_move,
             on_release,
         } = self;
@@ -364,23 +380,23 @@ impl RenderOnce for Scrubber {
             false => Pixels::ZERO,
         };
 
-        let wave = wave.filter(|_| !vertical).map(|(seed, tall)| {
-            // the bars stand apart, so they need more ink than the thin line they replace
+        let wave = wave.filter(|_| !vertical);
+        let room = wave.map(|tall| tall * WAVE_ROOM);
+        let wave = wave.map(|tall| {
+            // the line of water is thinner than the track, so it needs more ink
             let rest = empty.opacity(WAVE_REST);
-            let wave = FinWave::new(seed)
-                .tall(tall)
-                .colors(filled, rest)
-                .ranges(ranges.clone());
+            let wave = FinSea::new(tall, filled, rest).ranges(ranges.clone());
             match enabled {
                 true => wave.fin(fraction, inset),
                 false => wave,
             }
         });
         let waving = wave.is_some();
-        let tall = match &wave {
-            Some(_) => reach.max(line),
-            None => line,
-        };
+        let wave = wave.map(|wave| match draw_wave {
+            Some(draw) => draw(wave, cx),
+            None => wave.into_any_element(),
+        });
+        let tall = room.map_or(line, |room| reach.max(line).max(room));
         let ranges: Vec<_> = ranges
             .into_iter()
             .flat_map(|(start, end, color)| {

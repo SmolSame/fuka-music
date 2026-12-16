@@ -39,6 +39,7 @@ use crate::shared::visualizer::{SpectrumLook, SpectrumView, VisualizerDrive};
 use crate::shared::volume::{
     RisingVolume, VOLUME_BUBBLE_LIFT, VOLUME_RISE, VolumeHost, rising_volume, volume_slider,
 };
+use crate::shared::wave::WaveView;
 use crate::shared::{self, ambient};
 use crate::shells::Shell;
 use ui::{VeilEdge, VeilRamp, veil};
@@ -159,6 +160,8 @@ pub struct FullscreenView {
     rest: Option<Task<()>>,
     focus: FocusHandle,
     visualizer: VisualizerDrive,
+    /// The wave the seek bar is drawn as, which moves on its own.
+    wave: Entity<WaveView>,
     /// The view the spectrum is drawn through, which the levels moving redraw alone.
     spectrum: Entity<SpectrumView>,
     root_bounds: Rc<Cell<Bounds<Pixels>>>,
@@ -273,6 +276,7 @@ impl FullscreenView {
         // has to hear when it comes or goes.
         cx.subscribe(&aside, |_, _, _: &PerchMoved, cx| cx.notify())
             .detach();
+        let wave = cx.new(|cx| WaveView::new(playback.clone(), cx));
         let visualizer = VisualizerDrive::default();
         let spectrum = cx.new(|_| SpectrumView::new(visualizer.clone()));
         visualizer.draw_through(spectrum.entity_id());
@@ -281,6 +285,7 @@ impl FullscreenView {
 
         Self {
             playback,
+            wave,
             cover,
             settings,
             aside,
@@ -1134,20 +1139,8 @@ impl FullscreenView {
             .filter(|_| !streaming)
             .map(|at| (at, clock(total.mul_f32(at))));
 
-        let wave = self
-            .settings
-            .read(cx)
-            .player_bar_wave()
-            .then(|| self.playback.read(cx).shown_track(cx))
-            .flatten()
-            .filter(|_| !streaming)
-            .map(|track| {
-                let seed = track
-                    .id
-                    .as_ref()
-                    .map_or_else(|| track.name.clone(), ToString::to_string);
-                (SharedString::from(seed), theme.metrics.pad * WAVE)
-            });
+        let waves = self.settings.read(cx).player_bar_wave() && !streaming;
+        let wave = (waves && playback.has_shown_track(cx)).then(|| theme.metrics.pad * WAVE);
 
         let label = move |id: &'static str, value: SharedString, align_end: bool| {
             Label::new(value)
@@ -1182,7 +1175,12 @@ impl FullscreenView {
                         )
                         .enabled(seekable)
                         .when_some(bubble, |this, (at, text)| this.bubble(at, text))
-                        .when_some(wave, |this, (seed, tall)| this.wave(seed, tall))
+                        .when_some(wave, |this, tall| {
+                            let (view, held) = (self.wave.clone(), self.pending.is_some());
+                            this.wave(tall).wave_through(move |wave, cx| {
+                                WaveView::place(&view, wave, held, cx)
+                            })
+                        })
                         .on_move(cx.listener(|this, fraction: &f32, _, cx| {
                             this.pending = Some(*fraction);
                             cx.notify();

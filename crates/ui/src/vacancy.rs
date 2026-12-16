@@ -118,7 +118,7 @@ impl RenderOnce for Vacancy {
                             .bar(px(3.))
                             .gap(glyph * WAVE_GAP)
                             .fade(0.4)
-                            .colors(theme.progress_bar, theme.progress_bar.opacity(WAVE)),
+                            .color(theme.progress_bar.opacity(WAVE)),
                     )
                 });
                 this.child(

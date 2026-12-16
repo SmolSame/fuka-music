@@ -288,7 +288,7 @@ impl LoginView {
                                 .gap(WAVE_GAP)
                                 .fade(0.35)
                                 .time(time)
-                                .colors(theme.progress_bar, theme.progress_bar.opacity(0.6)),
+                                .color(theme.progress_bar.opacity(0.6)),
                         ),
                     )
                     .child(img(APP_ICON).size(ICON)),

@@ -23,6 +23,7 @@ impl SettingsView {
             Slot::PlayerBarIslandPage,
             Slot::PlayerBarTransparent,
             Slot::PlayerBarWave,
+            Slot::PlayerBarWaveMotion,
             Slot::PlayerBarTimeLeft,
         ])]
     }
@@ -84,6 +85,25 @@ impl SettingsView {
                 this.settings
                     .update(cx, |settings, cx| settings.set_player_bar_wave(!on, cx));
             })),
+        )
+        .into_any_element()
+    }
+
+    pub(super) fn player_bar_wave_motion_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let settings = self.settings.read(cx);
+        let (waves, on) = (
+            settings.player_bar_wave(),
+            settings.player_bar_wave_motion(),
+        );
+        Row::switch(
+            told("settings-player-bar-wave-motion"),
+            Switch::new("player-bar-wave-motion", on)
+                .disabled(!waves)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings.update(cx, |settings, cx| {
+                        settings.set_player_bar_wave_motion(!on, cx)
+                    });
+                })),
         )
         .into_any_element()
     }

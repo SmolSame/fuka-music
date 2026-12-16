@@ -61,6 +61,9 @@ struct State {
     drawn_by: Option<EntityId>,
     /// How far the spectrum has come into view, from 0 hidden to 1 at full height.
     presence: SpringState,
+    /// How many ticks a step takes in a drive that redraws on each of them. `None` for one that
+    /// steps on every tick and redraws as the levels move.
+    frames: Option<u32>,
 }
 
 /// Eases the analyzer levels at most 120 times a second and redraws only when they move.
@@ -71,6 +74,18 @@ pub struct VisualizerDrive {
 }
 
 impl VisualizerDrive {
+    /// A drive that steps on every `frames`th tick of 120 a second, and redraws on each while
+    /// playing even when no level moved, for a drawing with a motion of its own. It steps half as
+    /// often while the listener is in another window.
+    pub fn restless(frames: u32) -> Self {
+        Self {
+            state: Rc::new(RefCell::new(State {
+                frames: Some(frames),
+                ..State::default()
+            })),
+        }
+    }
+
     /// The levels to draw, scaled by how far the spectrum has come into view.
     pub fn levels(&self) -> Levels {
         let state = self.state.borrow();
@@ -231,6 +246,7 @@ impl VisualizerDrive {
             }
             let redraw = left
                 || right
+                || (state.frames.is_some() && state.playing)
                 || state.presence != before
                 || state
                     .drawn
@@ -258,7 +274,12 @@ impl VisualizerDrive {
         }
         let weak = Rc::downgrade(&self.state);
         let handle = window.window_handle();
-        let timer = super::animation::next(1, cx);
+        let frames = match self.state.borrow().frames {
+            Some(frames) if window.is_window_active() => frames,
+            Some(frames) => frames * 2,
+            None => 1,
+        };
+        let timer = super::animation::next(frames, cx);
         self.state.borrow_mut().pacing = Some(cx.spawn(async move |cx| {
             timer.await;
             let Some(state) = weak.upgrade() else {
