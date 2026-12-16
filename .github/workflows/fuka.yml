@@ -147,6 +147,14 @@ jobs:
           echo "NUMBER=$number" >> "$GITHUB_ENV"
       - run: rustup toolchain install
       - run: cargo build --release --locked --package sonora
+      # a computer without the Visual C++ runtime could not start it otherwise
+      - name: check that the app brings its own runtime
+        shell: bash
+        run: |
+          if grep -aqi 'vcruntime140' target/release/fuka.exe; then
+            echo "::error::fuka.exe needs VCRUNTIME140.dll"
+            exit 1
+          fi
       - run: choco install innosetup --yes --no-progress
 
       - name: build the installer

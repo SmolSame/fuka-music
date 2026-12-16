@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows starts Fuka without the Visual C++ runtime installed.
+
 ## [1.0.0] - 2026-12-16
 
 The first release of Fuka, based on Sonora 0.54.0. Everything below 1.0.0 is Sonora's own history.
