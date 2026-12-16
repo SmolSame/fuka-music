@@ -14,6 +14,7 @@ use gpui::{
     Pixels, Point, Render, ScrollHandle, SharedString, svg,
 };
 use gpui::{Window, div, px};
+use i18n::t;
 use music::{ItemId, Shape, Track};
 use router::{Destination, Navigation, NavigationEvent, navigate};
 use state::{
@@ -38,6 +39,8 @@ const HINT_HEIGHT: Pixels = px(42.);
 const VACANCY_HEIGHT: Pixels = px(88.);
 /// How far the pin mark on a library row falls back from the accent.
 const PIN_MARK: f32 = 0.7;
+/// How large the app's mark stands over the rows, in heights of a button.
+const MARK: f32 = 1.1;
 /// The space between two pinned entries, the same as the `gap_1` between the rows above them.
 const ROW_GAP: Pixels = px(4.);
 /// The rail's side padding in rem.
@@ -352,6 +355,43 @@ impl SidebarLeft {
             rows.push(self.gap(cx));
         }
         rows
+    }
+
+    /// The app's own mark and name over the rows, where it stays while they scroll. The rail has
+    /// room for the mark alone.
+    fn brand(&self, cx: &App) -> gpui::Stateful<gpui::Div> {
+        let theme = cx.theme();
+        let rail = self.folded();
+
+        div()
+            .id("sidebar-brand")
+            .role(Role::Image)
+            .aria_label(t!("common-sonora"))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_2()
+            .overflow_hidden()
+            .pt(theme.metrics.pad)
+            .when(rail, |brand| brand.justify_center())
+            .when(!rail, |brand| brand.pl(ROW_INSET).pr_3())
+            .child(
+                svg()
+                    .path(icons::path("icons/fuka.svg"))
+                    .size(theme.metrics.control * MARK)
+                    .flex_none()
+                    .text_color(theme.primary),
+            )
+            .when(!rail, |brand| {
+                brand.child(
+                    div()
+                        .text_size(theme.text(Text::Title))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(theme.foreground)
+                        .whitespace_nowrap()
+                        .child(t!("common-sonora")),
+                )
+            })
     }
 
     /// A heading over a group of entries, set like a settings group's heading. It starts where
@@ -936,6 +976,7 @@ impl Render for SidebarLeft {
                     .top_0()
                     .bottom_0()
             })
+            .child(self.brand(cx).opacity(opacity))
             .child(
                 div()
                     .relative()

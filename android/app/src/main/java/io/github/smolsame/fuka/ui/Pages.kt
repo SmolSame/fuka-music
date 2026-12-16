@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,6 +47,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,7 +111,17 @@ fun HomePage(padding: PaddingValues) {
     val playing = playingId()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item {
-            PageTitle(stringResource(R.string.home)) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = EDGE, end = 8.dp, top = 20.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Mark(Modifier.size(36.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    stringResource(R.string.app_name),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
+                )
                 GlyphButton(R.drawable.ic_settings, stringResource(R.string.settings)) { actions.go(Place.Settings) }
             }
         }

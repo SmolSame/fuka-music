@@ -688,7 +688,7 @@ fn app_icon(size: Pixels, radius: Pixels, share: f32) -> AnyElement {
         .bg(rgb(APP_ICON))
         .child(
             svg()
-                .path(icons::path("icons/sonora.svg"))
+                .path(icons::path("icons/fuka.svg"))
                 .size(size * share)
                 .text_color(rgb(APP_MARK)),
         )
