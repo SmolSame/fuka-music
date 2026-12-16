@@ -31,6 +31,8 @@ const PRELOAD_BEFORE_END: Duration = Duration::from_secs(10);
 const FAILURE_LIMIT: u32 = 3;
 /// How far into a song Previous starts it over instead of going back.
 const RESTART_AFTER: Duration = Duration::from_secs(5);
+/// How often the place in the song is saved while it plays, in case the app is killed.
+const KEEP_EVERY: Duration = Duration::from_secs(15);
 /// How long the lyrics sources together may take.
 const LYRICS_PATIENCE: Duration = Duration::from_secs(8);
 /// The provider the saved queue and the lyrics lookups name.
@@ -100,6 +102,7 @@ struct State {
     radio: Option<(TrackId, Option<String>)>,
     asking_radio: bool,
     liked: HashSet<TrackId>,
+    kept_at: Instant,
 }
 
 /// What is kept between runs.
@@ -207,6 +210,7 @@ impl Core {
                 radio: None,
                 asking_radio: false,
                 liked: HashSet::new(),
+                kept_at: Instant::now(),
             }),
         });
         inner.runtime.spawn(watch_tokens(Arc::downgrade(&inner)));
@@ -472,8 +476,9 @@ impl Core {
         music::potoken::set_warm(false);
     }
 
-    /// The cover `url` at no more than it takes to cover `edge` pixels.
+    /// The cover `url` at what it takes to cover `edge` pixels, whatever size it was listed at.
     pub fn cover_at(&self, url: String, edge: u32) -> String {
+        let url = YouTubeProvider::enlarged(&url, edge);
         YouTubeProvider::thumbnail_at(&url, edge).unwrap_or(url)
     }
 }
@@ -1014,7 +1019,8 @@ impl Inner {
 
     /// Saves the queue and the settings for the next run.
     fn keep(&self) {
-        let state = self.state();
+        let mut state = self.state();
+        state.kept_at = Instant::now();
         let kept = Kept {
             settings: state.settings,
             shuffle: state.order.shuffle(),
@@ -1135,6 +1141,10 @@ impl Inner {
                     && length.saturating_sub(at) <= lead
                 {
                     self.line_up(&mut state, true);
+                }
+                if state.kept_at.elapsed() >= KEEP_EVERY {
+                    drop(state);
+                    self.keep();
                 }
                 return;
             }

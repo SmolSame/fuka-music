@@ -252,7 +252,7 @@ pub fn thumbnail_at(url: &str, edge: u32) -> Option<String> {
 /// Rewrites the `=w<width>-h<height>` options of a googleusercontent url so its longer edge is
 /// at least `edge`, keeping the aspect and every other option. Any other url, or one already
 /// that large, comes back unchanged.
-fn resized(url: &str, edge: u32) -> String {
+pub fn resized(url: &str, edge: u32) -> String {
     let Some((base, options)) = url.rsplit_once('=') else {
         return url.to_owned();
     };

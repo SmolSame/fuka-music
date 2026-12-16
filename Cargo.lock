@@ -4779,6 +4779,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mobile-bindgen"
+version = "0.54.0"
+dependencies = [
+ "uniffi",
+]
+
+[[package]]
 name = "moka"
 version = "0.12.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"

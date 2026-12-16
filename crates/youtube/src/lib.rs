@@ -125,6 +125,12 @@ impl YouTubeProvider {
         wire::thumbnail_at(cover, edge)
     }
 
+    /// The same cover with its longer edge at least `edge` pixels, for a screen that draws a list's
+    /// small cover large. A url Google's image server did not hand out comes back unchanged.
+    pub fn enlarged(cover: &str, edge: u32) -> String {
+        wire::resized(cover, edge)
+    }
+
     pub fn new() -> Self {
         let account = credentials::dir("youtube");
         let cache = credentials::root().join("youtube");

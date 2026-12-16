@@ -42,6 +42,17 @@ The script builds Fuka and installs it under `~/.local`, with its launcher and i
 The crates keep Sonora's names, so its updates can still be merged. Signing in to YouTube Music needs
 `webkit2gtk-4.1`.
 
+### Android
+
+The Android app plays YouTube Music on Android 10 and later, with the same engine, crossfade and
+queue as the desktop app. Building it takes a JDK, the Android SDK with an NDK, and clang:
+
+```sh
+export ANDROID_HOME=~/Android/Sdk
+./android/build-core.sh
+cd android && ./gradlew assembleRelease
+```
+
 ### Windows
 
 ```powershell

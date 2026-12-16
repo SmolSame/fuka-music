@@ -8,10 +8,6 @@ license.workspace = true
 crate-type = ["cdylib", "lib"]
 name = "fuka_mobile"
 
-[[bin]]
-name = "uniffi-bindgen"
-path = "src/bindgen.rs"
-
 [dependencies]
 anyhow.workspace = true
 log.workspace = true
@@ -25,7 +21,7 @@ serde_json.workspace = true
 sound.workspace = true
 thiserror = "2"
 tokio.workspace = true
-uniffi = { version = "0.33", features = ["cli"] }
+uniffi = "0.33"
 youtube.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]

@@ -11,7 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Crossfade under Settings → Playback fades the end of one song into the start of the next, and into a song you pick while one plays, for 1 to 10 seconds. It pauses while you are in a Session.
 - Bring a Spotify playlist or album over to your streaming account with From Spotify… in the dialog that creates a playlist: paste a link to a public one, or pick Spotify's data export or a CSV from Exportify for private playlists and Liked Songs. No Spotify account is needed.
-
+- An Android app for YouTube Music, with lyrics, crossfade, background playback and the same queue as the desktop.
 - The app is now called Fuka, with a new icon. It copies your settings and sign-ins from Sonora the first time it starts.
 
 ### Changed
