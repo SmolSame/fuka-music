@@ -23,7 +23,9 @@ use discord_rich_presence::DiscordIpcClient as Client;
 #[cfg(unix)]
 use socket::Socket as Client;
 
-const APPLICATION_ID: &str = "1547350467904806923";
+/// The Discord application the status is published under. Fuka has none of its own yet, and
+/// `None` turns the status off and hides its settings.
+const APPLICATION_ID: Option<&str> = None;
 const RETRY_DELAY: Duration = Duration::from_secs(3);
 /// The longest wait between connection attempts while Discord is closed.
 const RETRY_CAP: Duration = Duration::from_secs(30);
@@ -53,6 +55,11 @@ struct Attached {
 }
 
 impl Global for Attached {}
+
+/// Whether there is an application to publish the status under.
+pub(crate) fn offered() -> bool {
+    APPLICATION_ID.is_some()
+}
 
 pub(crate) fn attach(
     playback: Entity<Playback>,
@@ -629,7 +636,10 @@ enum Failure {
 }
 
 async fn run(mut receiver: watch::Receiver<Shown>) {
-    let mut client = Client::new(APPLICATION_ID);
+    let Some(application) = APPLICATION_ID else {
+        return;
+    };
+    let mut client = Client::new(application);
     let mut shown = Shown::Off;
     let mut reported: Option<String> = None;
     let mut retry = RETRY_DELAY;

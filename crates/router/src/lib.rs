@@ -371,7 +371,7 @@ impl SettingsTab {
                 SettingsPage::Sound,
                 SettingsPage::Storage,
             ],
-            Self::Integrations => &[SettingsPage::Discord, SettingsPage::Scrobbling],
+            Self::Integrations => &[SettingsPage::Scrobbling, SettingsPage::Discord],
             Self::Keybinds => &[SettingsPage::Keybinds],
         }
     }

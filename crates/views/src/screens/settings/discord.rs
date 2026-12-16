@@ -17,6 +17,9 @@ impl SettingsView {
     /// shapes a status nobody sees. The address row stands only while the official server is off.
     pub(super) fn discord_groups(&self, cx: &App) -> Vec<Group> {
         let settings = self.settings.read(cx);
+        if !settings.discord_offered() {
+            return Vec::new();
+        }
         let on = settings.discord_presence();
         let upload = on && settings.discord_upload_covers();
         let own = upload && !settings.discord_cover_official();

@@ -1665,9 +1665,14 @@ impl AppSettings {
         &self.values.sessions.server
     }
 
+    /// Whether the Discord status can be offered at all, which takes an application of our own.
+    pub fn discord_offered(&self) -> bool {
+        crate::discord::offered()
+    }
+
     /// Whether the playing track is published to a local Discord client.
     pub fn discord_presence(&self) -> bool {
-        self.values.discord.presence
+        self.discord_offered() && self.values.discord.presence
     }
 
     /// What the Discord status names itself after "listening to".

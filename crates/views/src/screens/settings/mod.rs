@@ -1642,6 +1642,11 @@ impl SettingsView {
             Some(_) => vec![self.page],
             None => self.page.tab().sections().to_vec(),
         };
+        let discord = self.settings.read(cx).discord_offered();
+        let pages = pages
+            .into_iter()
+            .filter(|page| discord || *page != SettingsPage::Discord)
+            .collect::<Vec<_>>();
         let parts = pages
             .iter()
             .map(|page| self.part(*page, cx))
