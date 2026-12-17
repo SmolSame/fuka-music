@@ -190,6 +190,12 @@ impl Workspace {
             .update(cx, |panel, cx| panel.show(tab, cx));
     }
 
+    /// Has the right sidebar stand beside the song playing, with its tabs in sight.
+    pub fn stage(&self, on: bool, cx: &mut Context<Self>) {
+        self.sidebar_right
+            .update(cx, |panel, cx| panel.stage(on, cx));
+    }
+
     /// Opens the right sidebar on `tab` without closing it when it already shows there.
     pub fn reveal_side(&self, tab: SideTab, cx: &mut Context<Self>) {
         self.sidebar_right

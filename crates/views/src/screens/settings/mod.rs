@@ -115,6 +115,7 @@ enum Slot {
     PlayerBarTransparent,
     PlayerBarWave,
     PlayerBarWaveMotion,
+    PlayerBarWaveColor,
     PlayerBarTimeLeft,
     FullscreenControlsAutohide,
     OsFullscreen,
@@ -1118,6 +1119,10 @@ impl SettingsView {
                 t!("settings-player-bar-wave-motion"),
                 t!("settings-player-bar-wave-motion-detail"),
             ),
+            Slot::PlayerBarWaveColor => (
+                t!("settings-player-bar-wave-color"),
+                t!("settings-player-bar-wave-color-detail"),
+            ),
             Slot::PlayerBarTimeLeft => (
                 t!("settings-player-bar-time-left"),
                 t!("settings-player-bar-time-left-detail"),
@@ -1419,6 +1424,7 @@ impl SettingsView {
             Slot::PlayerBarTransparent => self.player_bar_transparent_row(cx),
             Slot::PlayerBarWave => self.player_bar_wave_row(cx),
             Slot::PlayerBarWaveMotion => self.player_bar_wave_motion_row(cx),
+            Slot::PlayerBarWaveColor => self.player_bar_wave_color_row(cx),
             Slot::PlayerBarTimeLeft => self.player_bar_time_left_row(cx),
             Slot::VisualizerScreens => self.visualizer_screens_row(cx),
             Slot::VisualizerAbsolute => self.visualizer_absolute_row(cx),

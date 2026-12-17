@@ -407,6 +407,9 @@ pub enum Destination {
     Settings(SettingsPage),
     /// The equalizer's own settings page, opened from Sound.
     Equalizer,
+    /// The song playing as a page between the sidebars, with its cover large.
+    NowPlaying,
+    /// The song playing over the whole window.
     Fullscreen,
     /// The page that arranges the title bar, the sidebar and the player bar. The bars stand
     /// ready to take and give up items for as long as it shows.
@@ -466,6 +469,7 @@ impl Destination {
             Destination::Search
                 | Destination::Settings(_)
                 | Destination::Equalizer
+                | Destination::NowPlaying
                 | Destination::Fullscreen
                 | Destination::Customize
         )
@@ -497,6 +501,14 @@ pub fn replace(destination: Destination, cx: &mut App) {
 
 pub fn back(cx: &mut App) {
     trail(cx).update(cx, |navigation, cx| navigation.back(cx));
+}
+
+/// Opens the page of the song playing, or leaves it when it is the page on show.
+pub fn toggle_now_playing(cx: &mut App) {
+    match trail(cx).read(cx).current() {
+        Destination::NowPlaying => back(cx),
+        _ => navigate(Destination::NowPlaying, cx),
+    }
 }
 
 pub fn forward(cx: &mut App) {

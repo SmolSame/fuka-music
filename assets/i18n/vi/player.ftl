@@ -10,6 +10,13 @@ queue-reset = Đặt lại
 queue-clear = Xóa
 queue-added-by = Do { $name } thêm
 queue-empty = Hàng đợi của bạn đang trống
+now-playing-page = Đang phát
+now-playing-close = Về trang trước
+now-playing-more = Tùy chọn cho bài này
+queue-playing-from = Phát từ
+queue-autoplay = Tự phát
+queue-clear-all = Xóa hàng đợi
+queue-left = Còn { $count } bài · { $time }
 queue-similar = Bài hát tương tự
 queue-radio = Tự động phát bài hát tương tự
 queue-recommended = Đề xuất bởi phát ngẫu nhiên thông minh
@@ -157,6 +164,7 @@ comments-age-years = { $count ->
 
 # lyrics
 lyrics-title = Lời bài hát
+lyrics-tab = Lời
 lyrics-idle = Phát một bài hát để xem lời
 lyrics-loading = Đang tìm lời bài hát…
 lyrics-missing = Rất tiếc, không tìm thấy lời bài hát!

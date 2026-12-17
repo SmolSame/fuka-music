@@ -48,6 +48,8 @@ struct PanelFrame {
     /// Whether the panel stands in the workspace with its title, rather than in the fullscreen
     /// player.
     titled: bool,
+    /// Whether tabs over the panel name it, so it has no title of its own.
+    tabbed: bool,
     /// How far above the panel's bottom its scrollbar ends, clear of the fullscreen corner.
     bar_clearance: Pixels,
     /// Whether the panel is drawn anywhere. A hidden one leaves what it shows alone, and draws
@@ -119,6 +121,11 @@ impl Aside {
         self.reframe(cx, |frame, _| frame.set_bar_clearance(clearance));
     }
 
+    /// Leaves the panels' names to tabs that stand over them.
+    pub(crate) fn set_tabbed(&mut self, tabbed: bool, cx: &mut Context<Self>) {
+        self.reframe(cx, |frame, _| frame.set_tabbed(tabbed));
+    }
+
     /// Whether a track menu is open over the panel, which keeps the fullscreen chrome awake.
     pub(crate) fn menu_open(&self, cx: &App) -> bool {
         self.queue.read(cx).menu_open()
@@ -187,6 +194,7 @@ impl PanelFrame {
     fn new(titled: bool, visible: bool) -> Self {
         Self {
             titled,
+            tabbed: false,
             bar_clearance: Pixels::ZERO,
             visible,
             remeasure: Rc::default(),
@@ -211,6 +219,11 @@ impl PanelFrame {
         if self.visible {
             cx.notify();
         }
+    }
+
+    /// Leaves the panel's name to tabs over it, and answers whether that changed.
+    fn set_tabbed(&mut self, tabbed: bool) -> bool {
+        std::mem::replace(&mut self.tabbed, tabbed) != tabbed
     }
 
     /// Ends the panel's scrollbar `clearance` above its bottom, and answers whether that moved it.

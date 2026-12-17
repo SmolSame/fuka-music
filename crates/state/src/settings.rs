@@ -617,6 +617,8 @@ struct PlayerBar {
     wave: bool,
     /// Whether that wave moves with the music.
     wave_motion: bool,
+    /// Whether that wave takes its colour from the cover.
+    wave_color: bool,
 }
 
 /// The `[visualizer]` table: the visualizer.
@@ -1061,6 +1063,7 @@ impl Default for PlayerBar {
             time_left: false,
             wave: true,
             wave_motion: true,
+            wave_color: true,
         }
     }
 }
@@ -2109,6 +2112,11 @@ impl AppSettings {
         self.values.player_bar.wave_motion
     }
 
+    /// Whether the wave of the seek bar takes its colour from the cover.
+    pub fn player_bar_wave_color(&self) -> bool {
+        self.values.player_bar.wave_color
+    }
+
     /// Whether fullscreen paints the ambient background sampled from the cover.
     pub fn ambient(&self) -> bool {
         self.values.appearance.ambient
@@ -2223,6 +2231,7 @@ impl AppSettings {
             blur_window: self.blur_window(),
             tint: None,
             tint_secondary: None,
+            wash: None,
         }
     }
 
@@ -3195,6 +3204,11 @@ impl AppSettings {
 
     pub fn set_player_bar_wave_motion(&mut self, moves: bool, cx: &mut Context<Self>) {
         self.values.player_bar.wave_motion = moves;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_player_bar_wave_color(&mut self, dyed: bool, cx: &mut Context<Self>) {
+        self.values.player_bar.wave_color = dyed;
         self.schedule_save(cx);
     }
 

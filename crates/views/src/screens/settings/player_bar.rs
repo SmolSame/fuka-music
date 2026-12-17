@@ -24,6 +24,7 @@ impl SettingsView {
             Slot::PlayerBarTransparent,
             Slot::PlayerBarWave,
             Slot::PlayerBarWaveMotion,
+            Slot::PlayerBarWaveColor,
             Slot::PlayerBarTimeLeft,
         ])]
     }
@@ -102,6 +103,22 @@ impl SettingsView {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.settings.update(cx, |settings, cx| {
                         settings.set_player_bar_wave_motion(!on, cx)
+                    });
+                })),
+        )
+        .into_any_element()
+    }
+
+    pub(super) fn player_bar_wave_color_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let settings = self.settings.read(cx);
+        let (waves, on) = (settings.player_bar_wave(), settings.player_bar_wave_color());
+        Row::switch(
+            told("settings-player-bar-wave-color"),
+            Switch::new("player-bar-wave-color", on)
+                .disabled(!waves)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings.update(cx, |settings, cx| {
+                        settings.set_player_bar_wave_color(!on, cx)
                     });
                 })),
         )

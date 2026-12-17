@@ -267,13 +267,14 @@ fn change_font_size(
 ) {
     let settings = Sonora::global(cx).settings.clone();
     settings.update(cx, change);
-    let (tint, tint_secondary) = (cx.theme().tint, cx.theme().tint_secondary);
+    let theme = *cx.theme();
     let (look, overrides) = {
         let settings = settings.read(cx);
         (
             Look {
-                tint,
-                tint_secondary,
+                tint: theme.tint,
+                tint_secondary: theme.tint_secondary,
+                wash: theme.wash,
                 ..settings.look()
             },
             settings.theme_overrides(),

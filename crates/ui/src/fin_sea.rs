@@ -36,6 +36,14 @@ const BOB_PACE: f32 = 2.5;
 const KICK: f32 = 0.3;
 /// How far the fin tips forward and back as it goes, in radians.
 const TIP: f32 = 0.16;
+/// How far the fin goes down to be out of sight, in its own heights, with the waves over it.
+const DIVE: f32 = 1.3;
+/// How much further the fin leans while a hand rushes it along, in radians.
+const LEAN: f32 = 0.24;
+/// How much higher the water stands around a fin that is rushed along, and how far out from it
+/// that reaches, in wakes.
+const CHURN: f32 = 0.9;
+const CHURN_REACH: f32 = 1.6;
 /// How many of the lowest bands make the beat.
 const BEAT_BANDS: usize = 6;
 /// How far past the fin's middle its own colour goes on along the water, as a share of its height.
@@ -67,6 +75,24 @@ pub struct Surge {
     pub time: f32,
     /// How far it has come alive, from 0 for still water to 1.
     pub life: f32,
+    /// How far the fin has dived, from 0 afloat to 1 out of sight.
+    pub under: f32,
+    /// How hard the fin is rushed along by a hand, from -1 back to 1 forward.
+    pub rush: f32,
+    /// The water it throws up.
+    pub drops: Vec<Drop>,
+}
+
+/// A drop in the air over the water. All but `from` is in heights of the fin.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Drop {
+    /// Where on the fin's way it was thrown up, from 0 to 1.
+    pub from: f32,
+    /// How far along and how high it has flown since.
+    pub x: f32,
+    pub y: f32,
+    /// How large it is across.
+    pub size: f32,
 }
 
 impl Surge {
@@ -82,12 +108,13 @@ impl Surge {
     /// How far under the water the fin is, as a share of its height.
     fn sunk(&self) -> f32 {
         let bob = 0.5 - 0.5 * (self.time * BOB_PACE).cos();
-        (bob * SINK - self.beat() * KICK).clamp(0., SINK) * self.life
+        let afloat = (bob * SINK - self.beat() * KICK).clamp(0., SINK) * self.life;
+        afloat + (DIVE - afloat) * self.under
     }
 
-    /// How far the fin tips: forward on its way down, back on its way up.
+    /// How far the fin tips: forward on its way down, back on its way up, and into a rush.
     fn tip(&self) -> f32 {
-        (self.time * BOB_PACE).sin() * TIP * self.life
+        (self.time * BOB_PACE).sin() * TIP * self.life + self.rush * LEAN
     }
 
     /// The level `away` bands out from the fin, between two bands where it falls between them. The
@@ -164,6 +191,17 @@ impl FinSea {
         self
     }
 
+    /// The colour of the fin and the water behind it.
+    pub fn ink(&self) -> Hsla {
+        self.played
+    }
+
+    /// Draws the fin and the water behind it in `played`.
+    pub fn inked(mut self, played: Hsla) -> Self {
+        self.played = played;
+        self
+    }
+
     pub fn ranges(mut self, ranges: Vec<(f32, f32, Hsla)>) -> Self {
         self.ranges = ranges;
         self
@@ -179,9 +217,8 @@ impl FinSea {
         if bounds.size.width <= self.tall || self.tall <= Pixels::ZERO {
             return;
         }
-        let fin = self
-            .fin
-            .map(|at| bounds.left() + self.inset + (bounds.size.width - self.inset * 2.) * at);
+        let way = |at: f32| bounds.left() + self.inset + (bounds.size.width - self.inset * 2.) * at;
+        let fin = self.fin.map(way);
         let sea = Sea {
             left: bounds.left(),
             right: bounds.right(),
@@ -228,10 +265,17 @@ impl FinSea {
             }
             draw(path, color, window);
         }
-        if let Some(fin) = fin {
+        if let Some(fin) = fin.filter(|_| self.surge.under < 1.) {
             let mut path = PathBuilder::fill();
             path.add_polygon(&sea.fin(fin, self.tall), true);
             draw(path, self.played, window);
+        }
+        for drop in &self.surge.drops {
+            let x = way(drop.from) + self.tall * drop.x;
+            let size = self.tall * drop.size;
+            let top = sea.at(x).y - self.tall * drop.y - size;
+            let at = Bounds::new(point(x - size / 2., top), gpui::size(size, size));
+            window.paint_quad(gpui::fill(at, self.played).corner_radii(size / 2.));
         }
     }
 }
@@ -274,10 +318,17 @@ impl Sea<'_> {
         let along = (x - self.left) / self.length;
         let (share, away) = match self.fin {
             Some(fin) => {
-                let behind = (0.5 + (fin - x) / self.wake).clamp(0., 1.);
-                let eased = behind * behind * (3. - 2. * behind);
+                let eased = |behind: f32| {
+                    let behind = (0.5 + behind).clamp(0., 1.);
+                    behind * behind * (3. - 2. * behind)
+                };
+                let off = (fin - x) / self.wake;
+                // a fin that is dragged back leaves its wake on the other side
+                let back = (-self.surge.rush).clamp(0., 1.);
+                let wake = eased(off) * (1. - back) + eased(-off) * back;
+                let churn = CHURN * self.surge.rush.abs() * (-(off / CHURN_REACH).powi(2)).exp();
                 (
-                    AHEAD + (1. - AHEAD) * eased,
+                    (AHEAD + (1. - AHEAD) * wake) * (1. + churn),
                     ((fin - x) / self.length).abs(),
                 )
             }
@@ -353,7 +404,12 @@ mod tests {
     }
 
     fn surge(levels: Vec<f32>, time: f32, life: f32) -> Surge {
-        Surge { levels, time, life }
+        Surge {
+            levels,
+            time,
+            life,
+            ..Surge::default()
+        }
     }
 
     #[test]
@@ -376,6 +432,30 @@ mod tests {
             let top = outline.iter().map(|at| at.y).fold(px(99.), Pixels::min);
             assert!(top < px(20.) - px(20.) * (1. - SINK) * 0.7);
         }
+    }
+
+    #[test]
+    fn a_fin_that_dived_is_out_of_sight() {
+        for step in 0..50 {
+            let mut surge = surge(vec![0.7; 32], step as f32 * 0.1, 1.);
+            surge.under = 1.;
+            let sea = sea(&surge);
+            let outline = sea.fin(px(150.), px(20.));
+            assert!(outline.iter().all(|at| at.y >= sea.at(at.x).y - px(0.01)));
+        }
+    }
+
+    #[test]
+    fn a_fin_dragged_back_leaves_its_wake_ahead() {
+        let mut surge = surge(vec![1.; 32], 0.3, 1.);
+        surge.rush = -1.;
+        let sea = sea(&surge);
+        let highest = |from: usize, to: usize| {
+            (from..to)
+                .map(|x| (sea.at(px(x as f32)).y - px(20.)).abs())
+                .fold(px(0.), Pixels::max)
+        };
+        assert!(highest(170, 260) > highest(40, 130) * 1.5);
     }
 
     #[test]

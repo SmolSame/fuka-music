@@ -1966,7 +1966,7 @@ impl Render for LyricsSheet {
             .size_full()
             .min_h_0()
             .min_w_0()
-            .when(self.panel.titled, |this| {
+            .when(self.panel.titled && !self.panel.tabbed, |this| {
                 this.child(PanelHeader::new("lyrics-title"))
             })
             .child(

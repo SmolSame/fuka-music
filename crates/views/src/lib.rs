@@ -19,6 +19,7 @@ use screens::history::HistoryView;
 use screens::home::HomeView;
 pub use screens::library::LibraryView;
 pub use screens::login::LoginView;
+use screens::now_playing::NowPlayingView;
 use screens::releases::ReleasesView;
 pub use screens::settings::SettingsView;
 use screens::song::SongView;

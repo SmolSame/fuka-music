@@ -48,7 +48,8 @@ use crate::shells::Shell;
 use crate::shells::workspace::Workspace;
 use crate::{
     Adaptive, ArtistView, DetailView, EqualizerView, FolderView, FullscreenView, GenreView,
-    HistoryView, HomeView, LibraryView, LoginView, ReleasesView, SettingsView, SongView, UserView,
+    HistoryView, HomeView, LibraryView, LoginView, NowPlayingView, ReleasesView, SettingsView,
+    SongView, UserView,
 };
 
 /// How much smaller than its size the fullscreen player starts as it opens, zooming up to fill
@@ -65,6 +66,7 @@ struct Screens {
     history: Entity<HistoryView>,
     releases: Entity<ReleasesView>,
     customize: Entity<CustomizeView>,
+    now_playing: Entity<NowPlayingView>,
     library: Entity<LibraryView>,
     radio: Entity<RadioView>,
     artist: Option<Entity<ArtistView>>,
@@ -306,6 +308,7 @@ impl Root {
         let releases = cx.new(|cx| ReleasesView::new(releases, playback.clone(), cx));
         let radio = cx.new(|cx| RadioView::new(playback.clone(), window, cx));
         let customize = cx.new(CustomizeView::new);
+        let now_playing = cx.new(|cx| NowPlayingView::new(playback.clone(), cx));
 
         let stations = Sonora::global(cx).radio_stations.clone();
         let searcher = |cx: &mut Context<Search>| {
@@ -463,6 +466,7 @@ impl Root {
                 history,
                 releases,
                 customize,
+                now_playing,
                 library: library_view,
                 radio,
                 artist: None,
@@ -732,6 +736,21 @@ impl Root {
         }
     }
 
+    /// Fills the screen with the window, or lets it go. From the page of the song playing it fills
+    /// it with the fullscreen player, and the same key comes back to the page.
+    fn toggle_window_fullscreen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let page = router::trail(cx).read(cx).current();
+        match (window.is_fullscreen(), page) {
+            (false, Destination::NowPlaying) => {
+                self.os_entered = true;
+                navigate(Destination::Fullscreen, cx);
+                window.toggle_fullscreen();
+            }
+            (true, Destination::Fullscreen) if self.os_entered => back(cx),
+            _ => window.toggle_fullscreen(),
+        }
+    }
+
     /// Escape that nothing on the page took. A focused text field lets go of the keyboard first,
     /// on any screen. Otherwise it leaves fullscreen, and on a settings page it closes an open
     /// menu or dialog, then clears the search. It never leaves settings.
@@ -774,6 +793,7 @@ impl Root {
                 }
             }
             Destination::Customize => customize::done(cx),
+            Destination::NowPlaying => back(cx),
             _ => {}
         }
     }
@@ -873,6 +893,7 @@ impl Root {
             Destination::Search
             | Destination::Settings(_)
             | Destination::Equalizer
+            | Destination::NowPlaying
             | Destination::Fullscreen
             | Destination::Customize => return None,
         })
@@ -941,6 +962,7 @@ impl Root {
             Destination::Search
             | Destination::Settings(_)
             | Destination::Equalizer
+            | Destination::NowPlaying
             | Destination::Fullscreen
             | Destination::Customize => {}
         }
@@ -1024,16 +1046,15 @@ impl Root {
     /// The font the window is set in, built again only once a different font is chosen or Persian
     /// is turned on or off, since Persian swaps the bundled interface font.
     fn font(&mut self, cx: &App) -> Font {
-        let chosen = Sonora::global(cx).settings.read(cx).font();
-        let persian = i18n::language() == i18n::Language::Persian;
+        let (chosen, persian) = chosen_font(cx);
         let key = match persian {
             true => format!("{chosen}:fa"),
-            false => chosen.to_owned(),
+            false => chosen.clone(),
         };
         match &self.font {
             Some((name, font)) if *name == key => font.clone(),
             _ => {
-                let font = ui_font(chosen, persian);
+                let font = ui_font(&chosen, persian);
                 self.font = Some((key, font.clone()));
                 font
             }
@@ -1162,6 +1183,12 @@ impl Root {
         }
         self.announce_fullscreen(false, cx);
         self.view = RootView::Workspace;
+        let now_playing = destination == Destination::NowPlaying;
+        self.shells
+            .workspace
+            .update(cx, |workspace, cx| workspace.stage(now_playing, cx));
+        self.adaptive
+            .update(cx, |adaptive, cx| adaptive.set_washed(now_playing, cx));
         // Only `open_search` hands the search field the keyboard, so coming back to the page from
         // fullscreen or through history leaves the field alone.
         self.pending = Some(match (&destination, self.pending.take()) {
@@ -1268,6 +1295,7 @@ impl Root {
                 self.screens.settings.clone().into()
             }
             Destination::Customize => self.screens.customize.clone().into(),
+            Destination::NowPlaying => self.screens.now_playing.clone().into(),
         };
 
         if let Some(toolbar) = toolbar
@@ -1316,6 +1344,18 @@ const SCRIPTS: [&str; 20] = [
     "Apple Color Emoji",
     "Segoe UI Emoji",
 ];
+
+/// The name of the font the listener chose and whether Persian swaps the bundled one.
+fn chosen_font(cx: &App) -> (String, bool) {
+    let chosen = Sonora::global(cx).settings.read(cx).font().to_owned();
+    (chosen, i18n::language() == i18n::Language::Persian)
+}
+
+/// The font the listener chose, for a window of its own outside the root.
+pub(crate) fn window_font(cx: &App) -> Font {
+    let (chosen, persian) = chosen_font(cx);
+    ui_font(&chosen, persian)
+}
 
 fn ui_font(chosen: &str, persian: bool) -> Font {
     match chosen == SYSTEM_FONT {
@@ -1819,7 +1859,9 @@ impl Render for Root {
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
             .on_action(|_: &MinimizeWindow, window, _| window.minimize_window())
             .on_action(|_: &ZoomWindow, window, _| window.zoom_window())
-            .on_action(|_: &ToggleWindowFullscreen, window, _| window.toggle_fullscreen())
+            .on_action(cx.listener(|this, _: &ToggleWindowFullscreen, window, cx| {
+                this.toggle_window_fullscreen(window, cx)
+            }))
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| this.dismiss(window, cx)))
             .on_action(
                 cx.listener(|this, _: &ToggleQueue, _, cx| this.show_side(SideTab::Queue, cx)),

@@ -1,12 +1,17 @@
+use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{App, Context, Entity, Pixels, Render, StyleRefinement, Window, div, px};
 use state::{AppSettings, Playback, Queue, SideTab, Sonora};
-use ui::{ActiveTheme as _, Entrance, MIN_CONTENT, Panel, Room, Side, Veiled as _};
+use ui::{ActiveTheme as _, Button, Entrance, MIN_CONTENT, Panel, Room, Side, Veiled as _};
 
 use crate::chrome::{Aside, Comments, Members};
 
 const MIN_WIDTH: Pixels = px(240.);
 const MAX_WIDTH: Pixels = px(560.);
+/// The least width beside the song playing, where the three tabs stand side by side, at the
+/// usual interface size.
+const STAGED_WIDTH: Pixels = px(340.);
+const USUAL_FONT: Pixels = px(14.);
 
 fn fills_content(width: Pixels) -> bool {
     !Room::of(width).fits(Room::Wide)
@@ -22,6 +27,12 @@ pub(crate) struct SidebarRight {
     width: Pixels,
     open: bool,
     tab: SideTab,
+    /// Whether it stands beside the song playing, with its tabs in sight.
+    staged: bool,
+    /// Whether it opened for that alone, and so closes again after it.
+    lent: bool,
+    /// The room the tabs need at the interface size they were last staged at.
+    tabs_width: Pixels,
     resize: super::SidebarResize,
     /// The entrance of the tab the open sidebar just switched to, the one a page makes as the
     /// listener moves to it, while it plays.
@@ -71,6 +82,9 @@ impl SidebarRight {
             width,
             open,
             tab,
+            staged: false,
+            lent: false,
+            tabs_width: STAGED_WIDTH,
             resize: Default::default(),
             entrance: None,
         };
@@ -88,7 +102,15 @@ impl SidebarRight {
 
     /// How wide the sidebar is when it shows, whether or not it shows now.
     pub(crate) fn breadth(&self) -> Pixels {
-        self.resize.panel.unwrap_or(self.width)
+        self.resize.panel.unwrap_or_else(|| self.resting())
+    }
+
+    /// How wide the open sidebar stands while no drag holds its edge.
+    fn resting(&self) -> Pixels {
+        match self.staged {
+            true => self.width.max(self.tabs_width),
+            false => self.width,
+        }
     }
 
     /// Takes the width the workspace shows this frame, so the sidebar keeps drawing until a
@@ -120,7 +142,7 @@ impl SidebarRight {
     pub(crate) fn reserved_width(&self) -> Pixels {
         match self.open {
             false => Pixels::ZERO,
-            true => self.resize.drag.unwrap_or(self.width),
+            true => self.resize.drag.unwrap_or_else(|| self.resting()),
         }
     }
 
@@ -141,6 +163,7 @@ impl SidebarRight {
     }
 
     pub(crate) fn toggle(&mut self, cx: &mut Context<Self>) {
+        self.lent = false;
         self.open = !self.open;
         self.resize.slides += 1;
         if self.open && matches!(self.tab, SideTab::Queue | SideTab::Lyrics) {
@@ -179,6 +202,91 @@ impl SidebarRight {
         cx.notify();
     }
 
+    /// Stands the sidebar beside the song playing with its tabs in sight, or takes them away. One
+    /// that was shut opens for as long as that lasts, which is not remembered.
+    pub(crate) fn stage(&mut self, staged: bool, cx: &mut Context<Self>) {
+        if self.staged == staged {
+            return;
+        }
+        self.staged = staged;
+        self.tabs_width = (STAGED_WIDTH * (cx.theme().font_size / USUAL_FONT)).min(MAX_WIDTH);
+        self.aside
+            .update(cx, |aside, cx| aside.set_tabbed(staged, cx));
+        match staged {
+            true if !self.open => {
+                self.lent = true;
+                self.open = true;
+                self.resize.slides += 1;
+                self.attend(cx);
+            }
+            false if self.lent && self.open => {
+                self.open = false;
+                self.resize.slides += 1;
+                self.attend(cx);
+            }
+            _ => {}
+        }
+        if !staged {
+            self.lent = false;
+        }
+        cx.notify();
+    }
+
+    /// The tabs over the sidebar beside the song playing.
+    fn tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = *cx.theme();
+        let lyrics = self.settings.read(cx).lyrics_enabled();
+        let tabs = [
+            (SideTab::Queue, "queue-title", "icons/list-music.svg", true),
+            (SideTab::Lyrics, "lyrics-tab", "icons/mic-vocal.svg", lyrics),
+            (
+                SideTab::Comments,
+                "comments-title",
+                "icons/message-circle.svg",
+                true,
+            ),
+        ];
+        div()
+            .id("sidebar-tabs")
+            .role(Role::TabList)
+            .flex()
+            .flex_none()
+            .gap_1()
+            .px_2()
+            .border_b_1()
+            .border_color(theme.sidebar_border)
+            .children(
+                tabs.into_iter()
+                    .filter(|(.., shown)| *shown)
+                    .map(|(tab, name, icon, _)| {
+                        let on = self.tab == tab;
+                        let tint = match on {
+                            true => theme.foreground,
+                            false => theme.muted_foreground,
+                        };
+                        div()
+                            .border_b_2()
+                            .border_color(match on {
+                                true => theme.primary,
+                                false => gpui::transparent_black(),
+                            })
+                            .py_1()
+                            .flex_none()
+                            .child(
+                                Button::new(("sidebar-tab", tab as usize))
+                                    .ghost()
+                                    .small()
+                                    .icon(icon)
+                                    .label(i18n::lookup(name, None))
+                                    .tint(tint)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.reveal(tab, cx);
+                                    })),
+                            )
+                    }),
+            )
+    }
+
     /// Shows `tab`, and leaves the sidebar open when it already shows it, where `show` would
     /// close it.
     pub(crate) fn reveal(&mut self, tab: SideTab, cx: &mut Context<Self>) {
@@ -189,6 +297,7 @@ impl SidebarRight {
     }
 
     pub(crate) fn close(&mut self, cx: &mut Context<Self>) {
+        self.lent = false;
         self.aside.update(cx, |aside, cx| aside.dismiss(cx));
         if self.open {
             self.resize.slides += 1;
@@ -276,7 +385,7 @@ impl Render for SidebarRight {
             .clears_neighbour_scrollbar()
             .on_resize(cx.listener(|this, width: &Pixels, _, cx| {
                 this.resize
-                    .drag_to(*width, this.width, Pixels::ZERO, MIN_WIDTH);
+                    .drag_to(*width, this.resting(), Pixels::ZERO, MIN_WIDTH);
                 cx.notify();
             }))
             // It lies on the chrome beside the page's sheet, which draws the only edge between
@@ -300,7 +409,14 @@ impl Render for SidebarRight {
                                 true => this.entering(hidden),
                                 false => this.veiled(hidden),
                             })
-                            .child(tab),
+                            .map(|this| match self.staged {
+                                true => this
+                                    .flex()
+                                    .flex_col()
+                                    .child(self.tabs(cx))
+                                    .child(div().flex_1().min_h_0().min_w_0().child(tab)),
+                                false => this.child(tab),
+                            }),
                     )
                     .when(hidden > 0. && !theme.transparent, |this| {
                         this.child(

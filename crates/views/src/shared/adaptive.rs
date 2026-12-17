@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
-use gpui::{App, Context, Entity, Task};
+use gpui::{App, Context, Entity, Hsla, Task};
 use state::{AppSettings, Playback, QueuePosition, Reloaded, Sonora};
 use ui::{ActiveTheme as _, CoverPalette, Look, Theme, ThemeKind, ThemeOverrides};
+
+use crate::shared::cover_hue::CoverHue;
 
 /// Drives the theme's tint from the playing track's cover, and keeps the next
 /// track's cover sampled ahead of time so a track change recolours on the frame
@@ -14,6 +16,10 @@ pub struct Adaptive {
     /// out of the tint, so fullscreen samples the cover whatever the adaptive
     /// theme setting says.
     fullscreen: bool,
+    /// Whether the page of the song playing is up, which washes the chrome around it in the
+    /// cover's colour.
+    washed: bool,
+    hue: Entity<CoverHue>,
     cover: Option<Arc<str>>,
     /// The palette the theme is wearing, so a change that is not a track change can be put
     /// back on without sampling the cover again.
@@ -52,10 +58,20 @@ impl Adaptive {
         cx.observe(&queue, |this, _, cx| this.look_ahead(cx))
             .detach();
 
+        let hue = CoverHue::shared(cx);
+        cx.observe(&hue, |this, _, cx| {
+            if this.washed {
+                this.sync(false, cx);
+            }
+        })
+        .detach();
+
         let mut adaptive = Self {
             playback,
             settings,
             fullscreen: false,
+            washed: false,
+            hue,
             cover: None,
             painted: CoverPalette::default(),
             worn: None,
@@ -76,6 +92,22 @@ impl Adaptive {
         }
         self.fullscreen = fullscreen;
         self.sync(true, cx);
+    }
+
+    /// Washes the chrome in the cover's colour while the page of the song playing is up.
+    pub fn set_washed(&mut self, washed: bool, cx: &mut Context<Self>) {
+        if self.washed == washed {
+            return;
+        }
+        self.washed = washed;
+        self.sync(false, cx);
+    }
+
+    /// The colour the chrome is washed in, if it is.
+    fn wash(&self, cx: &App) -> Option<Hsla> {
+        (self.washed && !self.fullscreen)
+            .then(|| self.hue.read(cx).palette().primary)
+            .flatten()
     }
 
     /// Resamples the cover and hands the palette to the theme. `instant` skips the fade, for
@@ -156,10 +188,11 @@ impl Adaptive {
 
     /// Puts the palette and the dress on the theme, as a fade or as a swap on the spot.
     fn apply(&mut self, palette: CoverPalette, instant: bool, cx: &mut App) {
-        let plain = self.plain(cx);
+        let (plain, wash) = (self.plain(cx), self.wash(cx));
         let (kind, overrides) = self.dress(cx);
         let theme = *cx.theme();
         if self.worn == Some((kind, plain))
+            && theme.wash == wash
             && theme.tint == palette.primary
             && theme.tint_secondary == palette.secondary
         {
@@ -172,6 +205,7 @@ impl Adaptive {
             kind,
             tint: palette.primary,
             tint_secondary: palette.secondary,
+            wash,
             ..self.settings.read(cx).look()
         };
 

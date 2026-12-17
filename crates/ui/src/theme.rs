@@ -30,6 +30,13 @@ const BORDER_TINT: f32 = 0.4;
 const TEXT_TINT: f32 = 0.12;
 const MAX_WASH_SATURATION: f32 = 0.7;
 const MIN_ACCENT_SATURATION: f32 = 0.6;
+/// How strongly a wash colours the chrome, how light it is on a dark theme and a light one, and
+/// the least and most saturation it has.
+const FILM: f32 = 0.38;
+const FILM_DARK: f32 = 0.2;
+const FILM_LIGHT: f32 = 0.84;
+const FILM_PALE: f32 = 0.3;
+const FILM_LOUD: f32 = 0.7;
 const MAX_ACCENT_SATURATION: f32 = 0.85;
 /// The contrast secondary text keeps against every fill it sits on, the WCAG minimum for text.
 const READABLE: f32 = 4.5;
@@ -140,6 +147,8 @@ pub struct Look {
     pub blur_window: bool,
     pub tint: Option<Hsla>,
     pub tint_secondary: Option<Hsla>,
+    /// A colour laid thinly over the chrome around the page, whatever the theme is.
+    pub wash: Option<Hsla>,
 }
 
 /// The built-in neutral palettes. Every other theme is a theme file laid over `Dark`, and the
@@ -429,6 +438,8 @@ pub struct Theme {
     /// The cover's runner-up hue, carried beside the lead tint for two-colour
     /// surfaces like the fullscreen ambient background. The selection itself stays single.
     pub tint_secondary: Option<Hsla>,
+    /// What the chrome is washed in, if it is. See [`Look::wash`].
+    pub wash: Option<Hsla>,
 }
 
 impl Global for Theme {}
@@ -486,6 +497,7 @@ impl Theme {
             blur_window: false,
             tint: None,
             tint_secondary: None,
+            wash: None,
         }
     }
 
@@ -534,6 +546,7 @@ impl Theme {
             blur_window: false,
             tint: None,
             tint_secondary: None,
+            wash: None,
         }
     }
 
@@ -887,6 +900,9 @@ impl Theme {
         }
         theme.radius = look.rounding.radius();
         theme = theme.with_overrides(overrides);
+        if let Some(hue) = look.wash {
+            theme.wash_chrome(hue);
+        }
         theme.opacity = match look.transparent {
             true => 1. - look.transparency.clamp(0., MAX_TRANSPARENCY),
             false => 1.,
@@ -901,7 +917,26 @@ impl Theme {
         theme.blur_window = look.blur_window;
         theme.tint = look.tint;
         theme.tint_secondary = look.tint_secondary;
+        theme.wash = look.wash;
         theme
+    }
+
+    /// Lays `hue` thinly over the chrome around the page. It keeps the chrome about as light as it
+    /// was, so the words on it read as they did.
+    fn wash_chrome(&mut self, hue: Hsla) {
+        let dark = self.background.l < 0.5;
+        let film = Hsla {
+            h: hue.h,
+            s: hue.s.clamp(FILM_PALE, FILM_LOUD),
+            l: match dark {
+                true => FILM_DARK,
+                false => FILM_LIGHT,
+            },
+            a: 1.,
+        };
+        self.sidebar = mix(self.sidebar, film, FILM);
+        self.sidebar_border = mix(self.sidebar_border, film, FILM);
+        self.title_bar_border = mix(self.title_bar_border, film, FILM);
     }
 
     pub fn text(&self, step: Text) -> Pixels {
@@ -1098,6 +1133,7 @@ mod tests {
             blur_window: false,
             tint: Some(TINT),
             tint_secondary: None,
+            wash: None,
         };
         let overrides = ThemeOverrides {
             background: Some("#101010".to_owned()),

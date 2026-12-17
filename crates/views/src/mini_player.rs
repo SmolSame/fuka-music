@@ -5,22 +5,34 @@
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    App, Context, Entity, FocusHandle, Pixels, Render, SharedString, Size, Window,
+    App, Context, Entity, FocusHandle, Font, Pixels, Render, SharedString, Size, Window,
     WindowControlArea, div, px, relative, size,
 };
 use i18n::t;
 use input::WORKSPACE_CONTEXT;
-use state::{Playback, Sonora};
-use ui::{ActiveTheme as _, Artwork, Button, Text, Theme};
+use state::{AppSettings, Playback, Sonora};
+use ui::{ActiveTheme as _, Artwork, Button, FinSea, Text, Theme};
+
+use crate::root::window_font;
+use crate::shared::wave::WaveView;
 
 /// How large the window stands.
 pub const MINI_SIZE: Size<Pixels> = size(px(380.), px(76.));
 /// The cover at its left.
 const COVER: Pixels = px(52.);
+/// The room left of the cover and between it and the words.
+const PAD: Pixels = px(12.);
+const GAP: Pixels = px(8.);
 /// The line around it, which the backdrop lies inside.
 const EDGE: Pixels = px(1.);
 /// The line along the foot that says how far the song is.
 const LINE: Pixels = px(2.);
+/// The water that stands there instead where the seek bar is drawn as water: how tall its fin is
+/// and how much room it gets, which the cover above ends short of.
+const FIN: Pixels = px(12.);
+const SEA: Pixels = px(15.);
+/// How faint the water still to come is against the words' own colour.
+const AHEAD: f32 = 0.3;
 /// How much of the theme's background lies over the softened cover behind the words, under a dark
 /// theme and a light one. A dark cover turns a light theme's dark words muddy sooner.
 const VEIL_DARK: f32 = 0.62;
@@ -31,6 +43,10 @@ pub fn mini_radius(theme: &Theme) -> Pixels {
     (theme.radius * 1.5).min(MINI_SIZE.height / 2.)
 }
 
+fn settings_of(cx: &App) -> Entity<AppSettings> {
+    Sonora::global(cx).settings.clone()
+}
+
 /// What a press on one of the window's own buttons does.
 type Press = fn(&mut App);
 
@@ -39,6 +55,10 @@ pub struct MiniPlayer {
     /// Holds the keyboard where the platform gives the window one, so the playback keys work here
     /// as they do in the app.
     focus: FocusHandle,
+    /// The font the listener chose, which the app's own window is set in too.
+    font: Font,
+    /// The water along the foot, which moves on its own.
+    wave: Entity<WaveView>,
     /// How far along the line is drawn, in device pixels, so a report that moves it by less
     /// redraws nothing.
     filled: i32,
@@ -70,9 +90,19 @@ impl MiniPlayer {
             }
         })
         .detach();
+        let settings = settings_of(cx);
+        cx.observe(&settings, |this, _, cx| {
+            this.font = window_font(cx);
+            cx.notify();
+        })
+        .detach();
+        let font = window_font(cx);
+        let wave = cx.new(|cx| WaveView::new(playback.clone(), cx));
         Self {
             playback,
             focus,
+            font,
+            wave,
             filled: 0,
             open,
             turn,
@@ -91,6 +121,32 @@ impl MiniPlayer {
 
     fn fill(&self, cx: &App) -> i32 {
         (self.share(cx) * f32::from(MINI_SIZE.width)) as i32
+    }
+
+    /// How far the song is, along the foot. The water starts beside the cover, and the plain line
+    /// keeps to the straight of the foot, clear of the round corners.
+    fn progress(&self, theme: &Theme, cx: &mut App) -> impl IntoElement {
+        let share = self.share(cx);
+        let waves = settings_of(cx).read(cx).player_bar_wave()
+            && self.playback.read(cx).has_shown_track(cx);
+        let corner = mini_radius(theme);
+        let foot = div().absolute().right(corner.max(PAD)).bottom_0();
+        match waves {
+            true => {
+                let rest = theme.foreground.opacity(AHEAD);
+                let water = FinSea::new(FIN, theme.progress_bar, rest).fin(share, FIN / 2.);
+                foot.left(PAD + COVER + GAP)
+                    .h(SEA)
+                    .child(WaveView::place(&self.wave, water, false, cx))
+            }
+            false => foot.left(corner).h(LINE).child(
+                div()
+                    .h_full()
+                    .w(relative(share))
+                    .rounded_full()
+                    .bg(theme.primary),
+            ),
+        }
     }
 
     /// Previous, play and next.
@@ -190,6 +246,7 @@ impl Render for MiniPlayer {
 
         div()
             .id("mini-player")
+            .font(self.font.clone())
             .key_context(WORKSPACE_CONTEXT)
             .track_focus(&self.focus)
             .role(Role::Group)
@@ -198,8 +255,8 @@ impl Render for MiniPlayer {
             .size_full()
             .flex()
             .items_center()
-            .gap_2()
-            .pl_3()
+            .gap(GAP)
+            .pl(PAD)
             .pr_2()
             .rounded(radius)
             .border(EDGE)
@@ -272,21 +329,6 @@ impl Render for MiniPlayer {
                             .on_click(move |_, _, cx| turn(cx)),
                     ),
             )
-            .child(
-                // it keeps to the straight of the foot, clear of the round corners
-                div()
-                    .absolute()
-                    .left(radius)
-                    .right(radius)
-                    .bottom_0()
-                    .h(LINE)
-                    .child(
-                        div()
-                            .h_full()
-                            .w(relative(self.share(cx)))
-                            .rounded_full()
-                            .bg(theme.primary),
-                    ),
-            )
+            .child(self.progress(&theme, cx))
     }
 }

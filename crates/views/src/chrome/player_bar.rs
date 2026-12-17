@@ -1,4 +1,3 @@
-use router::Destination;
 use ui::ActiveTheme as _;
 
 use gpui::accesskit::Role;
@@ -25,7 +24,6 @@ use crate::chrome::panels;
 use crate::chrome::sessions_button::SessionsButton;
 use crate::chrome::timeline::{Released, Timeline};
 use crate::chrome::{jam, members};
-use crate::shared::ahead::LinkAhead as _;
 use crate::shared::menus::ItemMenu;
 use crate::shared::now_playing::track_details;
 use crate::shared::pins::Pinned as _;
@@ -429,10 +427,6 @@ impl PlayerBar {
         let shown = self.playback.read(cx).shown_track(cx);
         let track = shown.as_ref();
         let cover = track.and_then(|track| track.cover.clone());
-        let album = track.map(|track| match track.album.is_empty() {
-            true => t!("song-view-album"),
-            false => SharedString::from(track.album.clone()),
-        });
         let stamp = members::picked_by(cx).filter(|_| !away).map(|added| {
             let ring = match self.settings.read(cx).player_bar_translucent() {
                 true => theme.popover,
@@ -444,19 +438,18 @@ impl PlayerBar {
             .id("now-playing-artwork")
             .relative()
             .when_some(track.and_then(|track| track.pin()), Pinnable::pin)
-            .when_some(
-                track.and_then(|track| track.album_id.clone()),
-                |this, album| this.link_ahead(Destination::Album(album.text().into())),
-            )
-            .when_some(album, |this, album| this.aria_label(album))
+            .role(Role::Button)
+            .aria_label(t!("now-playing-page"))
             .when(track.is_some(), |this| {
-                this.on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                        window.prevent_default();
-                        this.open_playing_menu(event.position, cx);
-                    }),
-                )
+                this.cursor_pointer()
+                    .on_click(|_, _, cx| router::toggle_now_playing(cx))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                            window.prevent_default();
+                            this.open_playing_menu(event.position, cx);
+                        }),
+                    )
             })
             .child(
                 // The fullscreen player's cover flies to and from this one, which stays undrawn

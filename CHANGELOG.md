@@ -7,7 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Now playing is a page between the sidebars: press the cover in the player bar to open it and again to leave. The cover stands large in the middle with the song under it, the page and the bars around it take its colours, and the panel beside it has tabs for the queue, the lyrics and the comments. The queue says what it plays from, how much is left and has the Autoplay switch. `F` still opens the player over the whole window, and `F11` does from this page.
+- The water of the seek bar takes its colour from the cover. Settings → Appearance → Player bar has the switch.
+- The mini player has the water and the fin too.
+
+### Changed
+
+- When the song changes, the fin dives where it is and comes up at the start instead of sliding back. Dragging the seek bar throws up water and turns the wake the way you drag.
+
 ### Fixed
+
+- The mini player is set in the font you chose.
 
 - A setting with a wide control, such as Font with a long font name, no longer squeezes its explanation into a narrow column. The control goes to the line below.
 

@@ -10,6 +10,16 @@ queue-reset = Reset
 queue-clear = Clear
 queue-added-by = Added by { $name }
 queue-empty = Your queue is empty
+now-playing-page = Now playing
+now-playing-close = Back to the page before
+now-playing-more = More for this song
+queue-playing-from = Playing from
+queue-autoplay = Autoplay
+queue-clear-all = Clear queue
+queue-left = { $count ->
+    [one] { $count } song left · { $time }
+   *[other] { $count } songs left · { $time }
+}
 queue-similar = Similar tracks
 queue-radio = Autoplay similar tracks
 queue-recommended = Recommended by smart shuffle
@@ -172,6 +182,7 @@ comments-age-years = { $count ->
 
 # lyrics
 lyrics-title = Lyrics
+lyrics-tab = Lyrics
 lyrics-idle = Play something to see its lyrics
 lyrics-loading = Looking for lyrics…
 lyrics-missing = No lyrics found, sorry!

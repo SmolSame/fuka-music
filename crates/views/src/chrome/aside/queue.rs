@@ -1,7 +1,7 @@
 //! The queue tab of the panel: its rows, what dropping onto it does and the pin that keeps the
 //! playing song in view.
 
-use std::{collections::HashSet, ops::Range, path::PathBuf, rc::Rc};
+use std::{collections::HashSet, ops::Range, path::PathBuf, rc::Rc, time::Duration};
 
 use gpui::prelude::*;
 
@@ -22,8 +22,8 @@ use state::{
 use ui::{
     ActiveTheme as _, Avatar, Button, Card, ClippedText, Deselect, Dismiss, DraggedPin, Edge,
     Glowing as _, Initials, Label, PREFETCH_REACH, Perch, Pin, PinKind, Pinnable as _, Popup,
-    Scrollbar, Scroller, Spot, Tails as _, Text, drop_gap, drop_marker, picked_gap_sits, prefetch,
-    snapped,
+    Scrollbar, Scroller, Spot, Switch, Tails as _, Text, drop_gap, drop_marker, picked_gap_sits,
+    prefetch, snapped,
 };
 
 use crate::chrome::{Chrome, PlayerBar, section_label};
@@ -185,6 +185,9 @@ pub(crate) struct QueuePanel {
     anchor: bool,
     /// The last pin while it has not landed yet, cleared once it does.
     queue_pin: Option<Pinned>,
+    /// How long what is left of the queue plays, with the revision and the length it was summed
+    /// for.
+    left: Option<((u64, usize), Duration)>,
     pub(super) panel: PanelFrame,
 }
 
@@ -247,6 +250,7 @@ impl QueuePanel {
             queue_track: None,
             anchor: true,
             queue_pin: None,
+            left: None,
             panel,
         }
     }
@@ -330,6 +334,114 @@ impl QueuePanel {
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.queue.update(cx, |queue, cx| queue.clear_upcoming(cx));
                     })),
+            )
+    }
+
+    /// What the queue plays from, how much of it is left, and its two controls, in place of the
+    /// title under tabs that name the panel already.
+    fn summary(&mut self, listing: &QueueView, remote: bool, cx: &mut Context<Self>) -> Div {
+        let theme = *cx.theme();
+        let upcoming = listing.sections.upcoming;
+        let source = listing
+            .origin(cx)
+            .and_then(|origin| self.playing_from(&origin, cx));
+        let key = (listing.revision(cx), upcoming);
+        let left = match self.left {
+            Some((of, left)) if of == key && !remote => left,
+            _ => {
+                let left = (0..upcoming)
+                    .filter_map(|at| listing.track(QueuePosition::Upcoming(at), cx))
+                    .map(|track| track.duration)
+                    .sum();
+                self.left = Some((key, left));
+                left
+            }
+        };
+        let left = ui::runtime(left);
+        let playback = self.playback.read(cx);
+        let radio = !remote
+            && !playback.listen_mode().live()
+            && Sonora::global(cx)
+                .session
+                .read(cx)
+                .features_of(Shelf::Streaming)
+                .has::<dyn Radio>();
+        let (on, allowed) = (playback.radio(), playback.suggestions_allowed());
+        let small = |text: SharedString| {
+            div()
+                .text_size(theme.text(Text::Small))
+                .text_color(theme.muted_foreground)
+                .child(text)
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap_0p5()
+            .pl_4()
+            .pr_2()
+            .pt_2()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .children(source.is_some().then(|| small(t!("queue-playing-from"))))
+                            .children(source.map(|(name, place)| source_link(name, place, cx))),
+                    )
+                    .when(radio, |this| {
+                        this.child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .gap_2()
+                                .pr_2()
+                                .child(small(t!("queue-autoplay")))
+                                .child(
+                                    Switch::new("queue-autoplay", on)
+                                        .name(t!("queue-autoplay"))
+                                        .disabled(!allowed)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.playback.update(cx, |playback, cx| {
+                                                playback.toggle_radio(cx)
+                                            });
+                                        })),
+                                ),
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(small(t!(
+                        "queue-left",
+                        count = upcoming,
+                        time = left.as_ref()
+                    )))
+                    .when(!remote, |this| {
+                        this.child(
+                            Button::new("clear-queue-summary")
+                                .ghost()
+                                .small()
+                                .label(t!("queue-clear-all"))
+                                .tint(theme.muted_foreground)
+                                .disabled(upcoming == 0)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.queue.update(cx, |queue, cx| queue.clear_upcoming(cx));
+                                })),
+                        )
+                    }),
             )
     }
 
@@ -1019,7 +1131,7 @@ impl Render for QueuePanel {
             self.pin(&sections, window, cx);
         }
 
-        let controls = (!remote).then(|| self.controls(&sections, cx));
+        let controls = (!remote && !self.panel.tabbed).then(|| self.controls(&sections, cx));
         div()
             .flex()
             .flex_col()
@@ -1071,11 +1183,14 @@ impl Render for QueuePanel {
                     }
                 }),
             )
-            .child(
-                PanelHeader::new("queue-title")
-                    .titled(self.panel.titled)
-                    .when_some(controls, PanelHeader::controls),
-            )
+            .map(|this| match self.panel.tabbed {
+                true => this.child(self.summary(&listing, remote, cx)),
+                false => this.child(
+                    PanelHeader::new("queue-title")
+                        .titled(self.panel.titled)
+                        .when_some(controls, PanelHeader::controls),
+                ),
+            })
             .child(
                 div()
                     .id("queue-drop")
