@@ -3,15 +3,20 @@ package io.github.smolsame.fuka
 import android.Manifest
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -20,6 +25,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import io.github.smolsame.fuka.play.PlaybackService
 import io.github.smolsame.fuka.ui.FukaTheme
+import io.github.smolsame.fuka.ui.LocalSkin
 import io.github.smolsame.fuka.ui.Shell
 import io.github.smolsame.fuka.ui.SignIn
 
@@ -34,6 +40,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             FukaTheme {
+                val skin = LocalSkin.current
+                LaunchedEffect(skin) {
+                    // the clock and the battery are drawn to read on the theme, whatever the phone's is
+                    val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { skin.dark }
+                    enableEdgeToEdge(bars, bars)
+                    window.setBackgroundDrawable(ColorDrawable(skin.colors.background.toArgb()))
+                }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val session by Fuka.session.collectAsStateWithLifecycle()
                     when (session) {

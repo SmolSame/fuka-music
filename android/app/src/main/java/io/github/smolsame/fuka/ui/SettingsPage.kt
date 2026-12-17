@@ -99,6 +99,12 @@ fun SettingsPage(padding: PaddingValues) {
             style = MaterialTheme.typography.headlineLarge,
         )
 
+        SectionTitle(stringResource(R.string.appearance))
+        val skin by Skins.picked.collectAsStateWithLifecycle()
+        Line(stringResource(R.string.theme), skin?.name ?: stringResource(R.string.theme_system)) {
+            actions.go(Place.Themes)
+        }
+
         SectionTitle(stringResource(R.string.playback))
         Toggle(R.string.autoplay, R.string.autoplay_detail, settings.autoplay) {
             change(settings.copy(autoplay = it))

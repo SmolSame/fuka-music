@@ -72,6 +72,10 @@
     <string name="song_failed">Không phát được %1$s, đang chuyển bài</string>
     <string name="playback_stopped">Đã dừng phát. Nhấn phát để thử lại.</string>
 
+    <string name="appearance">Hiển thị</string>
+    <string name="theme">Giao diện</string>
+    <string name="theme_system">Theo điện thoại</string>
+    <string name="playing_from">Phát từ</string>
     <string name="playback">Phát nhạc</string>
     <string name="autoplay">Phát bài tương tự khi hết hàng đợi</string>
     <string name="autoplay_detail">Nhạc tiếp tục khi đã hết bài bạn chọn</string>

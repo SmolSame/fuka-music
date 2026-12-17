@@ -134,6 +134,8 @@ pub struct Now {
     pub has_previous: bool,
     /// Whether playback stops once this song ends.
     pub last: bool,
+    /// What the song was played from, such as the name of its playlist.
+    pub from: Option<String>,
 }
 
 /// One upcoming song. `uid` names this place in the queue, so a song queued twice has two.

@@ -17,14 +17,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -37,7 +35,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +46,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -59,7 +57,6 @@ import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.Playing
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.work.outcomeLine
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.fuka_mobile.Card
 import uniffi.fuka_mobile.CardKind
@@ -72,6 +69,7 @@ sealed interface Place {
     data object Search : Place
     data object Library : Place
     data object Settings : Place
+    data object Themes : Place
     data class Album(val id: String) : Place
     data class Playlist(val id: String) : Place
     data class Artist(val id: String) : Place
@@ -82,6 +80,7 @@ sealed interface Place {
         Search -> "search"
         Library -> "library"
         Settings -> "settings"
+        Themes -> "themes"
         is Album -> "album:$id"
         is Playlist -> "playlist:$id"
         is Artist -> "artist:$id"
@@ -94,6 +93,7 @@ sealed interface Place {
                 "search" -> Search
                 "library" -> Library
                 "settings" -> Settings
+                "themes" -> Themes
                 "album" -> Album(id)
                 "playlist" -> Playlist(id)
                 "artist" -> Artist(id)
@@ -144,6 +144,7 @@ fun Shell() {
     var menu by remember { mutableStateOf<Pair<Song, String?>?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val playing by Fuka.playing.collectAsStateWithLifecycle()
+    val look = coverLook(playing?.now?.song?.cover)
     val resources = LocalResources.current
     val downloads by Fuka.downloads.collectAsStateWithLifecycle()
     val marks = remember(downloads) {
@@ -187,7 +188,9 @@ fun Shell() {
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     Column {
-                        playing?.takeIf { it.now.song != null }?.let { MiniPlayer(it) { full = true } }
+                        playing?.takeIf { it.now.song != null }?.let {
+                            CoverTheme(look) { MiniPlayer(it, look, !full) { full = true } }
+                        }
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                             val current = stack.last { place -> Tab.entries.any { it.place == place } }
                             Tab.entries.forEach { tab ->
@@ -225,7 +228,7 @@ fun Shell() {
                 exit = slideOutVertically(tween(260)) { it },
             ) {
                 BackHandler { full = false }
-                playing?.let { PlayerPage(it) { full = false } }
+                playing?.let { CoverTheme(look) { PlayerPage(it, look) { full = false } } }
             }
             menu?.let { (song, playlist) -> SongMenu(song, playlist) { menu = null } }
             ImportResult(actions)
@@ -259,56 +262,49 @@ private fun Draw(place: Place, padding: PaddingValues) = when (place) {
     Place.Search -> SearchPage(padding)
     Place.Library -> LibraryPage(padding)
     Place.Settings -> SettingsPage(padding)
+    Place.Themes -> ThemesPage(padding)
     is Place.Album -> CollectionPage(place.id, false, padding)
     is Place.Playlist -> CollectionPage(place.id, true, padding)
     is Place.Artist -> ArtistPage(place.id, padding)
 }
 
-/** What plays, in a strip over the tabs. It opens the player. */
+/** What plays, on a card over the tabs in the cover's colours. It opens the player. */
 @Composable
-private fun MiniPlayer(playing: Playing, onOpen: () -> Unit) {
+private fun MiniPlayer(playing: Playing, look: CoverLook?, moving: Boolean, onOpen: () -> Unit) {
     val song = playing.now.song ?: return
-    val length = playing.now.durationMs.toLong()
-    var position by remember(playing) { mutableLongStateOf(playing.position()) }
-    LaunchedEffect(playing) {
-        while (playing.sounding) {
-            position = playing.position()
-            delay(500)
-        }
-    }
-    Column(
+    Box(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(horizontal = 10.dp)
+            .padding(bottom = 8.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClickLabel = stringResource(R.string.open_player), onClick = onOpen),
     ) {
-        LinearProgressIndicator(
-            progress = { if (length > 0) position.toFloat() / length else 0f },
-            modifier = Modifier.fillMaxWidth().height(2.dp),
-            trackColor = MaterialTheme.colorScheme.outlineVariant,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
-        )
-        Row(
-            Modifier.padding(start = EDGE, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Cover(song.cover, 44.dp, shape = RoundedCornerShape(6.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(song.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    song.artists,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        CoverBackdrop(look, Modifier.matchParentSize())
+        Column {
+            Row(
+                Modifier.padding(start = 8.dp, end = 4.dp, top = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Cover(song.cover, 46.dp, shape = RoundedCornerShape(14.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        song.artists,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                PlayButton(playing)
+                GlyphButton(R.drawable.ic_skip_forward, stringResource(R.string.next), enabled = playing.now.hasNext) {
+                    Fuka.core.next()
+                }
             }
-            PlayButton(playing)
-            GlyphButton(R.drawable.ic_skip_forward, stringResource(R.string.next), enabled = playing.now.hasNext) {
-                Fuka.core.next()
-            }
+            WaveStrip(playing, moving, Modifier.fillMaxWidth().padding(horizontal = 14.dp))
         }
     }
 }

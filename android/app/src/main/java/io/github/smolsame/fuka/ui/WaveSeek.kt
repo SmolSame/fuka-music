@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,9 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -38,6 +43,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.smolsame.fuka.Playing
 import io.github.smolsame.fuka.R
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -55,8 +61,12 @@ private const val LENGTH = 2.1f
 private const val SWELL = 0.2f
 private const val LINE = 0.105f
 
-/** The least time between two frames, for about 40 of them a second. */
-private const val FRAME = 24_000_000L
+/** The rest between two frames, for about 40 of them a second, and half as many in the strip. */
+private const val REST = 20L
+private const val STRIP_REST = 40L
+
+/** The rest where the listener turned animations off and only the fin moves on. */
+private const val CALM_REST = 500L
 
 /** On a new song the fin dives, goes back under the water and comes up again, in seconds. */
 private const val DOWN = 0.3f
@@ -120,17 +130,21 @@ private class Drop(val from: Float, var x: Float, var y: Float, val size: Float,
  * What moves in the sea: the water itself, the fin on its way, and what a finger that drags it
  * throws up.
  */
-private class Sea {
+private class Sea(time: Float = 0f, life: Float = 0f, fin: Float = 0f) {
     /** How long the water has run, in seconds, and how far it has come alive, from 0 to 1. */
-    var time = 0f
-    var life = 0f
+    var time = time
+        private set
+    var life = life
+        private set
 
     /** Where the fin is drawn, from 0 to 1. */
-    var fin = 0f
+    var fin = fin
     var rush = 0f
+        private set
     val drops = ArrayList<Drop>()
     private var due = 0f
     private var thrown = 0
+    private var behind = false
 
     /** Where the fin dived and how long ago, or a time below 0 while it is afloat. */
     private var diveFrom = 0f
@@ -147,7 +161,7 @@ private class Sea {
 
     /** Whether anything still moves that the music does not. */
     val stirred: Boolean
-        get() = diving >= 0 || drops.isNotEmpty() || abs(rush) > 0.01f || life > 0.01f
+        get() = diving >= 0 || behind || drops.isNotEmpty() || abs(rush) > 0.01f || life > 0.01f
 
     fun dive() {
         diveFrom = fin
@@ -156,6 +170,7 @@ private class Sea {
 
     /** Goes [since] seconds on, with the fin on its way to [target]. */
     fun step(since: Float, target: Float, held: Boolean, sounding: Boolean) {
+        behind = abs(target - fin) >= 0.004f
         life += ((if (sounding) 1f else 0f) - life) * (1 - exp(-since / 0.3f))
         time += since * life
         val before = fin
@@ -224,6 +239,104 @@ private class Sea {
     }
 }
 
+/** Draws the water with its crest around [level], and the fin in it at a height of [tall]. */
+private fun DrawScope.drawSea(sea: Sea, paint: Brush, ahead: Color, tall: Float, level: Float) {
+    val inset = tall * 0.5f
+    val thick = tall * LINE
+    // the round ends of the line stay inside
+    val from = thick / 2
+    val end = size.width - from
+    fun way(share: Float) = inset + (size.width - inset * 2) * share
+    val fin = way(sea.fin)
+    fun water(x: Float) = level + sea.water(x, size.width, tall, fin)
+    val prow = (fin + tall * 0.45f).coerceAtMost(end)
+    val line = Stroke(thick, cap = StrokeCap.Round)
+    fun stretch(from: Float, to: Float) = Path().apply {
+        moveTo(from, water(from))
+        var x = from + 4
+        while (x < to) {
+            lineTo(x, water(x))
+            x += 4
+        }
+        lineTo(to, water(to))
+    }
+    drawPath(stretch(prow, end), ahead, style = line)
+    drawPath(stretch(from, prow), paint, style = line)
+
+    if (sea.under < 1) {
+        val unit = tall / 62f
+        val bob = (0.5f - 0.5f * cos(sea.time * 2.5f)) * 0.3f * sea.life
+        val foot = water(fin) + tall * (bob + (DIVE - bob) * sea.under)
+        val tip = sin(sea.time * 2.5f) * 0.14f * sea.life + sea.rush * 0.24f
+        val path = Path()
+        FIN_OUTLINE.forEachIndexed { index, point ->
+            val u = point.x - 32f
+            val v = point.y - 62f
+            val x = fin + unit * (u * cos(tip) - v * sin(tip))
+            val y = (foot + unit * (u * sin(tip) + v * cos(tip))).coerceAtMost(water(x))
+            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        drawPath(path, paint)
+    }
+    sea.drops.forEach { drop ->
+        val x = way(drop.from) + tall * drop.x
+        val radius = tall * drop.size / 2
+        drawCircle(paint, radius, Offset(x, water(x) - tall * drop.y - radius))
+    }
+}
+
+/**
+ * A sea that follows the song. [frames] counts its frames, for whoever draws it to draw it again.
+ * It holds still while [moving] is off, and once the music and the water have both come to rest.
+ */
+@Composable
+private fun rememberSea(
+    playing: Playing,
+    frames: MutableFloatState,
+    rest: Long,
+    moving: Boolean = true,
+    held: Boolean = false,
+    place: () -> Float,
+): Sea {
+    val sea = remember { Sea() }
+    val still = animationsOff()
+    val song = playing.now.song?.id.orEmpty()
+    var last by remember { mutableStateOf(song) }
+    LaunchedEffect(song) {
+        if (last != song && last.isNotEmpty() && song.isNotEmpty() && !still) sea.dive()
+        last = song
+    }
+    LaunchedEffect(playing, held, still, moving) {
+        if (!moving) return@LaunchedEffect
+        var then = 0L
+        while (true) {
+            withFrameNanos { now ->
+                val since = if (then == 0L) 0f else ((now - then) / 1e9f).coerceAtMost(0.25f)
+                then = now
+                when {
+                    still -> sea.fin = place()
+                    else -> sea.step(since, place(), held, playing.sounding)
+                }
+                frames.floatValue += 1
+            }
+            if (!playing.sounding && !held && !sea.stirred) break
+            // rests without asking for frames, so a fast screen can slow down meanwhile
+            delay(if (still && !held) CALM_REST else rest)
+        }
+    }
+    return sea
+}
+
+private fun Playing.share(): Float {
+    val length = now.durationMs.toLong()
+    return if (length > 0) (position().toFloat() / length).coerceIn(0f, 1f) else 0f
+}
+
+/** The water the fin has yet to swim through. */
+@Composable
+private fun aheadPaint() = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.26f)
+
 /**
  * The song's timeline as a line of water, with a shark's fin swimming where the song is. Tap or
  * drag anywhere on it to seek. The fin dives when the song changes, and dragging it splashes.
@@ -234,45 +347,17 @@ fun WaveSeek(playing: Playing, onSeek: (Long) -> Unit, modifier: Modifier = Modi
     val song = playing.now.song?.id.orEmpty()
     var dragged by remember(song) { mutableFloatStateOf(0f) }
     var dragging by remember(song) { mutableStateOf(false) }
-    val sea = remember { Sea() }
-    // counts the frames, so each of them draws the sea again
-    var frame by remember { mutableFloatStateOf(0f) }
+    val frames = remember { mutableFloatStateOf(0f) }
     // what the clock and a screen reader say, which changes far less often than the sea moves
     var said by remember { mutableFloatStateOf(0f) }
-    val still = animationsOff()
-
-    fun place() = when {
-        dragging -> dragged
-        length > 0 -> (playing.position().toFloat() / length).coerceIn(0f, 1f)
-        else -> 0f
-    }
-
-    var last by remember { mutableStateOf(song) }
-    LaunchedEffect(song) {
-        if (last != song && last.isNotEmpty() && song.isNotEmpty() && !still) sea.dive()
-        last = song
-    }
-    LaunchedEffect(playing, dragging, still) {
-        var then = 0L
-        while (true) {
-            withFrameNanos { now ->
-                if (then != 0L && now - then < FRAME) return@withFrameNanos
-                val since = if (then == 0L) 0f else ((now - then) / 1e9f).coerceAtMost(0.25f)
-                then = now
-                val shown = place()
-                if (clock((shown * length).toLong()) != clock((said * length).toLong())) said = shown
-                when {
-                    still -> sea.fin = shown
-                    else -> sea.step(since, shown, dragging, playing.sounding)
-                }
-                frame += 1
-            }
-            if (!playing.sounding && !dragging && !sea.stirred) break
-        }
+    val sea = rememberSea(playing, frames, REST, held = dragging) {
+        val shown = if (dragging) dragged else playing.share()
+        if (clock((shown * length).toLong()) != clock((said * length).toLong())) said = shown
+        shown
     }
 
     val paint = wavePaint()
-    val ahead = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+    val ahead = aheadPaint()
     val seek by rememberUpdatedState(onSeek)
     val label = stringResource(R.string.position)
     val clock = clock((said * length).toLong())
@@ -282,6 +367,8 @@ fun WaveSeek(playing: Playing, onSeek: (Long) -> Unit, modifier: Modifier = Modi
             Modifier
                 .fillMaxWidth()
                 .height(SEA)
+                // a layer of its own, so a frame of the sea does not draw the page again
+                .graphicsLayer { clip = true }
                 .semantics {
                     contentDescription = label
                     stateDescription = clock
@@ -308,48 +395,9 @@ fun WaveSeek(playing: Playing, onSeek: (Long) -> Unit, modifier: Modifier = Modi
                     }
                 },
         ) {
-            frame
+            frames.floatValue
             val tall = FIN.toPx()
-            val inset = tall * 0.5f
-            fun way(share: Float) = inset + (size.width - inset * 2) * share
-            val fin = way(sea.fin)
-            val level = size.height / 2 + tall * 0.34f
-            fun water(x: Float) = level + sea.water(x, size.width, tall, fin)
-            val prow = (fin + tall * 0.45f).coerceAtMost(size.width)
-            val line = Stroke(tall * LINE, cap = StrokeCap.Round)
-            fun stretch(from: Float, to: Float) = Path().apply {
-                moveTo(from, water(from))
-                var x = from + 4
-                while (x < to) {
-                    lineTo(x, water(x))
-                    x += 4
-                }
-                lineTo(to, water(to))
-            }
-            drawPath(stretch(prow, size.width), ahead, style = line)
-            drawPath(stretch(0f, prow), paint, style = line)
-
-            if (sea.under < 1) {
-                val unit = tall / 62f
-                val bob = (0.5f - 0.5f * cos(sea.time * 2.5f)) * 0.3f * sea.life
-                val foot = water(fin) + tall * (bob + (DIVE - bob) * sea.under)
-                val tip = sin(sea.time * 2.5f) * 0.14f * sea.life + sea.rush * 0.24f
-                val path = Path()
-                FIN_OUTLINE.forEachIndexed { index, point ->
-                    val u = point.x - 32f
-                    val v = point.y - 62f
-                    val x = fin + unit * (u * cos(tip) - v * sin(tip))
-                    val y = (foot + unit * (u * sin(tip) + v * cos(tip))).coerceAtMost(water(x))
-                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                path.close()
-                drawPath(path, paint)
-            }
-            sea.drops.forEach { drop ->
-                val x = way(drop.from) + tall * drop.x
-                val radius = tall * drop.size / 2
-                drawCircle(paint, radius, Offset(x, water(x) - tall * drop.y - radius))
-            }
+            drawSea(sea, paint, ahead, tall, size.height / 2 + tall * 0.34f)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             val style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
@@ -357,6 +405,29 @@ fun WaveSeek(playing: Playing, onSeek: (Long) -> Unit, modifier: Modifier = Modi
             Text(clock, style = style, color = color)
             Text(clock(length), style = style, color = color)
         }
+    }
+}
+
+/** The same water, small and only to look at, for the strip over the tabs. */
+@Composable
+fun WaveStrip(playing: Playing, moving: Boolean, modifier: Modifier = Modifier) {
+    val frames = remember { mutableFloatStateOf(0f) }
+    val sea = rememberSea(playing, frames, STRIP_REST, moving) { playing.share() }
+    val paint = wavePaint()
+    val ahead = aheadPaint()
+    Canvas(modifier.height(20.dp).graphicsLayer { clip = true }) {
+        frames.floatValue
+        drawSea(sea, paint, ahead, 13.dp.toPx(), size.height * 0.74f)
+    }
+}
+
+/** The water in the colours of [skin], standing still, for a picture of the theme. */
+@Composable
+fun WaveSample(skin: Skin, modifier: Modifier = Modifier) {
+    val sea = remember { Sea(time = 1.3f, life = 1f, fin = 0.56f) }
+    val ahead = skin.colors.onSurface.copy(alpha = 0.26f)
+    Canvas(modifier.height(22.dp)) {
+        drawSea(sea, skin.water, ahead, 14.dp.toPx(), size.height * 0.74f)
     }
 }
 

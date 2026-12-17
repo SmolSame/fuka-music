@@ -967,6 +967,7 @@ impl State {
             has_next: self.order.has_next() || self.repeat == Repeat::All,
             has_previous: track.is_some(),
             last: self.last,
+            from: self.order.origin().filter(|from| !from.is_empty()).cloned(),
         }
     }
 
@@ -1321,11 +1322,11 @@ impl Inner {
             match answer {
                 Ok((mut tracks, next)) => {
                     station::unheard(&mut tracks, &state.order.ids());
-                    let origin = seed.to_string();
                     let fresh = !tracks.is_empty();
                     // the listener may have turned it off while the songs were on their way
                     if fresh && state.settings.autoplay {
-                        state.order.extend_similar(tracks, origin);
+                        // suggestions come from no place with a name
+                        state.order.extend_similar(tracks, String::new());
                     }
                     state.radio = Some((seed.clone(), next));
                     drop(state);

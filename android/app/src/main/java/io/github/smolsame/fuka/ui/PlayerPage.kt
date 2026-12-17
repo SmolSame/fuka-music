@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,7 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -56,6 +59,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -78,15 +82,15 @@ private enum class Panel { Cover, Queue, Lyrics }
 
 /** The player over the whole screen, with the queue and the lyrics in place of the cover. */
 @Composable
-fun PlayerPage(playing: Playing, onClose: () -> Unit) {
+fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
     val song = playing.now.song ?: return
     var panel by rememberSaveable { mutableStateOf(Panel.Cover) }
     var timing by remember { mutableStateOf(false) }
     val close = with(LocalDensity.current) { 72.dp.toPx() }
+    CoverBackdrop(look, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             // nothing under the player hears a touch
             .pointerInput(Unit) {
                 var moved = 0f
@@ -100,7 +104,21 @@ fun PlayerPage(playing: Playing, onClose: () -> Unit) {
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphButton(R.drawable.ic_chevron_down, stringResource(R.string.close), onClick = onClose)
-            Spacer(Modifier.weight(1f))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                playing.now.from?.let { from ->
+                    Text(
+                        stringResource(R.string.playing_from),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        from,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             val actions = LocalActions.current
             GlyphButton(R.drawable.ic_ellipsis, stringResource(R.string.more)) { actions.menu(song, null) }
         }
@@ -108,7 +126,9 @@ fun PlayerPage(playing: Playing, onClose: () -> Unit) {
             when (shown) {
                 Panel.Cover -> BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = EDGE), Alignment.Center) {
                     val size: Dp = minOf(maxWidth, maxHeight - 16.dp, 420.dp)
-                    Cover(song.cover, size, shape = RoundedCornerShape(20.dp))
+                    val shape = RoundedCornerShape(26.dp)
+                    val shade = if (LocalSkin.current.dark) Color.Black else MaterialTheme.colorScheme.primary
+                    Cover(song.cover, size, Modifier.shadow(20.dp, shape, ambientColor = shade, spotColor = shade), shape)
                 }
                 Panel.Queue -> QueuePanel()
                 Panel.Lyrics -> LyricsPanel(song, playing)
@@ -136,7 +156,7 @@ fun PlayerPage(playing: Playing, onClose: () -> Unit) {
             Modifier.padding(start = EDGE, end = EDGE, top = 16.dp),
         )
         Controls(playing)
-        Row(Modifier.fillMaxWidth().padding(horizontal = EDGE), Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = EDGE), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             PanelButton(R.drawable.ic_mic_vocal, R.string.lyrics, panel == Panel.Lyrics) {
                 panel = if (panel == Panel.Lyrics) Panel.Cover else Panel.Lyrics
             }
@@ -201,10 +221,27 @@ private fun PanelButton(icon: Int, label: Int, on: Boolean, onClick: () -> Unit)
 
 @Composable
 private fun PanelButton(icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
-    val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    TextButton(onClick, contentPadding = PaddingValues(horizontal = 8.dp)) {
-        Icon(painterResource(icon), null, Modifier.size(18.dp), color)
-        Text(label, Modifier.padding(start = 8.dp), color)
+    val colors = MaterialTheme.colorScheme
+    val ink = if (on) colors.onPrimary else colors.onSurface
+    Row(
+        Modifier
+            .minimumInteractiveComponentSize()
+            .clip(CircleShape)
+            .background(if (on) colors.primary else colors.onSurface.copy(alpha = 0.1f))
+            .toggleable(on, role = Role.Button) { onClick() }
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(18.dp), ink)
+        Text(
+            label,
+            Modifier.padding(start = 8.dp),
+            ink,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

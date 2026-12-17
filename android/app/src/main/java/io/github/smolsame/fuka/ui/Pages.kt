@@ -138,6 +138,7 @@ fun HomePage(padding: PaddingValues) {
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
                 )
+                GlyphButton(R.drawable.ic_palette, stringResource(R.string.theme)) { actions.go(Place.Themes) }
                 GlyphButton(R.drawable.ic_settings, stringResource(R.string.settings)) { actions.go(Place.Settings) }
             }
         }

@@ -75,6 +75,10 @@
     <string name="song_failed">%1$s cannot be played, skipping it</string>
     <string name="playback_stopped">Playback stopped. Press play to try again.</string>
 
+    <string name="appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">Match the phone</string>
+    <string name="playing_from">Playing from</string>
     <string name="playback">Playback</string>
     <string name="autoplay">Similar songs after the queue</string>
     <string name="autoplay_detail">Keeps playing once your songs run out</string>
