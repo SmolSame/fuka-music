@@ -7,6 +7,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-18
+
+### Added
+
+- Fuka can show what you are playing on your Discord profile. It is off until you turn it on under Settings → Integrations → Discord, and turning it off takes the status away at once. The picture on that page shows what your friends will see: press the name, the badge or a button in it to change them. Covers of your own files are not uploaded anywhere unless you ask for it.
+- On Windows the log says which graphics card draws Fuka, and once a minute how much memory Fuka and the computer use, so a problem is easier to find.
+
+### Changed
+
+- Saving a setting no longer makes the window wait for the disk. On a disk that stopped answering, Fuka froze on the next setting you changed.
+
+### Removed
+
+- Controls side on Windows and Linux. The close button always stands at the right of the top bar.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added
@@ -3378,6 +3393,7 @@ Initial release: a native Spotify client with playback, an interactive queue, th
 search, album, playlist, artist and song pages, context menus and adaptive theming.
 
 [unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.2.0...HEAD
+[1.2.1]: https://github.com/SmolSame/fuka-music/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/SmolSame/fuka-music/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/SmolSame/fuka-music/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/SmolSame/fuka-music/compare/v1.1.0...v1.1.1

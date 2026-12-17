@@ -31,6 +31,7 @@ Fuka is a personal fork of Sonora. On top of what Sonora does, it adds:
   ducks, a whale or pictures of your own swimming by.
 - **A mini player** that stays over every other window. Press `M`, or bind `fuka mini` to a key of
   your desktop.
+- **Your music on Discord**, off until you turn it on under Settings → Integrations → Discord.
 - **An Android app** for YouTube Music, with downloads that play offline, a sleep timer, a sound
   quality for Wi-Fi and one for mobile data, ten themes, a home screen widget, and the same
   crossfade and Spotify import.
