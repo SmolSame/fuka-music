@@ -1,5 +1,5 @@
 use gpui::{AnyView, Context, Entity, MouseButton, NavigationDirection, Render, Task};
-use gpui::{App, Font, FontFallbacks, SharedString, StyleRefinement, font, prelude::*};
+use gpui::{App, Font, FontFallbacks, Global, SharedString, StyleRefinement, font, prelude::*};
 use std::time::{Duration, Instant};
 
 use gpui::{Pixels, Subscription, Window, deferred, div};
@@ -67,8 +67,23 @@ const TOAST_LAYER: usize = 1;
 const SAVER_LAYER: usize = 2;
 /// How long the screensaver takes to fade in and out.
 const SAVER_FADE: gpui::SpringConfig = ui::spring(0.7, 0.);
-/// The least time between two looks at how long the window was left alone.
-const IDLE_LOOK: Duration = Duration::from_secs(2);
+/// How often the window looks at how long it was left alone.
+const IDLE_LOOK: Duration = Duration::from_secs(5);
+/// How long after the last touch what nobody looks at is let go of: under a screensaver, which has
+/// faded in by then, and in a window out of sight. The wait in between is for the last redraw.
+const REST_COVERED: Duration = Duration::from_secs(10);
+const REST_HIDDEN: Duration = Duration::from_secs(60);
+const REST_AFTER: Duration = Duration::from_secs(2);
+
+/// What the binary does with memory the app has just let go of. See [`on_rest`].
+struct Resting(fn(&mut App));
+
+impl Global for Resting {}
+
+/// Has `rest` run each time the app is left alone and has let go of what it does not show.
+pub fn on_rest(rest: fn(&mut App), cx: &mut App) {
+    cx.set_global(Resting(rest));
+}
 
 struct Screens {
     home: Entity<HomeView>,
@@ -253,6 +268,8 @@ pub struct Root {
     touched: Instant,
     /// Whether any of the window is on screen.
     in_view: bool,
+    /// Whether what nobody looks at was let go of since the window was last touched.
+    rested: bool,
     _visibility: Subscription,
     _idle: Task<()>,
     background: Option<gpui::WindowBackgroundAppearance>,
@@ -532,6 +549,7 @@ impl Root {
             saver_focused: false,
             touched: Instant::now(),
             in_view: window.is_visible(),
+            rested: false,
             _visibility: visibility,
             _idle: Self::wait(cx),
             ambient,
@@ -778,37 +796,59 @@ impl Root {
     /// since whoever reads the lyrics there touches nothing either.
     fn wait(cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
-            let mut left = IDLE_LOOK;
             loop {
-                cx.background_executor().timer(left).await;
-                let next = this.update(cx, |this, cx| {
+                cx.background_executor().timer(IDLE_LOOK).await;
+                let looked = this.update(cx, |this, cx| {
                     let settings = Sonora::global(cx).settings.clone();
                     let saver = settings.read(cx).screensaver();
                     let wait = Duration::from_secs(60 * u64::from(saver.minutes.clamp(1, 600)));
-                    let due = wait.saturating_sub(this.touched.elapsed());
-                    if !saver.enabled || !due.is_zero() {
-                        return due.max(IDLE_LOOK);
-                    }
                     let free = this.view == RootView::Workspace
                         && !this.signing_in
                         && this.in_view
                         && !cx.has_active_drag();
-                    if free && screensaver::playing(&this.playback, cx) {
+                    if saver.enabled
+                        && this.touched.elapsed() >= wait
+                        && free
+                        && screensaver::playing(&this.playback, cx)
+                    {
                         Screensaver::open(cx);
                     }
-                    IDLE_LOOK
+                    this.rest(cx);
                 });
-                match next {
-                    Ok(next) => left = next,
-                    Err(_) => break,
+                if looked.is_err() {
+                    break;
                 }
             }
         })
     }
 
+    /// Lets go of what nobody looks at, once the screensaver covers the window or the window has
+    /// been out of sight for a while. It happens once, until the listener is back.
+    fn rest(&mut self, cx: &mut Context<Self>) {
+        let alone = self.touched.elapsed();
+        let covered = self.saver.read(cx).is_shown() && alone > REST_COVERED;
+        let hidden = !self.in_view && alone > REST_HIDDEN;
+        if self.rested || !(covered || hidden) {
+            return;
+        }
+        self.rested = true;
+        ui::rest_artwork_cache(cx);
+        cx.spawn(async move |_, cx| {
+            // the covers are only free once the redraw that asked for them has been and gone
+            cx.background_executor().timer(REST_AFTER).await;
+            cx.update(|cx| {
+                if let Some(rest) = cx.try_global::<Resting>() {
+                    (rest.0)(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
     /// Notes that the listener is here.
     fn touch(&mut self) {
         self.touched = Instant::now();
+        self.rested = false;
     }
 
     /// How much of the screensaver is in view, and takes the focus to it and back.

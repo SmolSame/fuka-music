@@ -62,6 +62,7 @@ pub fn register(lingers: bool, cx: &mut App) {
             // Nothing draws a cover in the tray, so their pixels go until a window opens again.
             true => {
                 ui::clear_artwork_cache(cx);
+                crate::memory::rest(cx);
                 crate::dock::show(false);
             }
             false => cx.quit(),

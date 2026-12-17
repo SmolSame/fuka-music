@@ -568,6 +568,7 @@ settings-team-others = { $count ->
 settings-ai = Tìm hiểu cách AI được dùng khi phát triển
 settings-notice = Bản quyền © 2026 Những người đóng góp cho Fuka. Fuka dựa trên Sonora, bản quyền © 2026 Những người đóng góp cho Sonora; phần nhập từ Spotify và crossfade lấy từ Limusic. Fuka không đi kèm bất kỳ bảo đảm nào. Đây là phần mềm tự do, bạn được phép phân phối lại theo các điều khoản của Giấy phép Công cộng GNU phiên bản 3 trở lên. Fuka là ứng dụng không chính thức.
 settings-slogan = Music from the deep
+settings-mark = Fuka™
 
 # themes
 theme-system = Hệ thống

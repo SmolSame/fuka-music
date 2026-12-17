@@ -574,6 +574,7 @@ settings-team-others = { $count ->
 settings-ai = Learn how we use AI in development
 settings-notice = Copyright © 2026 Fuka Contributors. Fuka is based on Sonora, Copyright © 2026 Sonora Contributors, and its Spotify import and crossfade come from Limusic. Fuka comes with absolutely no warranty. It is free software, and you are welcome to redistribute it under the terms of the GNU General Public License version 3 or later. Fuka is an unofficial client.
 settings-slogan = Music from the deep
+settings-mark = Fuka™
 
 # themes
 theme-system = System

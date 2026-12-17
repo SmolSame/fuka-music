@@ -2,7 +2,7 @@
 
 <img src="./.github/readme-icon.svg" alt="" width="60" height="60">
 
-<h1>Fuka</h1>
+<h1>Fuka™</h1>
 
 ### Music from the deep
 
@@ -27,6 +27,8 @@ Fuka is a personal fork of Sonora. On top of what Sonora does, it adds:
   export or a CSV from Exportify, and the songs are found on the service you are signed in to.
 - **Crossfade** of 1 to 10 seconds, at the end of a song and when you pick another one.
 - **New releases** of the artists you follow on YouTube Music.
+- **A night sea** that shows with a clock over it while the app is left alone, with a shark's fin,
+  ducks, a whale or pictures of your own swimming by.
 - **A mini player** that stays over every other window. Press `M`, or bind `fuka mini` to a key of
   your desktop.
 - **An Android app** for YouTube Music, with downloads that play offline, a sleep timer, a sound
@@ -139,11 +141,14 @@ What Fuka sends over the network, and to whom, is described in the
 
 Copyright (C) 2026 Fuka Contributors. Based on Sonora, Copyright (C) 2026 Sonora Contributors.
 
+Fuka™ is the name and mark of this project. The license below covers its code, not the name.
+
 Fuka is free software, released under the [GNU General Public License version
 3 or later](COPYING). It is an unofficial client.
 
 The binary also embeds the [Inter](https://github.com/rsms/inter) typeface (SIL
-Open Font License 1.1) and four interchangeable icon sets:
+Open Font License 1.1), nine handwritings for the screensaver's clock, whose licences stand
+beside them in `assets/fonts/clock`, and four interchangeable icon sets:
 [Lucide](https://lucide.dev) (ISC), [Iconoir](https://iconoir.com) (MIT),
 [Remix Icon](https://remixicon.com) 4.8.0 (Apache 2.0) and the
 [Solar](https://www.figma.com/community/file/1166831539721848736) Linear set

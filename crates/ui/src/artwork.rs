@@ -793,6 +793,18 @@ impl ArtworkCache {
         self.release(cx);
     }
 
+    /// Condemns every cover and softened copy, for the redraw that follows to take back what is
+    /// on screen.
+    fn rest(&mut self, cx: &mut App) {
+        let held: Vec<ArtworkKey> = self.held.items.keys().cloned().collect();
+        for key in &held {
+            self.condemn(key);
+        }
+        self.condemned_soft
+            .extend(self.soft.drain().map(|(_, soft)| soft.image));
+        self.reprieve(cx);
+    }
+
     /// The softened copy of the cover at `resource` and `edge`, once one is made.
     fn prepared(&mut self, resource: &Resource, edge: u32, soft: bool) -> Option<Arc<RenderImage>> {
         if !soft {
@@ -1159,6 +1171,16 @@ pub fn artwork_usage(cx: &App) -> Option<(usize, usize)> {
         cache.held.len() + cache.soft.len(),
         cache.held.bytes + soft_bytes,
     ))
+}
+
+/// Lets go of every cover no window draws any more, however lately it was drawn, for an app that
+/// is left alone. Whatever is still on screen asks for its cover again and keeps it.
+pub fn rest_artwork_cache(cx: &mut App) {
+    let Some(installed) = cx.try_global::<Installed>() else {
+        return;
+    };
+    let cache = installed.0.clone();
+    cache.update(cx, |cache, cx| cache.rest(cx));
 }
 
 /// Drops every decoded cover with its tiles in the GPU atlas, and every softened copy, keeping

@@ -249,6 +249,7 @@ fn main() -> ExitCode {
         gestures::install(cx);
         memory::watch(cx);
         memory::tidy(cx);
+        views::on_rest(memory::rest, cx);
 
         open_window(cx);
         let session = Sonora::global(cx).session.clone();

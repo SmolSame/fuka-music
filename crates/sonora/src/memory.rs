@@ -65,6 +65,70 @@ pub fn tidy(cx: &mut App) {
         .detach();
 }
 
+/// Gives back all the memory the app can spare while it is left alone: what is free in the heap
+/// goes to the system, and what was not read for a while is put away compressed, where the system
+/// compresses rather than writes to a disk. A page that is needed after all comes back on its own,
+/// within microseconds. On Windows the system does as much by itself.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub fn rest(cx: &mut App) {
+    cx.background_executor()
+        .spawn(async move {
+            let before = resident().unwrap_or_default();
+            // SAFETY: malloc_trim only gives up pages that hold no block in use.
+            unsafe { libc::malloc_trim(0) };
+            if compresses() {
+                put_away();
+            }
+            log::info!(
+                "memory: left alone, handed {} back, {} resident",
+                mib(before.saturating_sub(resident().unwrap_or_default())),
+                mib(resident().unwrap_or_default()),
+            );
+        })
+        .detach();
+}
+
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+pub fn rest(_cx: &mut App) {}
+
+/// Whether memory put away goes into compressed memory. Put away on a disk it could take long
+/// enough to come back for the music to stutter, so then it stays.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn compresses() -> bool {
+    let swaps = std::fs::read_to_string("/proc/swaps").unwrap_or_default();
+    let mut devices = swaps.lines().skip(1).peekable();
+    devices.peek().is_some() && devices.all(|device| device.starts_with("/dev/zram"))
+}
+
+/// Puts the app's own anonymous memory away. The stacks stay, since threads are running on them.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn put_away() {
+    let Ok(maps) = std::fs::read_to_string("/proc/self/maps") else {
+        return;
+    };
+    for (start, end) in maps.lines().filter_map(own) {
+        // SAFETY: the range is a mapping of this process, and MADV_PAGEOUT keeps its contents. One
+        // unmapped since only makes the call fail.
+        unsafe { libc::madvise(start as *mut _, end - start, libc::MADV_PAGEOUT) };
+    }
+}
+
+/// The range of a line of `/proc/self/maps` that is the app's own memory: the heap, or a private
+/// writable mapping of no file.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn own(line: &str) -> Option<(usize, usize)> {
+    let path = mapping(line)?;
+    let mut fields = line.split_whitespace();
+    let (start, end) = fields.next()?.split_once('-')?;
+    let perms = fields.next()?;
+    if !perms.starts_with("rw") || !perms.ends_with('p') || !matches!(path, "" | "[heap]") {
+        return None;
+    }
+    let start = usize::from_str_radix(start, 16).ok()?;
+    let end = usize::from_str_radix(end, 16).ok()?;
+    (end > start).then_some((start, end))
+}
+
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 pub fn tidy(_cx: &mut App) {}
 
@@ -187,9 +251,9 @@ fn footprint() -> Option<Footprint> {
     None
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, target_os = "linux", target_env = "gnu"))]
 mod tests {
-    use super::tally;
+    use super::{own, tally};
 
     const SMAPS: &str = "\
 55d0f4a00000-55d0f4a21000 rw-p 00000000 00:00 0                          [heap]
@@ -214,6 +278,18 @@ Rss:                 128 kB
         assert_eq!(footprint.heap, (512 + 2048 + 128) * 1024);
         assert_eq!(footprint.gpu, (4096 + 1024) * 1024);
         assert_eq!(footprint.file, 256 * 1024);
+    }
+
+    #[test]
+    fn only_the_apps_own_memory_is_put_away() {
+        let ranges: Vec<_> = SMAPS.lines().filter_map(own).collect();
+        assert_eq!(
+            ranges,
+            [
+                (0x55d0_f4a0_0000, 0x55d0_f4a2_1000),
+                (0x7f9c_0000_0000, 0x7f9c_0400_0000),
+            ]
+        );
     }
 
     #[test]

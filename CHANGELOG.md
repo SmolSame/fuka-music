@@ -14,15 +14,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings → Appearance → Now playing → Screensaver makes it yours, with a picture that changes as you go: the night sea, a photo of your own or the blurred cover behind it, the sea's colour, how high the waves stand, ducks, a whale, dolphins and a paper boat beside the fin, and PNG pictures of your own. Drag anyone in the picture to where you want them, or set their size, pace, distance and direction. The clock comes in nine handwritings, the app's font or any font on your computer.
 - The water of the seek bar takes its colour from the cover. Settings → Appearance → Player bar has the switch.
 - The mini player has the water and the fin too.
+- On Android the timeline is the same line of water with the shark's fin. The fin dives when the song changes and splashes when you drag it.
 
 ### Changed
 
 - When the song changes, the fin dives where it is and comes up at the start instead of sliding back. Dragging the seek bar throws up water and turns the wake the way you drag.
+- Left alone, with the screensaver up or the window out of sight, Fuka lets go of the covers it does not show. On Linux with compressed memory it also puts away what it has not used for a while, as Windows does by itself.
+- The name carries its mark, Fuka™, in About and the README.
 
 ### Fixed
 
 - The mini player is set in the font you chose.
-
 - A setting with a wide control, such as Font with a long font name, no longer squeezes its explanation into a narrow column. The control goes to the line below.
 
 ## [1.1.2] - 2026-12-17

@@ -130,16 +130,18 @@ impl MiniPlayer {
         let waves = settings_of(cx).read(cx).player_bar_wave()
             && self.playback.read(cx).has_shown_track(cx);
         let corner = mini_radius(theme);
-        let foot = div().absolute().right(corner.max(PAD)).bottom_0();
+        let foot = div().absolute().right(corner.max(PAD));
         match waves {
             true => {
                 let rest = theme.foreground.opacity(AHEAD);
                 let water = FinSea::new(FIN, theme.progress_bar, rest).fin(share, FIN / 2.);
+                // its troughs stay over the window's own edge
                 foot.left(PAD + COVER + GAP)
+                    .bottom(EDGE * 2.)
                     .h(SEA)
                     .child(WaveView::place(&self.wave, water, false, cx))
             }
-            false => foot.left(corner).h(LINE).child(
+            false => foot.left(corner).bottom_0().h(LINE).child(
                 div()
                     .h_full()
                     .w(relative(share))

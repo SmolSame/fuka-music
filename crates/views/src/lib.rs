@@ -10,7 +10,7 @@ pub use chrome::ToastStack;
 #[cfg(target_os = "macos")]
 pub use chrome::traffic_lights;
 pub use mini_player::{MINI_SIZE, MiniPlayer, mini_radius};
-pub use root::Root;
+pub use root::{Root, on_rest};
 use screens::artist::ArtistView;
 use screens::detail::DetailView;
 use screens::equalizer::EqualizerView;

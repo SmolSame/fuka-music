@@ -24,6 +24,8 @@ The binary embeds:
 - Inter — SIL Open Font License 1.1, `assets/fonts/LICENSE.txt`
 - Sonora Hangul, cut from Pretendard — SIL Open Font License 1.1, `assets/fonts/LICENSE.txt`
 - Vazirmatn — SIL Open Font License 1.1, `assets/fonts/LICENSE.txt`
+- Mr Dafoe, Kaushan Script, Sacramento, Parisienne, Oooh Baby, Over the Rainbow, Zeyada and Cedarville Cursive — SIL Open Font License 1.1, the files ending in `OFL.txt` in `assets/fonts/clock`
+- Rock Salt — Apache License 2.0, `assets/fonts/clock/rocksalt-LICENSE.txt`
 - Lucide icons — ISC License, `assets/icons/lucide/LICENSE`
 - Iconoir — MIT License, `assets/icons/iconoir/LICENSE`
 - Remix Icon 4.8.0 — Apache License 2.0, `assets/icons/remix/LICENSE`

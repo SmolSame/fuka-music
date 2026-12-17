@@ -265,7 +265,7 @@ impl SettingsView {
                     .flex_col()
                     .gap_1()
                     .child(
-                        Label::new(t!("common-sonora"))
+                        Label::new(t!("settings-mark"))
                             .title()
                             .heading("settings-about-name", 2),
                     )

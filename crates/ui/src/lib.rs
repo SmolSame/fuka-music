@@ -79,7 +79,7 @@ mod waves;
 pub use arrow_ring::ArrowRing;
 pub use artwork::{
     Artwork, Avatar, PREFETCH_REACH, Prefetch, artwork_usage, clear_artwork_cache, cover_palette,
-    marked, prefetch, prefetching, set_artwork_variants,
+    marked, prefetch, prefetching, rest_artwork_cache, set_artwork_variants,
 };
 pub use badge::Badge;
 pub use button::{BAR_ICON, Button, SMALL_INSET};

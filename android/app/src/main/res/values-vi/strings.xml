@@ -90,7 +90,7 @@
     <string name="guest">Khách</string>
     <string name="sign_out">Đăng xuất</string>
     <string name="about">Giới thiệu</string>
-    <string name="about_detail">Fuka %1$s. Phần mềm tự do theo giấy phép GPL 3.0 trở lên, dựa trên Sonora, phần crossfade lấy từ Limusic. Đây là ứng dụng không chính thức và không có bảo đảm.</string>
+    <string name="about_detail">Fuka™ %1$s. Phần mềm tự do theo giấy phép GPL 3.0 trở lên, dựa trên Sonora, phần crossfade lấy từ Limusic. Đây là ứng dụng không chính thức và không có bảo đảm.</string>
     <string name="source">Mã nguồn</string>
 
     <string name="downloads">Đã tải</string>

@@ -94,7 +94,7 @@
     <string name="guest">Guest</string>
     <string name="sign_out">Sign out</string>
     <string name="about">About</string>
-    <string name="about_detail">Fuka %1$s. Free software under the GPL 3.0 or later, based on Sonora, with its crossfade from Limusic. An unofficial client, with no warranty.</string>
+    <string name="about_detail">Fuka™ %1$s. Free software under the GPL 3.0 or later, based on Sonora, with its crossfade from Limusic. An unofficial client, with no warranty.</string>
     <string name="source">Source code</string>
 
     <string name="downloads">Downloaded</string>
