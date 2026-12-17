@@ -157,6 +157,14 @@ jobs:
             echo "::error::fuka.exe needs VCRUNTIME140.dll"
             exit 1
           fi
+      - name: open the app and use it
+        shell: powershell
+        run: ./scripts/check-windows.ps1 -Exe target/release/fuka.exe -Seen seen
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: seen-on-windows
+          path: seen/*
       - run: choco install innosetup --yes --no-progress
 
       - name: build the installer
