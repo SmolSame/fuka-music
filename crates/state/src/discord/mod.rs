@@ -23,9 +23,9 @@ use discord_rich_presence::DiscordIpcClient as Client;
 #[cfg(unix)]
 use socket::Socket as Client;
 
-/// The Discord application the status is published under. Fuka has none of its own yet, and
-/// `None` turns the status off and hides its settings.
-const APPLICATION_ID: Option<&str> = None;
+/// The Discord application the status is published under. The id is public. `None` turns the
+/// status off and hides its settings.
+const APPLICATION_ID: Option<&str> = Some("1583179993238736960");
 const RETRY_DELAY: Duration = Duration::from_secs(3);
 /// The longest wait between connection attempts while Discord is closed.
 const RETRY_CAP: Duration = Duration::from_secs(30);
@@ -37,12 +37,14 @@ const MAX_IMAGE_UTF16_UNITS: usize = 300;
 const MAX_LINK_UTF16_UNITS: usize = 256;
 /// What the status says when it names the music rather than a service.
 const MUSIC: &str = "Music";
-/// The key of Sonora's icon among the images uploaded to the Discord application, and its
-/// tooltip.
-const SONORA_KEY: &str = "sonora";
-const SONORA: &str = "Sonora";
-/// Where the Sonora button sends a friend who presses it.
-const SONORA_URL: &str = "https://sonorahq.org";
+/// The key of Fuka's icon among the images uploaded to the Discord application, and its tooltip.
+const SONORA_KEY: &str = "fuka";
+const SONORA: &str = "Fuka";
+/// Where the Fuka button sends a friend who presses it.
+const SONORA_URL: &str = "https://github.com/SmolSame/fuka-music";
+/// Where the pictures of the services lie, each under the service's slug.
+const SERVICE_PICTURES: &str =
+    "https://raw.githubusercontent.com/SmolSame/fuka-music/main/.github/discord";
 /// How long an uploaded cover is shown before it is uploaded again. The cover server keeps it for
 /// three hours, so a status that runs longer never points at a picture that has gone.
 const UPLOAD_FRESH: Duration = Duration::from_secs(150 * 60);
@@ -496,7 +498,7 @@ impl Discord {
     ) -> Option<Badge> {
         let provider_badge = || {
             provider.map(|provider| Badge {
-                image: provider.kind().to_owned(),
+                image: service_picture(provider.kind()),
                 text: provider.name().to_owned(),
             })
         };
@@ -871,7 +873,7 @@ fn buttons(
     }
     if settings.discord_sonora_button() {
         buttons.push(Button {
-            label: "Get Sonora".to_string(),
+            label: format!("Get {SONORA}"),
             url: SONORA_URL.to_string(),
         });
     }
@@ -904,6 +906,14 @@ fn links(session: &Session, track: &Track) -> Links {
     }
 }
 
+/// The picture of the service `slug`, or Fuka's own for music that came from none of them.
+fn service_picture(slug: &str) -> String {
+    match slug {
+        "youtube" | "spotify" | "soundcloud" => format!("{SERVICE_PICTURES}/{slug}.png"),
+        _ => SONORA_KEY.to_owned(),
+    }
+}
+
 /// Whether Discord takes `url` as the link of a status line or picture.
 fn linkable(url: &str) -> bool {
     url.starts_with("https://") && url.encode_utf16().count() <= MAX_LINK_UTF16_UNITS
@@ -925,7 +935,7 @@ fn shareable(url: &str) -> bool {
 }
 
 /// What the status calls itself for `name`, or `None` to leave Discord's own name, which is
-/// Sonora. `provider` is what the provider the track came from calls listening to it. A value
+/// Fuka. `provider` is what the provider the track came from calls listening to it. A value
 /// the track leaves empty, such as an album artist the provider does not name, says Music
 /// rather than borrowing another field.
 fn listening(name: DiscordName, track: &Track, provider: &str) -> Option<String> {
@@ -999,6 +1009,18 @@ mod tests {
             album_artist: album_artist.into(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn every_service_picture_is_in_the_repository() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.github/discord");
+        for slug in ["youtube", "spotify", "soundcloud"] {
+            let url = service_picture(slug);
+            let name = url.strip_prefix(SERVICE_PICTURES).unwrap();
+            assert!(shareable(&url));
+            assert!(std::fs::exists(format!("{root}{name}")).unwrap());
+        }
+        assert_eq!(service_picture("local"), SONORA_KEY);
     }
 
     #[test]

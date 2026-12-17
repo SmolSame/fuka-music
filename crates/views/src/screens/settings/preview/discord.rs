@@ -70,7 +70,7 @@ const BADGE_RING: Pixels = px(4.);
 const BADGE_OVERHANG: Pixels = px(4.);
 /// Sonora's mark on the application icon, as a share of the icon.
 const APP_MARK_SHARE: f32 = 0.56;
-/// Sonora's mark on the badge, as a share of the badge, the same share as in the `sonora` image
+/// Sonora's mark on the badge, as a share of the badge, the same share as in the `fuka` image
 /// uploaded to the Discord application.
 const SONORA_MARK_SHARE: f32 = 0.63;
 /// A provider's mark on the badge, as a share of the badge.
@@ -93,8 +93,8 @@ const BUTTON_RADIUS: Pixels = px(8.);
 const BUTTON_GAP: Pixels = px(8.);
 /// How far through the track the card starts, as a share of its length, before it counts on.
 const START_SHARE: f32 = 0.3;
-/// What the status calls itself when the setting names Sonora, Discord's name for the app.
-const SONORA: &str = "Sonora";
+/// What the status calls itself when the setting names Fuka, Discord's name for the app.
+const SONORA: &str = "Fuka";
 /// The dashed outline and the plus of a badge or button that is off, white at low strength
 /// over the card.
 const GHOST_EDGE: u32 = 0xffffff4d;

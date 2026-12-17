@@ -3,7 +3,7 @@ use gpui::prelude::*;
 use gpui::{AnyElement, App, Context, Window};
 use i18n::t;
 use state::{Outcome, Sonora, Toasts};
-use ui::{ActiveTheme as _, Button, Field, Form, Picker, Switch};
+use ui::{ActiveTheme as _, Button, Field, Form, Label, Picker, Switch};
 
 use super::Row;
 use super::{Group, SettingsView, Slot};
@@ -104,9 +104,27 @@ impl SettingsView {
             .into_any_element()
     }
 
-    /// The status card, whose name, badge and buttons change where they stand.
+    /// What the switch at the page's title does, then the status card, whose name, badge and
+    /// buttons change where they stand.
     pub(super) fn discord_card(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        super::preview::discord::preview(&self.previews.discord, self, window, cx)
+        let theme = *cx.theme();
+        div()
+            .flex()
+            .flex_col()
+            .gap(theme.metrics.pad)
+            .child(
+                Label::new(t!("settings-discord-detail"))
+                    .spoken("settings-discord-detail")
+                    .text_size(theme.text(ui::Text::Small))
+                    .text_color(theme.muted_foreground),
+            )
+            .child(super::preview::discord::preview(
+                &self.previews.discord,
+                self,
+                window,
+                cx,
+            ))
+            .into_any_element()
     }
 
     /// The choices about the status that the card cannot show, one chip each: whether it stays
