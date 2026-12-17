@@ -575,7 +575,6 @@ struct WindowStyle {
     ))]
     rounding: String,
     controls: bool,
-    controls_on_left: bool,
     /// Whether the window controls Sonora draws are colored dots. Set only in settings.toml.
     #[cfg(not(target_os = "macos"))]
     traffic_lights: bool,
@@ -962,11 +961,59 @@ enum SettingsReload {
     Retry,
 }
 
-/// Whether a settings save should be tried again after a transient failure, which carries the
-/// error so the last attempt can show it.
-enum SettingsSave {
-    Complete,
-    Retry(String),
+/// One version of `settings.toml` on its way to the disk. It is written on a background thread,
+/// since the write waits for the disk and a disk that does not answer would freeze the window.
+struct SettingsSave {
+    path: PathBuf,
+    bytes: Vec<u8>,
+    /// What the file may hold for the save to go over it: what was last read or written, and
+    /// what a save still under way was writing.
+    known: [Option<Vec<u8>>; 2],
+    /// Held for the whole write, so the save on quit waits for one already under way.
+    turn: Arc<Mutex<()>>,
+}
+
+enum Saved {
+    Written,
+    /// Another program changed the file, which now holds this, so it was left alone.
+    Changed(Option<Vec<u8>>),
+    /// The write failed and is worth another try. Carries the error, so the last one can show it.
+    Failed(String),
+}
+
+impl SettingsSave {
+    fn write(self) -> Saved {
+        let _turn = lock(&self.turn);
+        let path = self.path.as_path();
+        if let Some(parent) = path.parent()
+            && let Err(error) = fs::create_dir_all(parent)
+        {
+            log::error!("settings: cannot create {}: {error}", parent.display());
+            return Saved::Failed(error.to_string());
+        }
+        let current = match fs::read(path) {
+            Ok(bytes) => Some(bytes),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => {
+                log::warn!("settings: cannot read {}: {error}", path.display());
+                return Saved::Failed(error.to_string());
+            }
+        };
+        if !self.known.contains(&current) {
+            log::warn!(
+                "settings: not saving {}, file changed on disk",
+                path.display()
+            );
+            return Saved::Changed(current);
+        }
+        match save_settings(path, &self.bytes, current.as_deref()) {
+            Ok(()) => Saved::Written,
+            Err(error) => {
+                log::error!("settings: cannot write {}: {error:#}", path.display());
+                Saved::Failed(format!("{error:#}"))
+            }
+        }
+    }
 }
 
 impl Default for General {
@@ -1033,7 +1080,6 @@ impl Default for WindowStyle {
             #[cfg(target_os = "macos")]
             rounding: Rounding::Subtle.id().to_owned(),
             controls: true,
-            controls_on_left: false,
             #[cfg(not(target_os = "macos"))]
             traffic_lights: false,
             #[cfg(not(target_os = "macos"))]
@@ -1156,7 +1202,7 @@ impl Default for Discord {
             sonora_button: true,
             provider_button: true,
             local_artwork: true,
-            upload_covers: true,
+            upload_covers: false,
             cover_official: true,
             cover_server: String::new(),
         }
@@ -1422,7 +1468,18 @@ pub struct AppSettings {
     /// The bundled themes and `themes`, grouped the way the Appearance page lists them.
     families: Vec<ThemeFamily>,
     store: Arc<StateStore>,
+    /// The debounce before a change to `settings.toml` is written.
     save: Option<Task<()>>,
+    /// The write of `settings.toml` under way, its retries included. It is never dropped halfway,
+    /// so a change made meanwhile sets `stale` and is written after it.
+    writing: Option<Task<()>>,
+    /// Whether a change came in after the write under way took its copy of the values.
+    stale: bool,
+    /// Whether a change was made that no write has taken along yet, or whose write failed.
+    unsaved: bool,
+    /// What the write under way puts into `settings.toml`, until it is known to have landed.
+    underway: Option<Vec<u8>>,
+    turn: Arc<Mutex<()>>,
     save_state: Option<Task<()>>,
     /// The debounced write of the resumed track's position alone.
     save_position: Option<Task<()>>,
@@ -1554,6 +1611,11 @@ impl AppSettings {
             families,
             store: Arc::new(store),
             save: None,
+            writing: None,
+            stale: false,
+            unsaved: false,
+            underway: None,
+            turn: Arc::default(),
             save_state: None,
             save_position: None,
             state_changed: false,
@@ -1733,7 +1795,8 @@ impl AppSettings {
     }
 
     /// Whether a cover no public catalogue has may be fetched from the provider and uploaded to
-    /// a temporary public host, so the Discord status can show it. On unless the user turns it off.
+    /// a temporary public host, so the Discord status can show it. Off until the user turns it on,
+    /// since the host is Sonora's and not Fuka's.
     pub fn discord_upload_covers(&self) -> bool {
         self.values.discord.upload_covers
     }
@@ -2277,10 +2340,6 @@ impl AppSettings {
     #[cfg(not(target_os = "macos"))]
     pub fn traffic_light_reversed(&self) -> bool {
         self.values.window.traffic_lights_reversed
-    }
-
-    pub fn controls_on_left(&self) -> bool {
-        self.values.window.controls_on_left
     }
 
     pub fn font_size(&self) -> f32 {
@@ -3353,11 +3412,6 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
-    pub fn set_controls_on_left(&mut self, left: bool, cx: &mut Context<Self>) {
-        self.values.window.controls_on_left = left;
-        self.schedule_save(cx);
-    }
-
     pub fn set_font_size(&mut self, size: f32, cx: &mut Context<Self>) {
         self.values.appearance.font_size = size.clamp(ui::MIN_FONT, ui::MAX_FONT);
         self.schedule_save(cx);
@@ -3426,22 +3480,103 @@ impl AppSettings {
 
     /// Debounces a `settings.toml` write. Replacing the task restarts the delay.
     fn save_quietly(&mut self, cx: &mut Context<Self>) {
+        self.unsaved = true;
         self.save = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SAVE_DELAY).await;
-            for attempt in 0..=SAVE_RETRIES {
-                let Ok(result) = this.update(cx, |this, cx| this.save_now(cx)) else {
-                    break;
-                };
-                let SettingsSave::Retry(error) = result else {
-                    break;
-                };
-                if attempt == SAVE_RETRIES {
-                    this.update(cx, |this, cx| this.give_up(error, cx)).ok();
-                    break;
-                }
-                cx.background_executor().timer(SAVE_RETRY_DELAY).await;
-            }
+            this.update(cx, |this, cx| this.write(cx)).ok();
         }));
+    }
+
+    /// Writes `settings.toml` on a background thread, trying again when that fails and once more
+    /// for changes made while it was writing.
+    fn write(&mut self, cx: &mut Context<Self>) {
+        if self.writing.is_some() {
+            self.stale = true;
+            return;
+        }
+        self.writing = Some(cx.spawn(async move |this, cx| {
+            let mut attempt = 0;
+            loop {
+                let Ok(Some(save)) = this.update(cx, |this, _| this.draft()) else {
+                    break;
+                };
+                let saved = cx
+                    .background_executor()
+                    .spawn(async move { save.write() })
+                    .await;
+                let Ok(error) = this.update(cx, |this, cx| this.settle(saved, cx)) else {
+                    return;
+                };
+                let stale = this.read_with(cx, |this, _| this.stale).unwrap_or_default();
+                match error {
+                    _ if stale => attempt = 0,
+                    None => break,
+                    Some(error) if attempt == SAVE_RETRIES => {
+                        this.update(cx, |this, cx| this.give_up(error, cx)).ok();
+                        break;
+                    }
+                    Some(_) => {
+                        attempt += 1;
+                        cx.background_executor().timer(SAVE_RETRY_DELAY).await;
+                    }
+                }
+            }
+            this.update(cx, |this, _| this.writing = None).ok();
+        }));
+    }
+
+    /// The values as they are now, ready to be written, or `None` while the file is protected.
+    fn draft(&mut self) -> Option<SettingsSave> {
+        self.stale = false;
+        self.unsaved = false;
+        if !self.writable {
+            return None;
+        }
+        let previous = self.disk.as_deref().map(String::from_utf8_lossy);
+        let bytes = match file::write(&self.values, previous.as_deref().unwrap_or("")) {
+            Ok(text) => text.into_bytes(),
+            Err(error) => {
+                log::error!("settings: cannot serialize values: {error}");
+                return None;
+            }
+        };
+        let before = self.underway.replace(bytes.clone());
+        Some(SettingsSave {
+            path: self.path.clone(),
+            bytes,
+            known: [self.disk.clone(), before.or_else(|| self.disk.clone())],
+            turn: self.turn.clone(),
+        })
+    }
+
+    /// Takes in how a write went and hands back the error of one worth trying again. A save
+    /// skipped because another program changed the file warns the user when the reload that
+    /// follows drops their change.
+    fn settle(&mut self, saved: Saved, cx: &mut App) -> Option<String> {
+        let underway = self.underway.take();
+        match saved {
+            Saved::Written => {
+                // A reload that took another program's version in meanwhile left nothing under
+                // way, and the next one picks up what was written here.
+                if underway.is_some() {
+                    self.disk = underway;
+                }
+                self.failing = false;
+            }
+            Saved::Changed(current) => {
+                if current
+                    .as_deref()
+                    .is_some_and(|current| overrides(current, &self.values))
+                {
+                    Toasts::show(Outcome::Warning, "toast-settings-overwritten", cx);
+                }
+            }
+            Saved::Failed(error) => {
+                self.unsaved = true;
+                return Some(error);
+            }
+        }
+        None
     }
 
     /// Wakes observers and debounces a `state.sqlite` write.
@@ -3480,10 +3615,16 @@ impl AppSettings {
         self.store.clone()
     }
 
-    /// Writes any runtime state not yet on disk before the app exits, waiting for a write
-    /// already under way.
-    pub fn save_state_on_quit(&mut self, cx: &mut Context<Self>) {
+    /// Writes any settings and runtime state not yet on disk before the app exits, waiting for a
+    /// write already under way.
+    pub fn save_on_quit(&mut self, cx: &mut Context<Self>) {
         cx.on_app_quit(|this, _| {
+            this.save = None;
+            if (this.unsaved || this.underway.is_some())
+                && let Some(save) = this.draft()
+            {
+                save.write();
+            }
             this.save_state = None;
             this.save_position = None;
             if this.state_changed {
@@ -3509,58 +3650,6 @@ impl AppSettings {
             error,
             cx,
         );
-    }
-
-    /// Writes `settings.toml` now, or logs why it cannot. A save skipped because another
-    /// program changed the file warns the user when the reload that follows drops their change.
-    fn save_now(&mut self, cx: &mut App) -> SettingsSave {
-        if !self.writable {
-            return SettingsSave::Complete;
-        }
-        let Some(parent) = self.path.parent() else {
-            return SettingsSave::Complete;
-        };
-        if let Err(error) = fs::create_dir_all(parent) {
-            log::error!("settings: cannot create {}: {error}", parent.display());
-            return SettingsSave::Retry(error.to_string());
-        }
-
-        let previous = self.disk.as_deref().map(String::from_utf8_lossy);
-        let bytes = match file::write(&self.values, previous.as_deref().unwrap_or("")) {
-            Ok(text) => text.into_bytes(),
-            Err(error) => {
-                log::error!("settings: cannot serialize values: {error}");
-                return SettingsSave::Complete;
-            }
-        };
-        let current = match fs::read(&self.path) {
-            Ok(bytes) => Some(bytes),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => {
-                log::warn!("settings: cannot read {}: {error}", self.path.display());
-                return SettingsSave::Retry(error.to_string());
-            }
-        };
-        if current != self.disk {
-            log::warn!(
-                "settings: not saving {}, file changed on disk",
-                self.path.display()
-            );
-            if current
-                .as_deref()
-                .is_some_and(|current| overrides(current, &self.values))
-            {
-                Toasts::show(Outcome::Warning, "toast-settings-overwritten", cx);
-            }
-            return SettingsSave::Complete;
-        }
-        if let Err(error) = save_settings(&self.path, &bytes, current.as_deref()) {
-            log::error!("settings: cannot write {}: {error:#}", self.path.display());
-            return SettingsSave::Retry(format!("{error:#}"));
-        }
-        self.disk = Some(bytes);
-        self.failing = false;
-        SettingsSave::Complete
     }
 
     /// Watches the config and themes folders for changes made by another program.
@@ -3744,6 +3833,7 @@ impl AppSettings {
                     self.writable = true;
                     self.broken = None;
                     self.save = None;
+                    self.unsaved = false;
                 }
                 return SettingsReload::Unchanged;
             }
@@ -3755,6 +3845,11 @@ impl AppSettings {
         if self.disk.as_ref() == Some(&bytes) && self.broken.is_none() {
             self.writable = true;
             self.broken = None;
+            return SettingsReload::Unchanged;
+        }
+        // The write under way landed before word of it came back.
+        if self.underway.as_ref() == Some(&bytes) && self.broken.is_none() {
+            self.disk = Some(bytes);
             return SettingsReload::Unchanged;
         }
         let text = String::from_utf8_lossy(&bytes);
@@ -3782,6 +3877,8 @@ impl AppSettings {
         self.writable = true;
         self.broken = None;
         self.save = None;
+        self.unsaved = false;
+        self.underway = None;
         self.push_globals(&previous, cx);
         SettingsReload::Changed
     }
@@ -4256,6 +4353,7 @@ fn place_lyrics_provider(
 mod tests {
     use super::*;
     use crate::queue::Stub;
+    use gpui::AppContext as _;
     use ui::PinKind;
 
     #[test]
@@ -4399,6 +4497,113 @@ mod tests {
             0
         ));
         assert!(!place_lyrics_provider(&mut order, &[], "Spotify", 0));
+    }
+
+    fn settings_in(root: &tempfile::TempDir) -> AppSettings {
+        let store = StateStore::new(Database::at(root.path().join("state.sqlite")));
+        AppSettings::load_from(root.path().join("settings.toml"), store)
+    }
+
+    #[gpui::test]
+    fn a_change_reaches_the_file_and_so_does_the_one_after(cx: &mut gpui::TestAppContext) {
+        let root = tempfile::tempdir().unwrap();
+        let settings = cx.new(|_| settings_in(&root));
+        let file = || fs::read_to_string(root.path().join("settings.toml")).unwrap();
+
+        settings.update(cx, |settings, cx| settings.set_window_controls(false, cx));
+        assert!(!file().contains("controls = false"));
+        cx.executor().advance_clock(SAVE_DELAY);
+        cx.run_until_parked();
+        assert!(file().contains("controls = false"));
+
+        settings.update(cx, |settings, cx| settings.set_window_controls(true, cx));
+        cx.executor().advance_clock(SAVE_DELAY);
+        cx.run_until_parked();
+        assert!(!file().contains("controls = false"));
+        settings.read_with(cx, |settings, _| {
+            assert!(settings.writing.is_none() && !settings.unsaved);
+            assert_eq!(settings.disk.as_deref(), Some(file().as_bytes()));
+        });
+    }
+
+    #[gpui::test]
+    fn a_change_made_while_writing_is_written_after(cx: &mut gpui::TestAppContext) {
+        let root = tempfile::tempdir().unwrap();
+        let settings = cx.new(|_| settings_in(&root));
+
+        settings.update(cx, |settings, cx| {
+            settings.set_window_controls(false, cx);
+            settings.write(cx);
+            settings.set_window_controls(true, cx);
+            settings.values.appearance.row_size = RowSize::ALL[2].id().to_owned();
+            settings.write(cx);
+            assert!(settings.stale);
+        });
+        cx.run_until_parked();
+        let file = fs::read_to_string(root.path().join("settings.toml")).unwrap();
+        assert!(!file.contains("controls = false") && file.contains("row_size"));
+    }
+
+    #[gpui::test]
+    fn a_reload_knows_the_write_still_under_way_as_its_own(cx: &mut gpui::TestAppContext) {
+        let root = tempfile::tempdir().unwrap();
+        let settings = cx.new(|_| settings_in(&root));
+
+        settings.update(cx, |settings, cx| {
+            settings.values.window.controls = false;
+            let save = settings.draft().unwrap();
+            assert!(matches!(save.write(), Saved::Written));
+            // changed again before word of the write is back
+            settings.values.window.controls = true;
+            assert!(matches!(
+                settings.reload_settings(cx),
+                SettingsReload::Unchanged
+            ));
+            assert!(settings.values.window.controls);
+            assert_eq!(settings.settle(Saved::Written, cx), None);
+            assert!(settings.draft().is_some());
+        });
+    }
+
+    #[test]
+    fn the_last_save_wins_whichever_is_written_first() {
+        for swapped in [false, true] {
+            let root = tempfile::tempdir().unwrap();
+            let mut settings = settings_in(&root);
+            settings.values.window.controls = false;
+            let first = settings.draft().unwrap();
+            settings.values.window.controls = true;
+            settings.values.window.os_fullscreen = !settings.values.window.os_fullscreen;
+            let last = settings.draft().unwrap();
+            let wanted = last.bytes.clone();
+
+            if swapped {
+                assert!(matches!(last.write(), Saved::Written));
+                assert!(matches!(first.write(), Saved::Changed(_)));
+            } else {
+                assert!(matches!(first.write(), Saved::Written));
+                assert!(matches!(last.write(), Saved::Written));
+            }
+            assert_eq!(fs::read(root.path().join("settings.toml")).unwrap(), wanted);
+        }
+    }
+
+    #[test]
+    fn a_file_another_program_changed_is_left_alone() {
+        let root = tempfile::tempdir().unwrap();
+        let mut settings = settings_in(&root);
+        let theirs = "[general]\ntaskbar_progress = false\n";
+        fs::write(root.path().join("settings.toml"), theirs).unwrap();
+
+        settings.values.window.controls = false;
+        assert!(matches!(
+            settings.draft().unwrap().write(),
+            Saved::Changed(Some(_))
+        ));
+        assert_eq!(
+            fs::read_to_string(root.path().join("settings.toml")).unwrap(),
+            theirs
+        );
     }
 
     fn resume(provider: &str, playing: &str, position: f32) -> Resume {

@@ -1,6 +1,4 @@
 # common
-common-left = Ліворуч
-common-right = Праворуч
 common-search = Пошук
 common-unknown = Невідомо
 common-not-provided = Не вказано

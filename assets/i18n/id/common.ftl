@@ -1,6 +1,4 @@
 # common
-common-left = Kiri
-common-right = Kanan
 common-search = Cari
 common-unknown = Tidak diketahui
 common-not-provided = Tidak disediakan

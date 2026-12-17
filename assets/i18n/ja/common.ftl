@@ -1,6 +1,4 @@
 # common
-common-left = 左
-common-right = 右
 common-search = 検索
 common-unknown = 不明
 common-not-provided = 情報なし

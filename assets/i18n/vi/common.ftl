@@ -1,6 +1,4 @@
 # common
-common-left = Trái
-common-right = Phải
 common-search = Tìm kiếm
 common-unknown = Không rõ
 common-not-provided = Không được cung cấp

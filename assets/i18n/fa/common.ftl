@@ -1,6 +1,4 @@
 # common
-common-left = چپ
-common-right = راست
 common-search = جست‌وجو
 common-unknown = نامشخص
 common-not-provided = ارائه نشده

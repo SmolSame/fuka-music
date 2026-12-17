@@ -1,6 +1,4 @@
 # common
-common-left = 左
-common-right = 右
 common-search = 搜索
 common-unknown = 未知
 common-not-provided = 未提供

@@ -586,7 +586,6 @@ impl Render for TitleBar {
         // the right sidebar's toggle does from the right.
         let inset = traffic_lights_inset(settings, height).filter(|_| !window_fullscreen);
         let decorated = cfg!(not(target_os = "macos")) && controls;
-        let leading = decorated && settings.controls_on_left();
         #[cfg(not(target_os = "macos"))]
         let traffic_light = settings
             .traffic_light_controls()
@@ -659,10 +658,9 @@ impl Render for TitleBar {
                     .flex()
                     .flex_none()
                     .items_center()
-                    .map(|this| match (leading, inset) {
-                        (true, _) => this.pl_2(),
-                        (false, Some(inset)) => this.pl(inset),
-                        (false, None) => this.pl_3(),
+                    .map(|this| match inset {
+                        Some(inset) => this.pl(inset),
+                        None => this.pl_3(),
                     })
                     // The sidebar toggle sits as close to the history buttons as they sit to
                     // each other.
@@ -671,9 +669,6 @@ impl Render for TitleBar {
                         false => this.pr_3(),
                     })
                     .gap_1()
-                    .when(leading, |this| {
-                        this.child(window_controls(true, traffic_light))
-                    })
                     .when(navigation, |this| this.child(self.toggle())),
             )
             .child(
@@ -730,7 +725,7 @@ impl Render for TitleBar {
                         }),
                 )
             })
-            .when(decorated && !leading, |this| {
+            .when(decorated, |this| {
                 this.child(
                     div()
                         .flex_none()
@@ -742,7 +737,7 @@ impl Render for TitleBar {
                             !cfg!(target_os = "windows") || traffic_light.is_some(),
                             |this| this.pr_2(),
                         )
-                        .child(window_controls(false, traffic_light)),
+                        .child(window_controls(traffic_light)),
                 )
             })
             .children(menu)
@@ -826,12 +821,12 @@ fn open_startup(cx: &mut App) {
 
 /// The window controls Sonora draws. `traffic_light` holds whether the dots are reversed when
 /// they are drawn as traffic lights, and is `None` for the plain controls.
-fn window_controls(leading: bool, traffic_light: Option<bool>) -> AnyElement {
+fn window_controls(traffic_light: Option<bool>) -> AnyElement {
     match traffic_light {
-        Some(reversed) => TrafficLightControls::new(leading)
+        Some(reversed) => TrafficLightControls::new()
             .reversed(reversed)
             .into_any_element(),
-        None => WindowControls::new(leading).into_any_element(),
+        None => WindowControls::new().into_any_element(),
     }
 }
 

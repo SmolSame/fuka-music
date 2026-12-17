@@ -1,6 +1,4 @@
 # common
-common-left = Sinistra
-common-right = Destra
 common-search = Cerca
 common-unknown = Sconosciuto
 common-not-provided = Non specificato

@@ -664,10 +664,8 @@ impl SettingsView {
     /// The rows about the window's own frame, which differ by platform.
     fn decoration_slots() -> Vec<Slot> {
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-        let slots = vec![Slot::ServerSideDecorations, Slot::Side];
-        #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "macos")))]
-        let slots = vec![Slot::Decorations, Slot::Side];
-        #[cfg(target_os = "macos")]
+        let slots = vec![Slot::ServerSideDecorations];
+        #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
         let slots = vec![Slot::Decorations];
         slots
     }
@@ -734,53 +732,6 @@ impl SettingsView {
             })),
         )
         .into_any_element()
-    }
-
-    /// Whether Sonora draws the window's controls itself, which the side only shapes while it
-    /// does. On Linux and FreeBSD it reads the decorations the window got, as the title bar does,
-    /// since a compositor may answer a request for server-side ones with the client's own.
-    #[cfg(not(target_os = "macos"))]
-    fn own_controls(&self, window: &Window, cx: &App) -> bool {
-        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-        let shown = {
-            let _ = cx;
-            matches!(
-                window.window_decorations(),
-                gpui::Decorations::Client { .. }
-            )
-        };
-        #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
-        let shown = {
-            let _ = window;
-            self.settings.read(cx).window_controls()
-        };
-        shown
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    pub(super) fn side_row(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let left = self.settings.read(cx).controls_on_left();
-        let shown = self.own_controls(window, cx);
-
-        let sides = ui::TabBar::segmented(
-            "controls-side",
-            [(true, t!("common-left")), (false, t!("common-right"))],
-            left,
-            cx.listener(move |this, left: &bool, _, cx| {
-                if !shown {
-                    return;
-                }
-                let left = *left;
-                this.settings
-                    .update(cx, |settings, cx| settings.set_controls_on_left(left, cx));
-            }),
-        )
-        .flex_none()
-        .when(!shown, |bar| bar.opacity(0.4));
-
-        super::Row::tabs(told("settings-controls-side"), sides)
-            .disabled(!shown)
-            .into_any_element()
     }
 
     pub(super) fn motion_row(&self, cx: &mut Context<Self>) -> AnyElement {

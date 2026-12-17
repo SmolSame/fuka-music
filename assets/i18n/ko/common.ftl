@@ -1,6 +1,4 @@
 # common
-common-left = 왼쪽
-common-right = 오른쪽
 common-search = 검색
 common-unknown = 알 수 없음
 common-not-provided = 제공되지 않음

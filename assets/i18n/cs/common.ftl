@@ -1,6 +1,4 @@
 # common
-common-left = Vlevo
-common-right = Vpravo
 common-search = Hledat
 common-unknown = Neznámé
 common-not-provided = Neuvedeno

@@ -200,8 +200,6 @@ enum Slot {
     ServerSideDecorations,
     #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
     Decorations,
-    #[cfg(not(target_os = "macos"))]
-    Side,
     Motion,
     Pace,
     AdaptiveMenu,
@@ -1239,11 +1237,6 @@ impl SettingsView {
                 t!("settings-window-controls"),
                 t!("settings-window-controls-detail"),
             ),
-            #[cfg(not(target_os = "macos"))]
-            Slot::Side => (
-                t!("settings-controls-side"),
-                t!("settings-controls-side-detail"),
-            ),
             Slot::AdaptiveMenu => (
                 t!("settings-adaptive-menu"),
                 t!("settings-adaptive-menu-detail"),
@@ -1490,8 +1483,6 @@ impl SettingsView {
             Slot::ServerSideDecorations => self.server_side_decorations_row(cx),
             #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
             Slot::Decorations => self.decorations_row(cx),
-            #[cfg(not(target_os = "macos"))]
-            Slot::Side => self.side_row(window, cx),
             Slot::AdaptiveMenu => self.adaptive_menu_row(cx),
             Slot::Normalisation => self.playback_row(cx),
             Slot::Gapless => self.gapless_row(cx),

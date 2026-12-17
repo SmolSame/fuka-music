@@ -30,7 +30,6 @@
   "appearance.server_side_decorations": "window.server_side_decorations",
   "appearance.window_rounding": "window.rounding",
   "appearance.window_controls": "window.controls",
-  "appearance.controls_on_left": "window.controls_on_left",
   "appearance.traffic_light_controls": "window.traffic_lights",
   "appearance.traffic_light_reversed": "window.traffic_lights_reversed",
   "appearance.os_fullscreen": "window.os_fullscreen",

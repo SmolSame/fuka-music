@@ -1,6 +1,4 @@
 # common
-common-left = Sol
-common-right = Sağ
 common-search = Ara
 common-unknown = Bilinmiyor
 common-not-provided = Belirtilmemiş

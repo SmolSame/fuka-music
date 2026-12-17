@@ -180,15 +180,18 @@ impl RenderOnce for WindowFrame {
 #[derive(IntoElement)]
 pub struct WindowControls {
     base: Div,
-    leading: bool,
 }
 
 impl WindowControls {
-    pub fn new(leading: bool) -> Self {
-        Self {
-            base: div(),
-            leading,
-        }
+    #[track_caller]
+    pub fn new() -> Self {
+        Self { base: div() }
+    }
+}
+
+impl Default for WindowControls {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -205,7 +208,7 @@ impl RenderOnce for WindowControls {
         let theme = *cx.theme();
         let overrides = std::mem::take(self.base.style());
 
-        let mut wanted = [
+        let wanted = [
             supported.minimize.then_some(Control::Minimize),
             supported.maximize.then_some(match maximized {
                 true => Control::Restore,
@@ -213,10 +216,6 @@ impl RenderOnce for WindowControls {
             }),
             Some(Control::Close),
         ];
-
-        if self.leading {
-            wanted.reverse();
-        }
 
         let is_windows = cfg!(target_os = "windows");
         let caption = match is_windows {

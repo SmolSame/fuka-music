@@ -1,6 +1,4 @@
 # common
-common-left = Esquerra
-common-right = Dreta
 common-search = Cerca
 common-unknown = Desconegut
 common-not-provided = Sense especificar

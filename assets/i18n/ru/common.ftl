@@ -1,6 +1,4 @@
 # common
-common-left = Слева
-common-right = Справа
 common-search = Поиск
 common-unknown = Неизвестно
 common-not-provided = Не указано

@@ -9,20 +9,19 @@ const GLYPH: Pixels = px(7.);
 const GROUP: &str = "traffic-light-controls";
 
 /// Window controls drawn as three colored dots that show their glyph on hover. The colors stay
-/// unthemed because the look is the familiar convention. On the left they read red, yellow,
-/// green and on the right the row is mirrored, so close always stands at the outer edge.
+/// unthemed because the look is the familiar convention. They read green, yellow, red, the
+/// convention mirrored, so close stands at the window's edge.
 #[derive(IntoElement)]
 pub struct TrafficLightControls {
     base: Div,
-    leading: bool,
     reversed: bool,
 }
 
 impl TrafficLightControls {
-    pub fn new(leading: bool) -> Self {
+    #[track_caller]
+    pub fn new() -> Self {
         Self {
             base: div(),
-            leading,
             reversed: false,
         }
     }
@@ -31,6 +30,12 @@ impl TrafficLightControls {
     pub fn reversed(mut self, reversed: bool) -> Self {
         self.reversed = reversed;
         self
+    }
+}
+
+impl Default for TrafficLightControls {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -73,9 +78,7 @@ impl RenderOnce for TrafficLightControls {
         if self.reversed {
             wanted[1..].reverse();
         }
-        if !self.leading {
-            wanted.reverse();
-        }
+        wanted.reverse();
 
         let mut controls = self
             .base

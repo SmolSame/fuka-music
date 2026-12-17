@@ -1,6 +1,4 @@
 # common
-common-left = Majtas
-common-right = Djathtas
 common-search = Kërko
 common-unknown = I panjohur
 common-not-provided = Nuk është dhënë
