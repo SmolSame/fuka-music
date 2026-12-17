@@ -215,7 +215,7 @@ jobs:
             cp "$licence" "$resources/icons/LICENSE.$(basename "$(dirname "$licence")")"
           done
           jq -n --arg version "$number" --arg commit "$GITHUB_SHA" \
-            '{version: $version, channel: "stable", commit: $commit}' > "$resources/sonora-build.json"
+            '{version: $version, channel: "stable", commit: $commit}' > "$resources/fuka-build.json"
           sed "s/@VERSION@/$number/g" assets/macos/Info.plist > Fuka.app/Contents/Info.plist
           plutil -lint Fuka.app/Contents/Info.plist
           codesign --force --sign - Fuka.app
