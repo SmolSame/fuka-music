@@ -173,7 +173,7 @@ impl Screen {
 }
 
 /// One page of settings. The first thirteen are sections of the six tabs, each tab showing its sections
-/// one after another on one scrolling page, and the last three are drill-ins that open from a row
+/// one after another on one scrolling page, and the rest are drill-ins that open from a row
 /// on their parent page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsPage {
@@ -194,11 +194,12 @@ pub enum SettingsPage {
     MusicFolders,
     RadioStations,
     Accounts,
+    Screensaver,
 }
 
 impl SettingsPage {
     /// Every page, the sections first and the drill-ins after them.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Providers,
         Self::General,
         Self::Appearance,
@@ -216,6 +217,7 @@ impl SettingsPage {
         Self::MusicFolders,
         Self::RadioStations,
         Self::Accounts,
+        Self::Screensaver,
     ];
 
     pub fn id(self) -> &'static str {
@@ -237,6 +239,7 @@ impl SettingsPage {
             Self::MusicFolders => "music-folders",
             Self::RadioStations => "radio-stations",
             Self::Accounts => "accounts",
+            Self::Screensaver => "screensaver",
         }
     }
 
@@ -260,6 +263,7 @@ impl SettingsPage {
             Self::MusicFolders => "settings-music-folders",
             Self::RadioStations => "settings-radio-stations",
             Self::Accounts => "settings-accounts",
+            Self::Screensaver => "screensaver-title",
         }
     }
 
@@ -267,6 +271,7 @@ impl SettingsPage {
     pub fn parent(self) -> Option<Self> {
         match self {
             Self::LyricsSources => Some(Self::Lyrics),
+            Self::Screensaver => Some(Self::NowPlaying),
             Self::MusicFolders | Self::RadioStations | Self::Accounts => Some(Self::Providers),
             _ => None,
         }
@@ -285,7 +290,9 @@ impl SettingsPage {
             | Self::Accounts
             | Self::General
             | Self::About => SettingsTab::General,
-            Self::Appearance | Self::PlayerBar | Self::NowPlaying => SettingsTab::Appearance,
+            Self::Appearance | Self::PlayerBar | Self::NowPlaying | Self::Screensaver => {
+                SettingsTab::Appearance
+            }
             Self::Lyrics | Self::LyricsSources => SettingsTab::Lyrics,
             Self::Playback | Self::Sound | Self::Storage => SettingsTab::Playback,
             Self::Discord | Self::Scrobbling => SettingsTab::Integrations,

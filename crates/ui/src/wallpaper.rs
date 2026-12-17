@@ -91,6 +91,44 @@ pub fn wallpaper(bytes: &[u8], room: (u32, u32)) -> Result<RenderImage, ImageCac
     Ok(image)
 }
 
+/// The longest side a cutout is held at.
+const CUTOUT_EDGE: u32 = 512;
+
+/// Decodes the first frame of the image in `bytes` as a picture to draw over others, no larger
+/// than it is ever drawn, and turned around when `mirrored`.
+pub fn cutout(bytes: &[u8], mirrored: bool) -> Result<RenderImage, ImageCacheError> {
+    let image = reduced(bytes)?;
+    let image = match mirrored {
+        true => image.fliph(),
+        false => image,
+    };
+    let mut image = premultiplied(image).into_rgba8();
+    bgra(&mut image);
+    Ok(RenderImage::new(vec![Frame::new(image)]))
+}
+
+/// The image in `bytes` as a PNG no larger than `cutout` needs it, to keep a copy of.
+pub fn cutout_file(bytes: &[u8]) -> Result<Vec<u8>, ImageCacheError> {
+    let mut file = Cursor::new(Vec::new());
+    reduced(bytes)?.write_to(&mut file, ImageFormat::Png)?;
+    Ok(file.into_inner())
+}
+
+/// The first frame of the image in `bytes`, at most `CUTOUT_EDGE` on its longer side.
+fn reduced(bytes: &[u8]) -> Result<DynamicImage, ImageCacheError> {
+    let mut decoder = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()?
+        .into_decoder()?;
+    let orientation = decoder.orientation()?;
+    let mut image = DynamicImage::from_decoder(decoder)?;
+    image.apply_orientation(orientation);
+    let image = DynamicImage::ImageRgba8(image.into_rgba8());
+    match image.width().max(image.height()) > CUTOUT_EDGE {
+        true => Ok(image.resize(CUTOUT_EDGE, CUTOUT_EDGE, imageops::FilterType::CatmullRom)),
+        false => Ok(image),
+    }
+}
+
 fn still(mut decoder: impl ImageDecoder, room: (u32, u32)) -> Result<Frame, ImageCacheError> {
     let orientation = decoder.orientation()?;
     let mut image = DynamicImage::from_decoder(decoder)?;
@@ -223,7 +261,7 @@ mod tests {
 
     use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
 
-    use super::wallpaper;
+    use super::{cutout, cutout_file, wallpaper};
 
     /// A 1x1 GIF of one frame.
     const GIF: &str = "47494638396101000100800000000000ffffff2c00000000010001000002024401003b";
@@ -282,5 +320,16 @@ mod tests {
                 "white premultiplied is its own alpha"
             );
         }
+    }
+
+    #[test]
+    fn a_kept_picture_is_no_larger_than_it_is_drawn() {
+        let mut file = std::io::Cursor::new(Vec::new());
+        let wide = image::RgbaImage::from_pixel(1400, 700, image::Rgba([200, 30, 60, 128]));
+        wide.write_to(&mut file, image::ImageFormat::Png).unwrap();
+        let kept = cutout_file(file.get_ref()).unwrap();
+        let shown = cutout(&kept, true).unwrap().size(0);
+        assert_eq!((shown.width.0, shown.height.0), (512, 256));
+        assert!(cutout_file(b"no picture").is_err());
     }
 }

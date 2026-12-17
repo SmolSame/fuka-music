@@ -152,7 +152,7 @@ pub(crate) fn room(window: &Window, cx: &App) -> (u32, u32) {
 }
 
 /// Reads the file at `path` and decodes it for a screen of `room` device pixels.
-fn read(path: &Path, room: (u32, u32)) -> Result<RenderImage, ImageCacheError> {
+pub(crate) fn read(path: &Path, room: (u32, u32)) -> Result<RenderImage, ImageCacheError> {
     let size = std::fs::metadata(path)?.len();
     if size > MAX_FILE_BYTES {
         return Err(ImageCacheError::Asset(

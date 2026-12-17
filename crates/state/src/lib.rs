@@ -43,6 +43,7 @@ mod remote;
 mod reposts;
 mod requirements;
 mod scan;
+mod screensaver;
 mod scrobble;
 mod search;
 mod session;
@@ -116,6 +117,10 @@ pub use remote::{Remote, attach as attach_remote};
 pub use reposts::Reposts;
 pub use requirements::{Requirement, Requirements};
 pub use scan::Scan;
+pub use screensaver::{
+    APP_FONT, Animal, Backdrop, CLOCK_FONT, MOST_PICTURES, NATIVES, Screensaver, Swell, Tone,
+    WAITS, pictures_dir,
+};
 pub use scrobble::{ScrobbleRow, ScrobbleState, Scrobbling};
 pub use search::{AlbumHit, ArtistHit, Hit, Kind, PlaylistHit, Search};
 pub use session::{Failure, ProviderInfo, Session, SessionEvent, SessionState, Source};

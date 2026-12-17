@@ -5,6 +5,7 @@ mod button;
 mod card;
 mod checkbox;
 mod controls;
+mod corners;
 mod deck;
 mod drag;
 mod dropdown;
@@ -32,6 +33,7 @@ mod menu;
 mod metrics;
 mod modal;
 pub mod motion;
+mod night_sea;
 mod notice;
 mod option_card;
 mod otp;
@@ -87,6 +89,7 @@ pub use checkbox::Checkbox;
 pub use controls::WindowControls;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub use controls::WindowFrame;
+pub use corners::CornerCover;
 pub use deck::Deck;
 pub use drag::{Edge, Ghost, drop_gap, drop_into, drop_marker, grip, picked_gap_sits};
 pub use dropdown::Dropdown;
@@ -125,6 +128,9 @@ pub use motion::{
     PRESS_SCALE_CARD, Pace, Pressing, Rising, Springs, Sprung, Stillness, Veiled, css_ease,
     css_ease_out, dim_span, ease_in_out_cubic, ease_in_out_expo, ease_out_cubic, ease_out_expo,
     ease_out_quad, entrance_span, glow_fill, mix, paced, smoothstep, spring,
+};
+pub use night_sea::{
+    Kind as SwimmerKind, NEAREST as NEAREST_WATER, Night, NightSea, Spots, Swimmer,
 };
 pub use notice::Notice;
 pub use option_card::OptionCard;
@@ -176,5 +182,5 @@ pub use vacancy::Vacancy;
 pub use veil::{VeilEdge, VeilRamp, effects, veil};
 pub use view::Mode;
 pub use visualizer::{Levels, Visualizer, VisualizerStyle};
-pub use wallpaper::{Backed, WALLPAPER_TRANSPARENCY, wallpaper};
+pub use wallpaper::{Backed, WALLPAPER_TRANSPARENCY, cutout, cutout_file, wallpaper};
 pub use waves::Waves;

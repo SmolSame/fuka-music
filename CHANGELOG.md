@@ -10,6 +10,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Now playing is a page between the sidebars: press the cover in the player bar to open it and again to leave. The cover stands large in the middle with the song under it, the page and the bars around it take its colours, and the panel beside it has tabs for the queue, the lyrics and the comments. The queue says what it plays from, how much is left and has the Autoplay switch. `F` still opens the player over the whole window, and `F11` does from this page.
+- A screensaver: left alone for 5 minutes with music playing, Fuka turns into a sea at night, with the moon on the water, a shark's fin swimming by, a large clock, the date and the song. Press anywhere to go back to where you were. The playback keys work without leaving it. The moon button on Now playing opens it at once. It stays inside Fuka's own window.
+- Settings → Appearance → Now playing → Screensaver makes it yours, with a picture that changes as you go: the night sea, a photo of your own or the blurred cover behind it, the sea's colour, how high the waves stand, ducks, a whale, dolphins and a paper boat beside the fin, and PNG pictures of your own. Drag anyone in the picture to where you want them, or set their size, pace, distance and direction. The clock comes in nine handwritings, the app's font or any font on your computer.
 - The water of the seek bar takes its colour from the cover. Settings → Appearance → Player bar has the switch.
 - The mini player has the water and the fin too.
 

@@ -327,7 +327,8 @@ impl SidebarRight {
     }
 
     fn remember(&self, cx: &mut Context<Self>) {
-        let open = self.open;
+        // one that only stands open beside the song playing is still shut for everywhere else
+        let open = self.open && !self.lent;
         self.settings
             .update(cx, |settings, cx| settings.set_sidebar_right_open(open, cx));
         self.attend(cx);

@@ -1,6 +1,8 @@
 use gpui::{AnyView, Context, Entity, MouseButton, NavigationDirection, Render, Task};
 use gpui::{App, Font, FontFallbacks, SharedString, StyleRefinement, font, prelude::*};
-use gpui::{Pixels, Window, deferred, div};
+use std::time::{Duration, Instant};
+
+use gpui::{Pixels, Subscription, Window, deferred, div};
 use input::{
     CloseWindow, MinimizeWindow, NavigateBack, NavigateForward, OpenAlbums, OpenArtists,
     OpenFilter, OpenHistory, OpenHome, OpenPlaylists, OpenRadio, OpenSearch, OpenSettings,
@@ -30,6 +32,7 @@ use crate::screens::customize::{self, CustomizeView};
 use crate::screens::radio::RadioView;
 use crate::screens::search::SearchView;
 use crate::screens::settings::SettingsHeader;
+use crate::screensaver::{self, Screensaver};
 use crate::shared::ambient::{self, Ambient};
 use crate::shared::confirm::Confirm;
 use crate::shared::menus::CardMenu;
@@ -60,6 +63,12 @@ const SHELL_ZOOM_REST: f32 = 1e-3;
 /// The paint layer toasts take. Dialogs paint at 0 and menus at 1, so a toast shows over an
 /// open dialog and a menu opened after it still shows over the toast.
 const TOAST_LAYER: usize = 1;
+/// Over the dialogs and the toasts, since it covers the window whole.
+const SAVER_LAYER: usize = 2;
+/// How long the screensaver takes to fade in and out.
+const SAVER_FADE: gpui::SpringConfig = ui::spring(0.7, 0.);
+/// The least time between two looks at how long the window was left alone.
+const IDLE_LOOK: Duration = Duration::from_secs(2);
 
 struct Screens {
     home: Entity<HomeView>,
@@ -234,6 +243,18 @@ pub struct Root {
     parted: Option<Theme>,
     screens: Screens,
     adaptive: Entity<Adaptive>,
+    /// The sea that shows while the app is left alone.
+    saver: Entity<Screensaver>,
+    /// How much of it is in view, from 0 to 1, while any of it is.
+    saver_fade: Option<Sprung>,
+    /// Whether the focus went to it, to hand it back once it leaves.
+    saver_focused: bool,
+    /// When the listener last touched the window.
+    touched: Instant,
+    /// Whether any of the window is on screen.
+    in_view: bool,
+    _visibility: Subscription,
+    _idle: Task<()>,
     background: Option<gpui::WindowBackgroundAppearance>,
     /// The image laid behind the window, when the settings name one.
     pub(crate) wallpaper: Wallpaper,
@@ -438,6 +459,22 @@ impl Root {
             .detach();
 
         let adaptive = cx.new(|cx| Adaptive::new(playback.clone(), cx));
+        let saver = Screensaver::shared(cx);
+        let this = cx.weak_entity();
+        let visibility = window.observe_window_visibility(move |visibility, _, cx| {
+            let in_view = visibility.is_visible();
+            this.update(cx, |this, _| {
+                this.in_view = in_view;
+                this.touch();
+            })
+            .ok();
+        });
+        cx.observe(&saver, |_, _, cx| cx.notify()).detach();
+        // whatever opens a page, from here or from another program, means to show it
+        cx.subscribe(&navigation, |_, _, _: &NavigationEvent, cx| {
+            Screensaver::close(cx)
+        })
+        .detach();
 
         let mut root = Self {
             session,
@@ -490,6 +527,13 @@ impl Root {
                 settings_open: false,
             },
             adaptive,
+            saver,
+            saver_fade: None,
+            saver_focused: false,
+            touched: Instant::now(),
+            in_view: window.is_visible(),
+            _visibility: visibility,
+            _idle: Self::wait(cx),
             ambient,
             jam_invite: cx.new(JamInvite::new),
             theme_invite: cx.new(ThemeInvite::new),
@@ -727,6 +771,83 @@ impl Root {
             (false, RootView::Fullscreen) => Some(self.shells.fullscreen.read(cx).focus_handle()),
         };
         ui::FocusFallback::set(fallback, cx);
+    }
+
+    /// Shows the screensaver once the window was left alone for as long as the settings say, with
+    /// music playing and the window in view. The player over the whole window is left as it is,
+    /// since whoever reads the lyrics there touches nothing either.
+    fn wait(cx: &mut Context<Self>) -> Task<()> {
+        cx.spawn(async move |this, cx| {
+            let mut left = IDLE_LOOK;
+            loop {
+                cx.background_executor().timer(left).await;
+                let next = this.update(cx, |this, cx| {
+                    let settings = Sonora::global(cx).settings.clone();
+                    let saver = settings.read(cx).screensaver();
+                    let wait = Duration::from_secs(60 * u64::from(saver.minutes.clamp(1, 600)));
+                    let due = wait.saturating_sub(this.touched.elapsed());
+                    if !saver.enabled || !due.is_zero() {
+                        return due.max(IDLE_LOOK);
+                    }
+                    let free = this.view == RootView::Workspace
+                        && !this.signing_in
+                        && this.in_view
+                        && !cx.has_active_drag();
+                    if free && screensaver::playing(&this.playback, cx) {
+                        Screensaver::open(cx);
+                    }
+                    IDLE_LOOK
+                });
+                match next {
+                    Ok(next) => left = next,
+                    Err(_) => break,
+                }
+            }
+        })
+    }
+
+    /// Notes that the listener is here.
+    fn touch(&mut self) {
+        self.touched = Instant::now();
+    }
+
+    /// How much of the screensaver is in view, and takes the focus to it and back.
+    fn saver_seen(&mut self, window: &mut Window, cx: &mut Context<Self>) -> f32 {
+        let shown = self.saver.read(cx).is_shown();
+        if shown != self.saver_focused {
+            self.saver_focused = shown;
+            match shown {
+                true => {
+                    let focus = self.saver.read(cx).focus().clone();
+                    window.focus(&focus, cx);
+                }
+                false => {
+                    self.touch();
+                    self.pending.get_or_insert(match self.view {
+                        RootView::Workspace => Focus::Workspace,
+                        RootView::Fullscreen => Focus::Fullscreen,
+                    });
+                }
+            }
+        }
+        let target = f32::from(shown);
+        if cx.reduce_motion() {
+            self.saver_fade = None;
+            return target;
+        }
+        if self.saver_fade.is_none() && !shown {
+            return 0.;
+        }
+        let seen = self
+            .saver_fade
+            .get_or_insert_with(|| Sprung::at(0.))
+            .follow(target, SAVER_FADE, SHELL_ZOOM_REST, window, cx)
+            .clamp(0., 1.);
+        if !shown && seen <= 0. {
+            self.saver_fade = None;
+            self.saver.update(cx, |saver, _| saver.rest());
+        }
+        seen
     }
 
     fn toggle_fullscreen(&mut self, cx: &mut Context<Self>) {
@@ -1781,6 +1902,10 @@ impl Render for Root {
             .children(self.overlays.mount(&self.theme_invite, window, cx))
             .children(self.overlays.mount(&self.powerbar, window, cx));
 
+        // Nothing under a screensaver that covers the window whole is drawn at all, which leaves
+        // the sea the only thing that moves and lets go of the covers on the page.
+        let saver = self.saver_seen(window, cx);
+        let hushed = saver >= 1.;
         // Whether the page colour goes down under everything. The ambient field, the ground
         // fading in under an opening player and a see-through workspace each bring their own.
         let paged = !ambient && !opening && !grounded;
@@ -1799,12 +1924,13 @@ impl Render for Root {
             })
             .when(paged && !backed, |this| this.bg(theme.background))
             .text_color(theme.foreground)
-            .capture_any_mouse_down(|_, window, cx| {
+            .capture_any_mouse_down(cx.listener(|this, _, window, cx| {
+                this.touch();
                 if ui::MiddleScroll::cancel(cx) {
                     window.refresh();
                     cx.stop_propagation();
                 }
-            })
+            }))
             .capture_any_mouse_up(|event, window, cx| {
                 if event.button == MouseButton::Middle
                     && ui::MiddleScroll::release(event.position, cx)
@@ -1817,15 +1943,20 @@ impl Render for Root {
                     window.refresh();
                 }
             })
-            .capture_key_down(|event, window, cx| {
+            .capture_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                this.touch();
                 if event.keystroke.key == "escape" && ui::MiddleScroll::cancel(cx) {
                     window.refresh();
                     cx.stop_propagation();
                 }
-            })
-            .on_mouse_move(|event, window, cx| {
-                ui::MiddleScroll::follow(event.position, window, cx);
-            })
+            }))
+            .on_mouse_move(
+                cx.listener(|this, event: &gpui::MouseMoveEvent, window, cx| {
+                    this.touch();
+                    ui::MiddleScroll::follow(event.position, window, cx);
+                }),
+            )
+            .on_scroll(cx.listener(|this, _, _, _| this.touch()))
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
                 |_, _, cx| back(cx),
@@ -1892,7 +2023,9 @@ impl Render for Root {
                 }),
             )
             // The ambient background sits behind everything, title bar included.
-            .when(ambient && !opening, |this| this.child(self.ambient.clone()))
+            .when(ambient && !opening && !hushed, |this| {
+                this.child(self.ambient.clone())
+            })
             .children(leaving)
             .children(arriving)
             // The sign-in screen fills the whole window, under the bar.
@@ -1901,26 +2034,40 @@ impl Render for Root {
             })
             // The bar only changes when it is told to, so a frame drawn for the lyrics or the
             // progress bar replays it rather than building it again.
-            .child(
-                div()
-                    .w_full()
-                    .flex_none()
-                    // A see-through workspace's bar paints its own ground, so it fades in with
-                    // the rest of the workspace rather than standing whole under the player
-                    // leaving.
-                    .when(hidden > 0. && grounded, |this| {
-                        this.opacity(stacked(hidden, parted.background.a))
-                    })
-                    .child(
-                        self.title_bar.clone().cached(
-                            StyleRefinement::default()
-                                .w_full()
-                                .h(ui::snapped(theme.metrics.title_bar, window))
-                                .flex_none(),
+            .when(!hushed, |this| {
+                this.child(
+                    div()
+                        .w_full()
+                        .flex_none()
+                        // A see-through workspace's bar paints its own ground, so it fades in with
+                        // the rest of the workspace rather than standing whole under the player
+                        // leaving.
+                        .when(hidden > 0. && grounded, |this| {
+                            this.opacity(stacked(hidden, parted.background.a))
+                        })
+                        .child(
+                            self.title_bar.clone().cached(
+                                StyleRefinement::default()
+                                    .w_full()
+                                    .h(ui::snapped(theme.metrics.title_bar, window))
+                                    .flex_none(),
+                            ),
                         ),
-                    ),
-            )
-            .when(!show_sign_in, |this| this.child(shell));
+                )
+            })
+            .when(!show_sign_in && !hushed, |this| this.child(shell))
+            .when(saver > 0., |this| {
+                this.child(
+                    deferred(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .opacity(saver)
+                            .child(self.saver.clone()),
+                    )
+                    .with_priority(SAVER_LAYER),
+                )
+            });
         // A closed menu or dialog fades out here, over everything else in the window.
         let root = root.child(ui::lingers());
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]

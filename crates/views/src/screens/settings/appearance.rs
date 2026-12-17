@@ -8,7 +8,7 @@ use gpui::{
 };
 use i18n::t;
 use router::{Destination, navigate};
-use state::{Outcome, SYSTEM_FONT, Toasts};
+use state::{APP_FONT, Outcome, SYSTEM_FONT, Toasts};
 use ui::{
     ActiveTheme as _, Button, Label, Look, MAX_FONT, MAX_TRANSPARENCY, MIN_FONT, MenuItem,
     OptionCard, Pace, Picker, Rounding, RowSize, Scrubber, Stillness, Switch, Theme, ThemeKind,
@@ -16,7 +16,7 @@ use ui::{
 
 use super::Row;
 use super::rows::{Announced as _, Stepper, grid, told};
-use super::{Group, SettingsView, Slot, TYPEFACES};
+use super::{CLOCK_TYPEFACES, Group, SettingsView, Slot, TYPEFACES};
 use crate::shared::popups::matches_query;
 use crate::shared::row_button::RowButton as _;
 
@@ -34,6 +34,40 @@ const TYPEFACE_BATCH: usize = 3;
 /// control.
 const SEPARATOR: f32 = 0.7;
 const ROW_SIZE: &str = "row-size";
+
+/// What a font is picked for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Faces {
+    /// The whole app.
+    App,
+    /// The clock of the screensaver.
+    Clock,
+}
+
+impl Faces {
+    /// The popover the picker opens.
+    fn key(self) -> &'static str {
+        match self {
+            Self::App => TYPEFACES,
+            Self::Clock => CLOCK_TYPEFACES,
+        }
+    }
+
+    /// The choice that is no font on the computer, and what it is called.
+    fn own(self) -> &'static str {
+        match self {
+            Self::App => SYSTEM_FONT,
+            Self::Clock => APP_FONT,
+        }
+    }
+
+    fn own_label(self) -> SharedString {
+        match self {
+            Self::App => t!("settings-typeface-system"),
+            Self::Clock => t!("screensaver-font-app"),
+        }
+    }
+}
 
 impl SettingsView {
     /// The Appearance page: the theme, the icons and corners as cards, then how the interface
@@ -69,15 +103,41 @@ impl SettingsView {
         }
     }
 
-    pub(super) fn typeface_entries(&self) -> Vec<SharedString> {
+    /// Which of the two font pickers is open.
+    pub(super) fn picking_face(&self) -> Option<Faces> {
+        [Faces::App, Faces::Clock]
+            .into_iter()
+            .find(|faces| self.popovers.shows(faces.key()))
+    }
+
+    /// The font chosen in the picker of `faces`.
+    pub(super) fn chosen_face(&self, faces: Faces, cx: &App) -> String {
+        match faces {
+            Faces::App => self.settings.read(cx).font().to_owned(),
+            Faces::Clock => self.clock_face(cx),
+        }
+    }
+
+    fn set_face(&mut self, faces: Faces, name: String, cx: &mut Context<Self>) {
+        match faces {
+            Faces::App => self
+                .settings
+                .update(cx, |settings, cx| settings.set_font(name, cx)),
+            Faces::Clock => self.set_clock_face(name, cx),
+        }
+        self.popovers.close();
+        cx.notify();
+    }
+
+    pub(super) fn typeface_entries(&self, faces: Faces) -> Vec<SharedString> {
         let asked = self.typefaces.query();
         let installed = self.installed.as_deref().unwrap_or_default();
 
-        std::iter::once(SharedString::from(SYSTEM_FONT))
+        std::iter::once(SharedString::from(faces.own()))
             .chain(installed.iter().cloned())
             .filter(|name| {
-                let label = match name.as_ref() == SYSTEM_FONT {
-                    true => t!("settings-typeface-system"),
+                let label = match name.as_ref() == faces.own() {
+                    true => faces.own_label(),
                     false => name.clone(),
                 };
                 matches_query(name, &label, &asked)
@@ -88,24 +148,21 @@ impl SettingsView {
 
     /// The picker of the typeface, which searches the installed faces and draws each one it
     /// lists in its own face.
-    fn typeface_picker(&self, cx: &mut Context<Self>) -> AnyElement {
-        let chosen = self.settings.read(cx).font().to_owned();
-        let bundled = chosen == SYSTEM_FONT;
+    pub(super) fn typeface_picker(&self, faces: Faces, cx: &mut Context<Self>) -> AnyElement {
+        let chosen = self.chosen_face(faces, cx);
+        let bundled = chosen == faces.own();
         let current = match bundled {
-            true => t!("settings-typeface-system"),
+            true => faces.own_label(),
             false => SharedString::from(chosen.clone()),
         };
 
-        let picking = self.popovers.shows(TYPEFACES);
+        let picking = self.popovers.shows(faces.key());
         let asked = self.typefaces.query();
         let installed = self.installed.as_deref().unwrap_or_default();
 
         let mut entries = Vec::new();
         if picking {
-            entries.push((
-                SharedString::from(SYSTEM_FONT),
-                t!("settings-typeface-system"),
-            ));
+            entries.push((SharedString::from(faces.own()), faces.own_label()));
             entries.extend(installed.iter().map(|name| (name.clone(), name.clone())));
             entries = entries
                 .into_iter()
@@ -157,7 +214,7 @@ impl SettingsView {
                 .map(|(place, (id, label))| {
                     let name = id.clone();
                     let preview = name.clone();
-                    let wanted = name.as_ref() != SYSTEM_FONT && previewed.contains(&place);
+                    let wanted = name.as_ref() != faces.own() && previewed.contains(&place);
                     let shows = match (wanted, faced.contains(&name)) {
                         (false, _) => false,
                         (true, true) => true,
@@ -178,11 +235,7 @@ impl SettingsView {
                         .checked(chosen == name.as_ref())
                         .when(shows, |item| item.face(preview))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            let name = name.to_string();
-                            this.settings
-                                .update(cx, |settings, cx| settings.set_font(name, cx));
-                            this.popovers.close();
-                            cx.notify();
+                            this.set_face(faces, name.to_string(), cx);
                         }))
                 })
                 .collect::<Vec<_>>();
@@ -199,8 +252,11 @@ impl SettingsView {
             .detach();
         }
 
-        let picker = Picker::new(TYPEFACES, &self.popovers, current)
-            .name(t!("settings-typeface"))
+        let picker = Picker::new(faces.key(), &self.popovers, current)
+            .name(match faces {
+                Faces::App => t!("settings-typeface"),
+                Faces::Clock => t!("screensaver-font"),
+            })
             .width(Picker::WIDE)
             .menu(self.typefaces.menu("typefaces-menu", Picker::WIDE))
             .items(items)
@@ -221,10 +277,7 @@ impl SettingsView {
                 let Some(name) = submitted.get(place) else {
                     return;
                 };
-                this.settings
-                    .update(cx, |settings, cx| settings.set_font(name.to_string(), cx));
-                this.popovers.close();
-                cx.notify();
+                this.set_face(faces, name.to_string(), cx);
             },
             cx,
         );
@@ -304,7 +357,7 @@ impl SettingsView {
         let theme = *cx.theme();
         let look = self.look(cx);
         let overrides = self.settings.read(cx).theme_overrides();
-        let typeface = self.typeface_picker(cx);
+        let typeface = self.typeface_picker(Faces::App, cx);
 
         let step = |delta: f32| {
             let wanted = (look.font + delta).clamp(MIN_FONT, MAX_FONT);

@@ -15,6 +15,7 @@ use state::{Cover, Playback, Sonora};
 use ui::{ActiveTheme as _, Artwork, Button, Label, Motion, Motioned as _, Popup, Scrollbar, Text};
 
 use crate::chrome::{Chrome, PlayerBar};
+use crate::screensaver::Screensaver;
 use crate::shared::artist_links::ArtistLinks as _;
 use crate::shared::menus::ItemMenu;
 use crate::shared::now_playing::title_page;
@@ -315,6 +316,15 @@ impl Render for NowPlayingView {
                     ),
             )
             .child(div().absolute().top_3().left_4().child(close))
+            .child(
+                div().absolute().top_3().right_4().child(
+                    Button::new("now-playing-screensaver")
+                        .ghost()
+                        .icon("icons/moon.svg")
+                        .tooltip("screensaver-open")
+                        .on_click(|_, _, cx| Screensaver::open(cx)),
+                ),
+            )
             .children(menu)
             .into_any_element()
     }

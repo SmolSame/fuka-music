@@ -466,6 +466,7 @@ struct Values {
     motion: Motion,
     player_bar: PlayerBar,
     visualizer: Visualizer,
+    screensaver: crate::Screensaver,
     playback: Playback,
     output: Output,
     equalizer: Equalizer,
@@ -2112,6 +2113,11 @@ impl AppSettings {
         self.values.player_bar.wave_motion
     }
 
+    /// What shows while the app is left alone, and when.
+    pub fn screensaver(&self) -> &crate::Screensaver {
+        &self.values.screensaver
+    }
+
     /// Whether the wave of the seek bar takes its colour from the cover.
     pub fn player_bar_wave_color(&self) -> bool {
         self.values.player_bar.wave_color
@@ -3204,6 +3210,15 @@ impl AppSettings {
 
     pub fn set_player_bar_wave_motion(&mut self, moves: bool, cx: &mut Context<Self>) {
         self.values.player_bar.wave_motion = moves;
+        self.schedule_save(cx);
+    }
+
+    pub fn change_screensaver(
+        &mut self,
+        change: impl FnOnce(&mut crate::Screensaver),
+        cx: &mut Context<Self>,
+    ) {
+        change(&mut self.values.screensaver);
         self.schedule_save(cx);
     }
 

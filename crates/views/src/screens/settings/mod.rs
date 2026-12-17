@@ -44,6 +44,7 @@ mod playback;
 mod player_bar;
 mod preview;
 mod rows;
+mod screensaver;
 mod scrobbling;
 mod sessions;
 mod sound;
@@ -73,6 +74,7 @@ const MARK_FADE: Duration = Duration::from_millis(900);
 /// The picker keys the page's render watches, shared with the rows that open them.
 const LANGUAGES: &str = "languages";
 const TYPEFACES: &str = "typefaces";
+const CLOCK_TYPEFACES: &str = "clock-typefaces";
 /// The shortcut that puts the caret in the search field, whose key the field shows.
 const OPEN_FILTER: &str = "open-filter";
 /// How often the storage section measures the cache and the downloads again while its tab shows.
@@ -119,6 +121,17 @@ enum Slot {
     PlayerBarTimeLeft,
     FullscreenControlsAutohide,
     OsFullscreen,
+    /// The row that opens the screensaver's page.
+    SaverLink,
+    SaverIdle,
+    SaverBackdrop,
+    SaverPhoto,
+    SaverWater,
+    SaverTone,
+    SaverSwell,
+    SaverClockFont,
+    SaverClockFace,
+    SaverShows,
     Lyrics,
     Karaoke,
     BlurLyrics,
@@ -304,6 +317,8 @@ pub struct SettingsView {
     /// The column width, text size and rounding the cached heights were measured for.
     geometry: Option<(Pixels, Pixels, Pixels)>,
     opacity: ScrubberState,
+    /// What the screensaver's page keeps while it is open.
+    saver: screensaver::Desk,
     sleep: ScrubberState,
     pending_sleep: Option<Option<Sleep>>,
     cache: ScrubberState,
@@ -392,6 +407,7 @@ impl SettingsView {
     ) -> Self {
         let settings = Sonora::global(cx).settings.clone();
         let scrobbling = Sonora::global(cx).scrobbling.clone();
+        let desk = playback.clone();
         let drm = Sonora::global(cx).drm.clone();
         let equalizer = Sonora::global(cx).equalizer.clone();
         let outputs = Sonora::global(cx).outputs.clone();
@@ -552,6 +568,7 @@ impl SettingsView {
             layout_revision: 0,
             geometry: None,
             opacity: ScrubberState::new("opacity"),
+            saver: screensaver::Desk::new(desk),
             sleep: ScrubberState::new("sleep"),
             pending_sleep: None,
             cache: ScrubberState::new("cache-size"),
@@ -897,6 +914,7 @@ impl SettingsView {
             SettingsPage::MusicFolders => self.music_folders_groups(),
             SettingsPage::RadioStations => self.radio_stations_groups(),
             SettingsPage::Accounts => self.accounts_page_groups(cx),
+            SettingsPage::Screensaver => self.screensaver_groups(cx),
         }
     }
 
@@ -970,13 +988,19 @@ impl SettingsView {
     fn preview(&self, page: SettingsPage, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !matches!(
             page,
-            SettingsPage::NowPlaying | SettingsPage::Lyrics | SettingsPage::Sound
+            SettingsPage::NowPlaying
+                | SettingsPage::Lyrics
+                | SettingsPage::Sound
+                | SettingsPage::Screensaver
         ) {
             return None;
         }
         let view = cx.entity();
         Some(
             self.lazy((page.id(), 1_usize), cx, move |this, window, cx| {
+                if page == SettingsPage::Screensaver {
+                    return this.screensaver_sea(window, cx);
+                }
                 let previews = &this.previews;
                 match page {
                     SettingsPage::NowPlaying => {
@@ -991,9 +1015,11 @@ impl SettingsView {
                 .unwrap_or_else(|| div().into_any_element())
             })
             .on_visibility(move |shown, _, cx| {
-                if !shown && page == SettingsPage::Sound {
-                    view.update(cx, |this, _| this.previews.sound.hide());
-                }
+                view.update(cx, |this, _| match page {
+                    SettingsPage::Sound if !shown => this.previews.sound.hide(),
+                    SettingsPage::Screensaver if !shown => this.leave_screensaver(),
+                    _ => {}
+                });
             })
             .into_any_element(),
         )
@@ -1164,6 +1190,17 @@ impl SettingsView {
                 t!("settings-os-fullscreen"),
                 t!("settings-os-fullscreen-detail"),
             ),
+            Slot::SaverLink => (t!("screensaver-title"), t!("screensaver-detail")),
+            Slot::SaverIdle => (t!("screensaver-idle"), t!("screensaver-idle-detail")),
+            Slot::SaverBackdrop => (t!("screensaver-backdrop"), SharedString::default()),
+            Slot::SaverPhoto => (t!("screensaver-photo"), SharedString::default()),
+            Slot::SaverWater => (t!("screensaver-water"), t!("screensaver-water-detail")),
+            Slot::SaverTone => (t!("screensaver-tone"), SharedString::default()),
+            Slot::SaverSwell => (t!("screensaver-swell"), t!("screensaver-swell-detail")),
+            Slot::SaverClockFont | Slot::SaverClockFace => {
+                (t!("screensaver-font"), t!("screensaver-font-detail"))
+            }
+            Slot::SaverShows => (t!("screensaver-shows"), SharedString::default()),
             Slot::PanelLyricsSize => (
                 t!("settings-panel-lyrics-size"),
                 t!("settings-panel-lyrics-size-detail"),
@@ -1433,6 +1470,15 @@ impl SettingsView {
             Slot::Blur => self.blur_row(cx),
             Slot::FullscreenControlsAutohide => self.fullscreen_controls_autohide_row(cx),
             Slot::OsFullscreen => self.os_fullscreen_row(cx),
+            Slot::SaverLink => self.screensaver_link_row(cx),
+            Slot::SaverBackdrop | Slot::SaverClockFont => div().into_any_element(),
+            Slot::SaverIdle => self.screensaver_idle_row(cx),
+            Slot::SaverPhoto => self.screensaver_photo_row(cx),
+            Slot::SaverWater => self.screensaver_water_row(cx),
+            Slot::SaverTone => self.screensaver_tone_row(cx),
+            Slot::SaverSwell => self.screensaver_swell_row(cx),
+            Slot::SaverClockFace => self.screensaver_face_row(cx),
+            Slot::SaverShows => self.screensaver_shows_row(cx),
             Slot::PanelLyricsSize => self.panel_lyrics_size_row(cx),
             Slot::FullscreenLyricsSize => self.fullscreen_lyrics_size_row(cx),
             Slot::BlurLyrics => self.blur_lyrics_row(cx),
@@ -1512,6 +1558,8 @@ impl SettingsView {
             Slot::Icons => self.icon_cards(window, cx),
             Slot::Corners => self.corner_cards(window, cx),
             Slot::PlayerBarLayout => self.player_bar_cards(window, cx),
+            Slot::SaverBackdrop => self.screensaver_backdrop_cards(window, cx),
+            Slot::SaverClockFont => self.screensaver_font_cards(window, cx),
             Slot::StreamQuality => div()
                 .flex()
                 .flex_col()
@@ -1927,7 +1975,7 @@ impl SettingsView {
 
     /// Starts reading the installed fonts the first time the typeface picker could need them.
     fn load_fonts(&mut self, cx: &mut Context<Self>) {
-        let picking = self.popovers.shows(TYPEFACES);
+        let picking = self.picking_face().is_some();
         let wanted = self.page.tab() == SettingsTab::Appearance || picking;
         if !wanted || self.installed.is_some() || self.loading_fonts {
             return;
@@ -1946,12 +1994,12 @@ impl SettingsView {
                 this.font_task = None;
                 // the picker may already be open on an empty list: put the
                 // cursor on the chosen face now that it can be found
-                if this.popovers.shows(TYPEFACES) {
-                    let chosen = this.settings.read(cx).font();
+                if let Some(faces) = this.picking_face() {
+                    let chosen = this.chosen_face(faces, cx);
                     let place = this
-                        .typeface_entries()
+                        .typeface_entries(faces)
                         .iter()
-                        .position(|name| name.as_ref() == chosen);
+                        .position(|name| *name == chosen);
                     this.typefaces.place(place, cx);
                 }
                 cx.notify();
@@ -1989,12 +2037,12 @@ impl Render for SettingsView {
             self.languages.sync(false, None, window, cx);
         }
 
-        if self.popovers.shows(TYPEFACES) {
-            let chosen_typeface = self.settings.read(cx).font();
+        if let Some(faces) = self.picking_face() {
+            let chosen = self.chosen_face(faces, cx);
             let typeface_selected = self
-                .typeface_entries()
+                .typeface_entries(faces)
                 .iter()
-                .position(|name| name.as_ref() == chosen_typeface);
+                .position(|name| *name == chosen);
             self.typefaces.sync(true, typeface_selected, window, cx);
         } else {
             self.typefaces.sync(false, None, window, cx);
