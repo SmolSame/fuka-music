@@ -15,7 +15,6 @@ other-services = [
     "dep:deezer",
     "dep:jellyfin",
     "dep:plex",
-    "dep:soundcloud",
     "dep:subsonic",
     "dep:tidal",
     "music/widevine",
@@ -46,7 +45,7 @@ jellyfin = { workspace = true, optional = true }
 local.workspace = true
 lyric-sources.workspace = true
 plex = { workspace = true, optional = true }
-soundcloud = { workspace = true, optional = true }
+soundcloud.workspace = true
 spotify.workspace = true
 subsonic = { workspace = true, optional = true }
 tidal = { workspace = true, optional = true }

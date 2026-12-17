@@ -121,7 +121,7 @@ impl ProviderMark {
     pub(crate) fn terms(self) -> Option<SharedString> {
         match self {
             Self::Spotify => Some(t!("provider-needs-premium")),
-            Self::YouTube => Some(t!("provider-free")),
+            Self::YouTube | Self::SoundCloud => Some(t!("provider-free")),
             _ => None,
         }
     }

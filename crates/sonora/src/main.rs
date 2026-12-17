@@ -160,6 +160,7 @@ fn main() -> ExitCode {
         let providers: Vec<Arc<dyn music::MusicProvider>> = vec![
             Arc::new(youtube::YouTubeProvider::new()),
             spotify.clone(),
+            Arc::new(soundcloud::SoundCloudProvider::new()),
             #[cfg(feature = "other-services")]
             Arc::new(apple::AppleProvider::new()),
             #[cfg(feature = "other-services")]
@@ -172,8 +173,6 @@ fn main() -> ExitCode {
             Arc::new(plex::PlexProvider::new()),
             #[cfg(feature = "other-services")]
             Arc::new(subsonic::SubsonicProvider::new()),
-            #[cfg(feature = "other-services")]
-            Arc::new(soundcloud::SoundCloudProvider::new()),
         ];
         let local_provider: Arc<dyn music::MusicProvider> = Arc::new(local::LocalProvider::new(
             dirs::cache_dir()
