@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A setting with a wide control, such as Font with a long font name, no longer squeezes its explanation into a narrow column. The control goes to the line below.
+
 ## [1.1.2] - 2026-12-17
 
 ### Added

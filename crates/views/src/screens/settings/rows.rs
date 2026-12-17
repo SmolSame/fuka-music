@@ -3,8 +3,8 @@ use std::rc::Rc;
 use gpui::accesskit::{Role, Toggled};
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Div, ElementId, Hsla, PathBuilder, Pixels, SharedString, Window, canvas, div,
-    point, px,
+    AnyElement, App, Div, ElementId, Hsla, PathBuilder, Pixels, Rems, SharedString, Window, canvas,
+    div, point, px, rems,
 };
 use i18n::t;
 use ui::{ActiveTheme as _, Button, Label, OptionCard, Picker, Room, SpokenLabel, Switch, TabBar};
@@ -16,6 +16,9 @@ use super::SettingsView;
 const DASH: Pixels = px(6.);
 const DASH_GAP: Pixels = px(4.);
 const DASH_WIDTH: Pixels = px(1.);
+/// The least width an explained setting keeps for its words. A control that leaves less goes to a
+/// line of its own under them.
+const WORDS: Rems = rems(15.);
 
 /// What a setting is called, with what it does for the listener under it.
 pub(crate) struct Titled {
@@ -177,15 +180,20 @@ impl RenderOnce for Row {
             .flex()
             .items_center()
             .justify_between()
-            .gap_4()
+            .gap_x_4()
+            .gap_y_2()
             .min_h(theme.metrics.list_row)
             .when(explained, |this| this.py_2())
+            .when(explained && !yielding, |this| this.flex_wrap())
             .when(disabled, |this| this.text_color(theme.muted_foreground))
             .child(
                 div()
                     .map(|this| match yielding {
                         true => this.flex_none(),
                         false => this.flex_1().min_w_0(),
+                    })
+                    .when(explained && !yielding, |this| {
+                        this.min_w(WORDS).max_w_full()
                     })
                     .flex()
                     .flex_col()
@@ -205,7 +213,8 @@ impl RenderOnce for Row {
                 div()
                     .map(|this| match yielding {
                         true => this.flex_1().min_w_0().flex().justify_end(),
-                        false => this.flex_none(),
+                        // at the right edge on a line of its own too
+                        false => this.flex_none().ml_auto(),
                     })
                     .flex()
                     .items_center()
