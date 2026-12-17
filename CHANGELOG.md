@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
 ### Added
 
 - Now playing is a page between the sidebars: press the cover in the player bar to open it and again to leave. The cover stands large in the middle with the song under it, the page and the bars around it take its colours, and the panel beside it has tabs for the queue, the lyrics and the comments. The queue says what it plays from, how much is left and has the Autoplay switch. `F` still opens the player over the whole window, and `F11` does from this page.
@@ -3375,7 +3377,8 @@ The first release of Fuka, based on Sonora 0.54.0. Everything below 1.0.0 is Son
 Initial release: a native Spotify client with playback, an interactive queue, the saved library,
 search, album, playlist, artist and song pages, context menus and adaptive theming.
 
-[unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.1.2...HEAD
+[unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/SmolSame/fuka-music/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/SmolSame/fuka-music/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/SmolSame/fuka-music/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/SmolSame/fuka-music/compare/v1.0.0...v1.1.0
