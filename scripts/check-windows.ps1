@@ -71,11 +71,18 @@ try {
   Start-Sleep 20
   Cost 'started' | Out-Null
   [Win]::SetForegroundWindow($app.MainWindowHandle) | Out-Null
-  Press (Need 'Continue offline'); Start-Sleep 5
-  Keys "$songs{ENTER}"; Start-Sleep 3
-  # the folder is open in the dialog now, and its button takes it
-  Press (Find 'Select Folder' | Where-Object { $_.Current.BoundingRectangle.Height -lt 40 } | Select-Object -Last 1)
-  Start-Sleep 8; Shot 'home'
+  # the dialog does not always take the first answer, so it is asked for until the app is in
+  for ($try = 1; -not (Find 'Settings'); $try++) {
+    if ($try -gt 4) { throw 'the welcome screen does not go away' }
+    if (Find 'Cancel') { Keys '{ESC}'; Start-Sleep 2 }
+    Press (Need 'Continue offline'); Start-Sleep 5; Shot "dialog-$try"
+    Keys "$songs{ENTER}"; Start-Sleep 4; Shot "folder-$try"
+    # the folder is open in the dialog now, and its button takes it
+    $take = Find 'Select Folder' | Where-Object { $_.Current.BoundingRectangle.Height -lt 40 } | Select-Object -Last 1
+    if ($take) { Press $take }
+    Start-Sleep 8
+  }
+  Shot 'home'
   Keys '^,'; Start-Sleep 4
 
   foreach ($tab in 'General', 'Lyrics', 'Playback', 'Integrations', 'Keybinds', 'Appearance') {
