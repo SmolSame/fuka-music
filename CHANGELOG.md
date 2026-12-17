@@ -14,7 +14,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings → Appearance → Now playing → Screensaver makes it yours, with a picture that changes as you go: the night sea, a photo of your own or the blurred cover behind it, the sea's colour, how high the waves stand, ducks, a whale, dolphins and a paper boat beside the fin, and PNG pictures of your own. Drag anyone in the picture to where you want them, or set their size, pace, distance and direction. The clock comes in nine handwritings, the app's font or any font on your computer.
 - The water of the seek bar takes its colour from the cover. Settings → Appearance → Player bar has the switch.
 - The mini player has the water and the fin too.
+- SoundCloud is one of the services again, next to YouTube Music and Spotify. Sign in with a free account. Songs that SoundCloud protects, as many label releases are, do not play, and Go+ songs need a Go+ subscription.
+- Fuka for macOS 11 and later, on Apple silicon and Intel.
 - On Android the timeline is the same line of water with the shark's fin. The fin dives when the song changes and splashes when you drag it.
+- On Android the player stands on a blur of the cover, and its water, heart and buttons take the cover's colour. It also says what the song plays from. The strip over the tabs is a card in the same colours, with a small sea of its own.
+- The Android app has themes. The palette button on the home page, or Settings → Theme, has the ten that come with the desktop app, or goes by the phone's light and dark as before.
 
 ### Changed
 

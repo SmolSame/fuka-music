@@ -6,7 +6,7 @@
 
 ### Music from the deep
 
-A native music player for YouTube Music, Spotify and the files on your computer, based on
+A native music player for YouTube Music, Spotify, SoundCloud and the files on your computer, based on
 [Sonora](https://github.com/sonorahq/sonora).
 </div>
 
@@ -32,13 +32,13 @@ Fuka is a personal fork of Sonora. On top of what Sonora does, it adds:
 - **A mini player** that stays over every other window. Press `M`, or bind `fuka mini` to a key of
   your desktop.
 - **An Android app** for YouTube Music, with downloads that play offline, a sleep timer, a sound
-  quality for Wi-Fi and one for mobile data, a home screen widget, and the same crossfade and
-  Spotify import.
+  quality for Wi-Fi and one for mobile data, ten themes, a home screen widget, and the same
+  crossfade and Spotify import.
 
-It leaves out Sonora's other services to stay small. Building with
-`--features other-services` brings Apple Music, Tidal, Deezer, SoundCloud, Subsonic, Jellyfin and
-Plex back. It also leaves out the installation count and the sono.rs links, and keeps Sonora
-Sessions off until you choose a server. Your settings and sign-ins are copied from Sonora the first time Fuka starts,
+It leaves out most of Sonora's other services to stay small. Building with
+`--features other-services` brings Apple Music, Tidal, Deezer, Subsonic, Jellyfin and Plex back. It
+also leaves out the installation count and the sono.rs links, and keeps Sonora Sessions off until
+you choose a server. Your settings and sign-ins are copied from Sonora the first time Fuka starts,
 and Sonora keeps its own.
 
 > [!IMPORTANT]
@@ -53,10 +53,14 @@ Downloads are on the [releases page](https://github.com/SmolSame/fuka-music/rele
 | --- | --- | --- |
 | Linux | `fuka-*-x86_64.AppImage` | Make it executable and run it. It updates itself. |
 | Windows 10 and 11 | `Fuka-Setup.exe` | It updates itself. The `portable` file runs without installing, and does not. |
+| macOS 11 and later | `fuka-*-macos.dmg` | For Apple silicon and Intel. Drag Fuka to Applications. It updates itself. |
 | Android 10 and later | `fuka-*-android.apk` | A new version installs over the old one. |
 
 The Windows files are not signed, so SmartScreen warns about an unknown publisher. *More info* and
 then *Run anyway* starts them.
+
+The macOS app is not notarized, so macOS refuses to open it the first time. Open *System Settings*,
+then *Privacy & Security*, and press *Open Anyway* next to Fuka.
 
 ## Building
 

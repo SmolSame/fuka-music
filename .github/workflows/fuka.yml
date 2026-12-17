@@ -1,7 +1,7 @@
 name: fuka
 
-# A push checks the code. A version tag, or a run started by hand, also builds the Linux AppImage
-# and the Windows installer. A tag then puts them on a draft release, which is published by hand.
+# A push checks the code. A version tag, or a run started by hand, also builds the Linux AppImage,
+# the Windows installer, the macOS disk image and the Android APK. A tag then puts them on a draft release, which is published by hand.
 on:
   push:
     branches: [main, fuka]
@@ -111,6 +111,8 @@ jobs:
           cp COPYING "$doc/LICENSE"
           cp docs/THIRD-PARTY.md "$doc/"
           cp assets/fonts/LICENSE.txt "$doc/LICENSE.Inter"
+          mkdir -p "$doc/fonts"
+          cp assets/fonts/clock/*.txt "$doc/fonts/"
           cp assets/icons/LICENSE "$doc/icons/LICENSE"
           for licence in assets/icons/*/LICENSE; do
             cp "$licence" "$doc/icons/LICENSE.$(basename "$(dirname "$licence")")"
@@ -180,6 +182,57 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+  macos:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install && rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: cargo build --release --locked --package sonora --target aarch64-apple-darwin
+      - run: cargo build --release --locked --package sonora --target x86_64-apple-darwin
+
+      # There is no Apple Developer certificate, so the signature is ad hoc and macOS asks the
+      # listener to allow the app the first time. Assets.car still holds Sonora's icon, since only
+      # a Mac can compile it, so the bundle goes by the icns alone.
+      - name: assemble the disk image
+        run: |
+          set -euo pipefail
+          number="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          resources=Fuka.app/Contents/Resources
+          mkdir -p Fuka.app/Contents/MacOS "$resources/icons" dist staging
+          lipo -create -output Fuka.app/Contents/MacOS/fuka \
+            target/aarch64-apple-darwin/release/fuka \
+            target/x86_64-apple-darwin/release/fuka
+          chmod +x Fuka.app/Contents/MacOS/fuka
+          lipo -info Fuka.app/Contents/MacOS/fuka
+          cp assets/macos/sonora.icns docs/THIRD-PARTY.md "$resources/"
+          cp COPYING "$resources/LICENSE"
+          cp assets/fonts/LICENSE.txt "$resources/LICENSE.Inter"
+          mkdir -p "$resources/fonts"
+          cp assets/fonts/clock/*.txt "$resources/fonts/"
+          cp assets/icons/LICENSE "$resources/icons/LICENSE"
+          for licence in assets/icons/*/LICENSE; do
+            cp "$licence" "$resources/icons/LICENSE.$(basename "$(dirname "$licence")")"
+          done
+          jq -n --arg version "$number" --arg commit "$GITHUB_SHA" \
+            '{version: $version, channel: "stable", commit: $commit}' > "$resources/sonora-build.json"
+          sed "s/@VERSION@/$number/g" assets/macos/Info.plist > Fuka.app/Contents/Info.plist
+          plutil -lint Fuka.app/Contents/Info.plist
+          codesign --force --sign - Fuka.app
+          codesign --verify --strict --verbose=2 Fuka.app
+          Fuka.app/Contents/MacOS/fuka --version
+
+          cp -R Fuka.app staging/
+          ln -s /Applications staging/Applications
+          hdiutil create -volname Fuka -srcfolder staging -ov -format UDZO \
+            -size "$(($(du -ms staging | cut -f1) + 128))m" "dist/fuka-$number-macos.dmg"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: dist/*
+          if-no-files-found: error
+
   android:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
@@ -222,7 +275,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [check, check-windows, linux, windows, android]
+    needs: [check, check-windows, linux, windows, macos, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write

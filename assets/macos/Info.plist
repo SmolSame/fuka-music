@@ -8,8 +8,6 @@
 	<string>fuka</string>
 	<key>CFBundleIconFile</key>
 	<string>sonora</string>
-	<key>CFBundleIconName</key>
-	<string>sonora</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.smolsame.fuka</string>
 	<key>CFBundleInfoDictionaryVersion</key>

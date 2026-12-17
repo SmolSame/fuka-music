@@ -41,6 +41,7 @@ Source: "{#BuildMetadata}"; DestDir: "{app}"; DestName: "fuka-build.json"; Flags
 #endif
 Source: "..\..\COPYING"; DestDir: "{app}"; DestName: "LICENSE"; Flags: ignoreversion
 Source: "..\..\docs\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\assets\fonts\clock\*.txt"; DestDir: "{app}\fonts"; Flags: ignoreversion
 
 [InstallDelete]
 Type: files; Name: "{app}\fuka-build.json"
