@@ -116,7 +116,7 @@ impl RenderOnce for Switch {
 
         let movement =
             window.use_keyed_state((id.clone(), "movement"), cx, |_, _| Movement::new(checked));
-        let animates = movement.update(cx, |movement, _| movement.turning(checked));
+        let animates = movement.update(cx, |movement, cx| movement.turning(checked, cx));
         let knob = div().size(thumb).flex_none().rounded(thumb / 2.);
 
         let mut switch = base

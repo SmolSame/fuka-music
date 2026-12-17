@@ -89,7 +89,7 @@ impl RenderOnce for Radio {
         };
 
         let movement = window.use_keyed_state((id, "movement"), cx, |_, _| Movement::new(selected));
-        let animates = movement.update(cx, |movement, _| movement.turning(selected));
+        let animates = movement.update(cx, |movement, cx| movement.turning(selected, cx));
         let hole = px((side / px(1.) * HOLE).round());
         let dot = div()
             .flex()

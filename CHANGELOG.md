@@ -18,6 +18,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Saving a setting no longer makes the window wait for the disk. On a disk that stopped answering, Fuka froze on the next setting you changed.
 
+### Fixed
+
+- With animations turned off, in Fuka or in Windows, a switch, a checkbox or a round button took two clicks when it was pressed twice in a row.
+
 ### Removed
 
 - Controls side on Windows and Linux. The close button always stands at the right of the top bar.

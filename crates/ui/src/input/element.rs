@@ -314,7 +314,7 @@ impl Render for Input {
         // it as the field lets go, drawn frame by frame here rather than through an animation
         // wrapper, which would hide the field's role from screen readers. A turned down field
         // keeps its danger ring still.
-        let turned = self.ring.turning(focused);
+        let turned = self.ring.turning(focused, cx);
         let shown = match (self.invalid, self.ring.progress().filter(|_| turned)) {
             (true, _) => 1.,
             (false, Some(t)) => {

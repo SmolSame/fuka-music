@@ -1011,12 +1011,18 @@ impl Movement {
         (elapsed < span).then(|| ease_in_out(elapsed.as_secs_f32() / span.as_secs_f32()))
     }
 
-    pub(crate) fn turning(&mut self, checked: bool) -> bool {
+    /// Whether the control is on its way to `checked`, which draws it inside an animation. Under
+    /// reduced motion it never is: no frame follows there to draw it at rest again, so the next
+    /// press would do it, change which element the press began on and lose the click.
+    pub(crate) fn turning(&mut self, checked: bool, cx: &App) -> bool {
         if self.drawn != checked {
             self.drawn = checked;
             self.turned = Some(Instant::now());
         }
 
+        if !animates(cx) {
+            return false;
+        }
         self.turned
             .is_some_and(|turned| turned.elapsed() < Motion::Control.span())
     }
