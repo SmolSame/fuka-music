@@ -248,6 +248,8 @@ fn main() -> ExitCode {
         gestures::install(cx);
         memory::watch(cx);
         memory::tidy(cx);
+        #[cfg(windows)]
+        memory::note(cx);
         views::on_rest(memory::rest, cx);
 
         open_window(cx);

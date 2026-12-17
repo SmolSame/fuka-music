@@ -65,6 +65,37 @@ pub fn tidy(cx: &mut App) {
         .detach();
 }
 
+/// How often the log says what memory the app and the computer are at.
+#[cfg(windows)]
+const NOTE: Duration = Duration::from_secs(60);
+
+/// Writes down every minute how much memory the app holds and how much the computer has left, so
+/// the log of a computer that froze tells whether memory ran out and whether Fuka took it.
+#[cfg(windows)]
+pub fn note(cx: &mut App) {
+    cx.background_executor()
+        .spawn({
+            let executor = cx.background_executor().clone();
+            async move {
+                loop {
+                    executor.timer(NOTE).await;
+                    let (Some((resident, own)), Some((free, left))) = (held(), spare()) else {
+                        log::warn!("memory: Windows does not say how much is in use");
+                        return;
+                    };
+                    log::info!(
+                        "memory: {} resident, {} own; the computer has {} of RAM free and can hand out {}",
+                        mib(resident),
+                        mib(own),
+                        mib(free),
+                        mib(left),
+                    );
+                }
+            }
+        })
+        .detach();
+}
+
 /// Gives back all the memory the app can spare while it is left alone: what is free in the heap
 /// goes to the system, and what was not read for a while is put away compressed, where the system
 /// compresses rather than writes to a disk. A page that is needed after all comes back on its own,
@@ -314,7 +345,49 @@ fn resident() -> Option<usize> {
     Some(kib * 1024)
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(windows)]
+fn resident() -> Option<usize> {
+    Some(held()?.0)
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
 fn resident() -> Option<usize> {
     None
+}
+
+/// How much memory this process has in RAM, and how much it was given that is its own.
+#[cfg(windows)]
+fn held() -> Option<(usize, usize)> {
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS_EX,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    let size = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
+    let mut counters = PROCESS_MEMORY_COUNTERS_EX {
+        cb: size,
+        ..Default::default()
+    };
+    // SAFETY: the pointer is to a struct of the size passed along, which is what tells the call
+    // that it is the longer of the two it can fill.
+    let filled =
+        unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), (&raw mut counters).cast(), size) };
+    (filled != 0).then_some((counters.WorkingSetSize, counters.PrivateUsage))
+}
+
+/// How much RAM the computer has free, and how much more memory Windows can still hand out.
+#[cfg(windows)]
+fn spare() -> Option<(usize, usize)> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+
+    let mut status = MEMORYSTATUSEX {
+        dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: the pointer is to a struct whose first field says how long it is.
+    let filled = unsafe { GlobalMemoryStatusEx(&raw mut status) };
+    (filled != 0).then_some((
+        status.ullAvailPhys as usize,
+        status.ullAvailPageFile as usize,
+    ))
 }
