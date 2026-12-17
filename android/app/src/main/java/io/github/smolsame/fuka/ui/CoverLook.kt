@@ -49,6 +49,9 @@ private const val RUNS = 3
 private const val ON_DARK = 0.38f
 private const val ON_LIGHT = 0.32f
 
+/** The least luminance of a light theme's backdrop. A dark cover would turn it a dull grey. */
+private const val PALE = 0.64f
+
 /** What text needs to read on the backdrop, and what a button or the water needs. */
 private const val TEXT = 4.5f
 private const val SIGN = 3f
@@ -124,7 +127,7 @@ private fun limit(skin: Skin): Float {
     val ground = skin.colors.background.luminance()
     return when (skin.dark) {
         true -> ((text + 0.05f) / TEXT - 0.05f).coerceAtLeast(ground)
-        false -> ((text + 0.05f) * TEXT - 0.05f).coerceAtMost(ground)
+        false -> ((text + 0.05f) * TEXT - 0.05f).coerceAtLeast(PALE).coerceAtMost(ground)
     }
 }
 

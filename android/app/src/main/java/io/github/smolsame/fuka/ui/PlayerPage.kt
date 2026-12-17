@@ -127,7 +127,7 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
                 Panel.Cover -> BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = EDGE), Alignment.Center) {
                     val size: Dp = minOf(maxWidth, maxHeight - 16.dp, 420.dp)
                     val shape = RoundedCornerShape(26.dp)
-                    val shade = if (LocalSkin.current.dark) Color.Black else MaterialTheme.colorScheme.primary
+                    val shade = LocalAccent.current.takeUnless { LocalSkin.current.dark } ?: Color.Black
                     Cover(song.cover, size, Modifier.shadow(20.dp, shape, ambientColor = shade, spotColor = shade), shape)
                 }
                 Panel.Queue -> QueuePanel()
