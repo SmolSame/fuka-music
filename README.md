@@ -11,36 +11,62 @@ A native music player for YouTube Music, Spotify, SoundCloud and the files on yo
 </div>
 
 <div align="center">
-  <img src="./.github/screenshots/album.webp" alt="An album page with synced lyrics beside it" width="100%">
+  <img src="./.github/screenshots/now-playing.webp" alt="Now playing: a large cover, the seek bar as a line of water with a shark's fin, and the lyrics following the song" width="100%">
   <br>
-  <img src="./.github/screenshots/artist.webp" alt="The page of the artist Sơn Tùng M-TP" width="49.5%">
-  <img src="./.github/screenshots/home.webp" alt="The home page in Vietnamese with a light theme" width="49.5%">
+  <img src="./.github/screenshots/screensaver.webp" alt="The screensaver: a sea at night with the moon, a shark's fin and a handwritten clock" width="49.5%">
+  <img src="./.github/screenshots/home.webp" alt="The home page in the light theme" width="49.5%">
   <br>
+  <img src="./.github/screenshots/android-player.webp" alt="The Android player in the colours of the cover" width="26%">
   <img src="./.github/screenshots/android-home.webp" alt="The Android app's home page" width="26%">
-  <img src="./.github/screenshots/android-player.webp" alt="The Android player, whose seek bar is the sound wave of the Fuka mark" width="26%">
-  <img src="./.github/screenshots/android-lyrics.webp" alt="Synced lyrics in the Android player" width="26%">
+  <img src="./.github/screenshots/android-player-dark.webp" alt="The Android player in a dark theme" width="26%">
 </div>
 
-Fuka is a personal fork of Sonora. On top of what Sonora does, it adds:
+<div align="center">
 
-- **Spotify playlists without a Spotify account.** Paste a public link, or pick Spotify's data
-  export or a CSV from Exportify, and the songs are found on the service you are signed in to.
-- **Crossfade** of 1 to 10 seconds, at the end of a song and when you pick another one.
-- **New releases** of the artists you follow on YouTube Music.
-- **A night sea** that shows with a clock over it while the app is left alone, with a shark's fin,
-  ducks, a whale or pictures of your own swimming by.
-- **A mini player** that stays over every other window. Press `M`, or bind `fuka mini` to a key of
-  your desktop.
-- **Your music on Discord**, off until you turn it on under Settings → Integrations → Discord.
-- **An Android app** for YouTube Music, with downloads that play offline, a sleep timer, a sound
-  quality for Wi-Fi and one for mobile data, ten themes, a home screen widget, and the same
-  crossfade and Spotify import.
+**[Download for Windows, macOS, Linux and Android](https://github.com/SmolSame/fuka-music/releases/latest)**
 
-It leaves out most of Sonora's other services to stay small. Building with
-`--features other-services` brings Apple Music, Tidal, Deezer, Subsonic, Jellyfin and Plex back. It
-also leaves out the installation count and the sono.rs links, and keeps Sonora Sessions off until
-you choose a server. Your settings and sign-ins are copied from Sonora the first time Fuka starts,
-and Sonora keeps its own.
+Free and open source · no ads · no account needed for YouTube Music
+
+</div>
+
+## Why Fuka
+
+- **Listen for free.** YouTube Music and SoundCloud play without paying, with or without an
+  account. Spotify plays with a Premium account, and your own files play too.
+- **Bring your Spotify playlists.** Paste a public link, or pick Spotify's data export or a CSV
+  from Exportify. Fuka finds every song on the service you use and makes the playlist there, no
+  Spotify account needed.
+- **Songs flow into each other.** Crossfade of 1 to 10 seconds, at the end of a song and when you
+  pick another one.
+- **A seek bar that swims.** It is a line of water with a shark's fin riding the song. The fin
+  dives when the song changes, splashes when you drag it, and the water takes the cover's colour.
+- **Now playing, made big.** Press the cover in the player bar: the cover fills the middle, the
+  window takes its colours, and the queue, lyrics and comments sit beside it.
+- **A night sea while you listen.** Leave Fuka alone and it turns into a calm sea with the moon, a
+  large handwritten clock and the song. Add ducks, a whale, dolphins or pictures of your own.
+- **Lyrics that follow the song**, synced word by word where the song has them.
+- **New releases** from the artists you follow on YouTube Music.
+- **A mini player** that stays over every other window. Press `M`.
+- **Your music on Discord**, if you want it. It is off until you turn it on.
+- **Light on your computer.** A native app, not a web page in a box: about 100 MB of memory
+  while it plays.
+- **In your language.** English and Vietnamese are complete, and 19 more languages are most of the
+  way there.
+
+### On Android
+
+The same water seek bar and crossfade, ten themes, a player in the colours of the cover, downloads
+that play offline, a sleep timer, a home screen widget, and a sound quality for Wi-Fi and another
+for mobile data. Updates install from inside the app.
+
+## Based on Sonora
+
+Fuka is a personal fork of [Sonora](https://github.com/sonorahq/sonora). It keeps YouTube Music,
+Spotify, SoundCloud and your own files, and leaves Sonora's other services out to stay small:
+building with `--features other-services` brings Apple Music, Tidal, Deezer, Subsonic, Jellyfin
+and Plex back. It also leaves out the installation count and the sono.rs links, and keeps Sonora
+Sessions off until you choose a server. Your settings and sign-ins are copied from Sonora the
+first time Fuka starts, and Sonora keeps its own.
 
 > [!IMPORTANT]
 > **Fuka is not a piracy tool.** It does not export decrypted streams, licenses or keys, and it
