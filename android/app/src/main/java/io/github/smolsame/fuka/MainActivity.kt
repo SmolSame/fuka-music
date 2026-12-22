@@ -28,6 +28,7 @@ import io.github.smolsame.fuka.ui.FukaTheme
 import io.github.smolsame.fuka.ui.LocalSkin
 import io.github.smolsame.fuka.ui.Shell
 import io.github.smolsame.fuka.ui.SignIn
+import io.github.smolsame.fuka.ui.Skins
 
 class MainActivity : ComponentActivity() {
     // Holding a controller is what keeps the playback service up while the app is on screen.
@@ -37,14 +38,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        dressBars()
         setContent {
             FukaTheme {
                 val skin = LocalSkin.current
                 LaunchedEffect(skin) {
-                    // the clock and the battery are drawn to read on the theme, whatever the phone's is
-                    val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { skin.dark }
-                    enableEdgeToEdge(bars, bars)
+                    dressBars()
                     window.setBackgroundDrawable(ColorDrawable(skin.colors.background.toArgb()))
                 }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -62,6 +61,15 @@ class MainActivity : ComponentActivity() {
         ) {
             notify.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    /**
+     * Has the clock and the battery drawn to read on the theme, whatever the phone's is. The first
+     * style given is the one that comes back each time the screen turns, so it looks the theme up.
+     */
+    private fun dressBars() {
+        val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT, Skins::dark)
+        enableEdgeToEdge(bars, bars)
     }
 
     override fun onStart() {

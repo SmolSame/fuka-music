@@ -1,6 +1,8 @@
 package io.github.smolsame.fuka.ui
 
 import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -112,6 +114,12 @@ object Skins {
     }
 
     fun own(dark: Boolean) = if (dark) night else day
+
+    /** Whether that is a dark one, for whoever asks from outside the drawing. */
+    fun dark(resources: Resources): Boolean {
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return _picked.value?.dark ?: (night == Configuration.UI_MODE_NIGHT_YES)
+    }
 
     /** The theme to draw in now. */
     @Composable

@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,6 +54,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -60,6 +64,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -202,7 +207,15 @@ fun Shell() {
     val backdrop = rememberBackdrop()
     CompositionLocalProvider(LocalActions provides actions, LocalDownloads provides marks, LocalGlass provides glass) {
         Box(Modifier.fillMaxSize()) {
+            // keys and TalkBack stay out of the page while the player covers it
+            val covered = full && playing?.now?.song != null
+            val player = remember { FocusRequester() }
+            LaunchedEffect(covered) { if (covered) player.requestFocus() }
             Scaffold(
+                Modifier
+                    .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)
+                    .focusProperties { onEnter = { if (covered) cancelFocusChange() } }
+                    .focusGroup(),
                 containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { if (!full) SnackbarHost(snackbar) },
                 bottomBar = {
@@ -269,7 +282,8 @@ fun Shell() {
                     ),
             )
             AnimatedVisibility(
-                full && playing?.now?.song != null,
+                covered,
+                Modifier.focusRequester(player).focusGroup(),
                 enter = slideInVertically(tween(320)) { it },
                 exit = slideOutVertically(tween(260)) { it },
             ) {
@@ -288,10 +302,14 @@ fun Shell() {
 /** How much of the ground lies behind the clock, where a page runs up under it. */
 private const val CLOCK = 0.84f
 
-/** The ground behind the clock, which holds down to its foot and only then fades out. */
+/** The ground behind the clock, which holds down to its foot and only then fades out, slowly at
+ * both ends so that no edge shows. */
 fun underClock(ground: Color) = Brush.verticalGradient(
     0f to ground.copy(alpha = CLOCK),
-    0.72f to ground.copy(alpha = CLOCK * 0.9f),
+    0.55f to ground.copy(alpha = CLOCK * 0.95f),
+    0.7f to ground.copy(alpha = CLOCK * 0.78f),
+    0.85f to ground.copy(alpha = CLOCK * 0.32f),
+    0.94f to ground.copy(alpha = CLOCK * 0.08f),
     1f to ground.copy(alpha = 0f),
 )
 
