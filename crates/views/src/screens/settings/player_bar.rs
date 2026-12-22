@@ -31,10 +31,14 @@ impl SettingsView {
 
     /// When the bar floats as an island, as one segmented control.
     pub(super) fn player_bar_island_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let chosen = self.settings.read(cx).player_bar_island();
+        let settings = self.settings.read(cx);
+        let (chosen, liquid) = (settings.player_bar_island(), settings.liquid());
         let choices = ui::TabBar::segmented(
             "player-bar-island",
-            PlayerBarIsland::ALL.map(|island| (island, i18n::lookup(island.key(), None))),
+            PlayerBarIsland::ALL
+                .into_iter()
+                .filter(|island| !liquid || *island != PlayerBarIsland::Off)
+                .map(|island| (island, i18n::lookup(island.key(), None))),
             chosen,
             cx.listener(|this, island: &PlayerBarIsland, _, cx| {
                 let island = *island;
@@ -50,7 +54,10 @@ impl SettingsView {
                 .name(t!("settings-player-bar-island"))
                 .into_any_element(),
         )
-        .detail(t!("settings-player-bar-island-detail"))
+        .detail(match liquid {
+            true => t!("settings-player-bar-liquid"),
+            false => t!("settings-player-bar-island-detail"),
+        })
         .into_any_element()
     }
 
@@ -184,20 +191,21 @@ impl SettingsView {
     pub(super) fn player_bar_transparent_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let settings = self.settings.read(cx);
         let on = settings.player_bar_transparent();
-        let blur = settings.blur();
+        let (blur, liquid) = (settings.blur(), settings.liquid());
         Row::switch(
             t!("settings-player-bar-transparent"),
-            Switch::new("player-bar-transparent", on && blur)
-                .disabled(!blur)
+            Switch::new("player-bar-transparent", settings.player_bar_translucent())
+                .disabled(!blur || liquid)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.settings.update(cx, |settings, cx| {
                         settings.set_player_bar_transparent(!on, cx);
                     });
                 })),
         )
-        .detail(match blur {
-            true => t!("settings-player-bar-transparent-detail"),
-            false => t!("settings-player-bar-transparent-needs-blur"),
+        .detail(match (blur, liquid) {
+            (_, true) => t!("settings-player-bar-liquid"),
+            (true, false) => t!("settings-player-bar-transparent-detail"),
+            (false, false) => t!("settings-player-bar-transparent-needs-blur"),
         })
         .into_any_element()
     }

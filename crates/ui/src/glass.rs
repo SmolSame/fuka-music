@@ -1,6 +1,7 @@
 use gpui::prelude::*;
 use gpui::{App, ElementId, Hsla, Pixels, div, px};
 
+use crate::liquid::{Liquid, liquid};
 use crate::motion::Fading as _;
 use crate::theme::ActiveTheme as _;
 use crate::wallpaper::Backed;
@@ -20,6 +21,13 @@ pub const BAR_FILL: f32 = 0.7;
 const BAR_BLUR: Pixels = px(18.);
 const BAR_SATURATION: f32 = 1.8;
 
+/// The same for liquid glass, which is clearer and so blurs harder, or what is behind would tangle
+/// with the words on it.
+const LIQUID_POPOVER_FILL: f32 = 0.58;
+const LIQUID_BLUR: Pixels = px(20.);
+const LIQUID_BAR_FILL: f32 = 0.5;
+const LIQUID_BAR_BLUR: Pixels = px(24.);
+
 /// Whether a surface that only frosts for the look of it should frost at all. A backdrop blur
 /// is the priciest thing the renderer does per frame, so the setting turns those off and each
 /// one falls back to a flat fill. The settings header and the fullscreen chrome frost whatever
@@ -33,6 +41,7 @@ pub fn blurring(cx: &App) -> bool {
 pub fn popover_fill(cx: &App) -> Hsla {
     let theme = cx.theme();
     match blurring(cx) {
+        true if liquid(cx) => theme.popover.opacity(LIQUID_POPOVER_FILL),
         true => theme.popover.opacity(POPOVER_FILL),
         false => theme.popover,
     }
@@ -56,7 +65,7 @@ pub trait Glass: Styled + Sized {
             .bg(popover_fill(cx))
             .text_color(cx.theme().popover_foreground);
         match blurring(cx) {
-            true => element.frost(),
+            true => element.backdrop_blur(panel_blur(cx)),
             false => element,
         }
     }
@@ -73,19 +82,19 @@ pub trait Glass: Styled + Sized {
     /// `blurring` first, since without the blur the text would sit on the bare page.
     fn bar_surface(self, cx: &App) -> Self {
         let theme = cx.theme();
+        let (blur, solid) = match liquid(cx) {
+            true => (LIQUID_BAR_BLUR, LIQUID_BAR_FILL),
+            false => (BAR_BLUR, BAR_FILL),
+        };
         let (tint, fill, saturation) = match Backed::get(cx) {
             true => {
-                let fill = BAR_FILL * theme.opacity;
-                let kept = (1. - BAR_FILL) / (1. - fill);
+                let fill = solid * theme.opacity;
+                let kept = (1. - solid) / (1. - fill);
                 (theme.popover, fill, 1. + (BAR_SATURATION - 1.) * kept)
             }
-            false => (
-                theme.popover.opacity(theme.opacity),
-                BAR_FILL,
-                BAR_SATURATION,
-            ),
+            false => (theme.popover.opacity(theme.opacity), solid, BAR_SATURATION),
         };
-        self.backdrop_blur(BAR_BLUR)
+        self.backdrop_blur(blur)
             .backdrop_saturate(saturation)
             .backdrop_tint(tint, fill)
     }
@@ -113,7 +122,7 @@ pub trait Glass: Styled + Sized {
     /// Lays a glass blur rounded by `radius` under the element's later children, fading in as
     /// `id` the way an entrance does. A surface whose entrance is a paint filter frosts this way,
     /// since the renderer drops a backdrop inside a filtered layer. The element must be relative.
-    fn frost_under(self, radius: Pixels, id: impl Into<ElementId>) -> Self
+    fn frost_under(self, radius: Pixels, id: impl Into<ElementId>, cx: &App) -> Self
     where
         Self: ParentElement,
     {
@@ -122,10 +131,30 @@ pub trait Glass: Styled + Sized {
                 .absolute()
                 .inset_0()
                 .rounded(radius)
-                .frost()
+                .backdrop_blur(panel_blur(cx))
                 .fading(id),
         )
+    }
+
+    /// Lays the light of liquid glass over the element's fill and under its later children, while
+    /// the look is on. The element is rounded by `radius` and must be relative.
+    fn lit(self, radius: Pixels, cx: &App) -> Self
+    where
+        Self: ParentElement,
+    {
+        match liquid(cx) {
+            true => self.child(Liquid::new(radius)),
+            false => self,
+        }
     }
 }
 
 impl<T: Styled> Glass for T {}
+
+/// How hard a menu or a raised panel blurs what is behind it.
+fn panel_blur(cx: &App) -> Pixels {
+    match liquid(cx) {
+        true => LIQUID_BLUR,
+        false => GLASS_BLUR,
+    }
+}

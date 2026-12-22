@@ -232,7 +232,9 @@ pub(crate) fn rising_volume<V: VolumeHost>(
                     .child(
                         div()
                             .relative()
-                            .when(hazy, |this| this.frost_under(theme.radius, "volume-frost"))
+                            .when(hazy, |this| {
+                                this.frost_under(theme.radius, "volume-frost", cx)
+                            })
                             // The rise composites what it carries as one layer the size of
                             // its bounds, so the wrapper reaches out as far as the level
                             // bubble can, and gives the room back with its margins.

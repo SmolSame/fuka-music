@@ -1354,6 +1354,8 @@ impl RenderOnce for Menu {
             .border_color(theme.border)
             .bg(fill)
             .shadow_md()
+            .relative()
+            .lit(theme.radius, cx)
             .text_color(theme.popover_foreground)
             .key_context(MENU_CONTEXT)
             .when_some(keys, |this, keys| keys.bind(this))
@@ -1392,7 +1394,7 @@ impl RenderOnce for Menu {
             div()
                 .relative()
                 .when(frosting, |this| {
-                    this.frost_under(theme.radius, "menu-frost")
+                    this.frost_under(theme.radius, "menu-frost", cx)
                 })
                 .child(rising),
         )

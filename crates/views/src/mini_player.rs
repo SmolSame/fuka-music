@@ -37,6 +37,8 @@ const AHEAD: f32 = 0.3;
 /// theme and a light one. A dark cover turns a light theme's dark words muddy sooner.
 const VEIL_DARK: f32 = 0.62;
 const VEIL_LIGHT: f32 = 0.8;
+/// How much of that is left while the player is liquid glass.
+const CLEARER: f32 = 0.8;
 
 /// How round the corners of the window are under `theme`.
 pub fn mini_radius(theme: &Theme) -> Pixels {
@@ -220,6 +222,9 @@ impl Render for MiniPlayer {
         let veil = match theme.background.l < 0.5 {
             true => VEIL_DARK,
             false => VEIL_LIGHT,
+        } * match ui::liquid(cx) {
+            true => CLEARER,
+            false => 1.,
         };
         let backdrop = cover.clone().map(|cover| {
             div()
@@ -267,6 +272,7 @@ impl Render for MiniPlayer {
             .text_color(theme.foreground)
             .overflow_hidden()
             .children(backdrop)
+            .when(ui::liquid(cx), |this| this.child(ui::Liquid::new(radius)))
             .child(
                 div()
                     .id("mini-cover")

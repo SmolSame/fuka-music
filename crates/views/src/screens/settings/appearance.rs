@@ -87,9 +87,14 @@ impl SettingsView {
                 Slot::Panels,
             ]),
             Group::new("settings-group-window").rows(
-                [Slot::BackgroundImage, Slot::Opacity, Slot::Blur]
-                    .into_iter()
-                    .chain(Self::decoration_slots()),
+                [
+                    Slot::BackgroundImage,
+                    Slot::Opacity,
+                    Slot::Blur,
+                    Slot::Liquid,
+                ]
+                .into_iter()
+                .chain(Self::decoration_slots()),
             ),
         ]
     }
@@ -337,7 +342,8 @@ impl SettingsView {
                 let blur = !look.blur;
                 this.settings
                     .update(cx, |settings, cx| settings.set_blur(blur, cx));
-                Theme::set(Look { blur, ..look }, &overrides, cx);
+                let look = this.look(cx);
+                Theme::set(look, &overrides, cx);
                 cx.notify();
             }));
 
@@ -349,6 +355,30 @@ impl SettingsView {
                 .gap_2()
                 .children(window.into_iter().chain([interface])),
         )
+        .into_any_element()
+    }
+
+    /// Whether the frosted surfaces are liquid glass. The switch stands held while Blur UI is off,
+    /// since there is no glass then.
+    pub(super) fn liquid_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let look = self.look(cx);
+        let overrides = self.settings.read(cx).theme_overrides();
+        Row::switch(
+            t!("settings-liquid"),
+            Switch::new("liquid", look.liquid)
+                .disabled(!look.blur)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let liquid = !look.liquid;
+                    this.settings
+                        .update(cx, |settings, cx| settings.set_liquid(liquid, cx));
+                    Theme::set(Look { liquid, ..look }, &overrides, cx);
+                    cx.notify();
+                })),
+        )
+        .detail(match look.blur {
+            true => t!("settings-liquid-detail"),
+            false => t!("settings-liquid-needs-blur"),
+        })
         .into_any_element()
     }
 

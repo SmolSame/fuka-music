@@ -9,9 +9,9 @@ use i18n::t;
 use input::{POWERBAR_CONTEXT, PowerbarDetails, PowerbarQueue};
 use state::{Hit, Playback, Search};
 use ui::{
-    ActiveTheme as _, Button, Card, Cascade, Dismiss, Input, Kbd, Label, Scrollbar, Scroller,
-    SelectNext, SelectPrevious, Spinner, Sprung, Submit, Text, Unfold, blurring, corners, effects,
-    popover_fill, snapped,
+    ActiveTheme as _, Button, Card, Cascade, Dismiss, Glass as _, Input, Kbd, Label, Scrollbar,
+    Scroller, SelectNext, SelectPrevious, Spinner, Sprung, Submit, Text, Unfold, blurring, corners,
+    effects, popover_fill, snapped,
 };
 
 use crate::shared::hits::{HitActions as _, HitCard as _};
@@ -645,6 +645,7 @@ impl Render for Powerbar {
             .text_color(theme.popover_foreground)
             .shadow_lg()
             .overflow_hidden()
+            .lit(radius, cx)
             .child(
                 div()
                     .px(theme.metrics.pad)

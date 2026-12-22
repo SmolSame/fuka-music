@@ -617,6 +617,9 @@ impl Render for TitleBar {
                     })
                 },
             )
+            .when(self.options.sheet && ui::liquid(cx), |this| {
+                this.relative().child(ui::Liquid::flat())
+            })
             // The height is a border box, so a bar that drops its border centres its controls
             // one pixel lower than one that keeps it. The edge is always an edge; only its
             // colour goes, and fullscreen's controls land where the workspace's do.

@@ -143,6 +143,8 @@ pub struct Look {
     pub transparency: f32,
     /// Whether the frosted treatments are painted. See `ui::blurring`.
     pub blur: bool,
+    /// Whether the frosted surfaces are drawn as liquid glass. See `ui::liquid`.
+    pub liquid: bool,
     /// Whether a see-through window asks the platform to blur the desktop behind it.
     pub blur_window: bool,
     pub tint: Option<Hsla>,
@@ -431,6 +433,8 @@ pub struct Theme {
     /// Whether the frosted treatments are painted. Read it through `ui::blurring` rather
     /// than reaching for the field, so every site asks the same question.
     pub blur: bool,
+    /// Whether the frosted surfaces are drawn as liquid glass. Read it through `ui::liquid`.
+    pub liquid: bool,
     /// Whether a see-through window asks the platform to blur the desktop behind it. Only
     /// `ui::backdrop` reads it.
     pub blur_window: bool,
@@ -494,6 +498,7 @@ impl Theme {
             transparent: false,
             opacity: 1.,
             blur: false,
+            liquid: false,
             blur_window: false,
             tint: None,
             tint_secondary: None,
@@ -543,6 +548,7 @@ impl Theme {
             transparent: false,
             opacity: 1.,
             blur: false,
+            liquid: false,
             blur_window: false,
             tint: None,
             tint_secondary: None,
@@ -914,6 +920,7 @@ impl Theme {
         theme.metrics = Metrics::new(base, look.rows);
         theme.transparent = look.transparent;
         theme.blur = look.blur;
+        theme.liquid = look.liquid;
         theme.blur_window = look.blur_window;
         theme.tint = look.tint;
         theme.tint_secondary = look.tint_secondary;
@@ -1130,6 +1137,7 @@ mod tests {
             transparent: false,
             transparency: 0.,
             blur: false,
+            liquid: false,
             blur_window: false,
             tint: Some(TINT),
             tint_secondary: None,

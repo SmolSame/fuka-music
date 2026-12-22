@@ -64,8 +64,7 @@ impl CoverHue {
         self.cover = cover.clone();
         let Some(cover) = cover else {
             self.sampling = None;
-            self.palette = CoverPalette::default();
-            cx.notify();
+            self.wear(CoverPalette::default(), cx);
             return;
         };
         // the last cover's colours stay until these have come, so nothing blinks in between
@@ -73,11 +72,16 @@ impl CoverHue {
         self.sampling = Some(cx.spawn(async move |this, cx| {
             let palette = palette.await;
             this.update(cx, |this, cx| {
-                this.palette = palette;
-                cx.notify();
+                this.wear(palette, cx);
             })
             .ok();
         }));
+    }
+
+    fn wear(&mut self, palette: CoverPalette, cx: &mut Context<Self>) {
+        self.palette = palette;
+        ui::LiquidGlow::set(palette.primary.map(|hue| lit(hue, ON_DARK)), cx);
+        cx.notify();
     }
 
     pub(crate) fn palette(&self) -> CoverPalette {
@@ -92,13 +96,18 @@ impl CoverHue {
 }
 
 fn ink(hue: Hsla, background: Hsla) -> Hsla {
+    let lightness = match background.l < 0.5 {
+        true => ON_DARK,
+        false => ON_LIGHT,
+    };
+    lit(hue, lightness)
+}
+
+fn lit(hue: Hsla, lightness: f32) -> Hsla {
     Hsla {
         h: hue.h,
         s: hue.s.clamp(PALE, LOUD),
-        l: match background.l < 0.5 {
-            true => ON_DARK,
-            false => ON_LIGHT,
-        },
+        l: lightness,
         a: 1.,
     }
 }

@@ -544,6 +544,8 @@ struct Appearance {
     /// Whether the app paints its frosted treatments. The key kept its old name, which stood
     /// for a blurred desktop behind the window, so a stored preference carries over.
     blur: bool,
+    /// Whether the frosted surfaces are drawn as liquid glass.
+    liquid: bool,
     fullscreen_controls_autohide: String,
     /// Whether artists, albums and playlists lay a banner or their washed cover behind the hero,
     /// and pages without a picture a darkened accent, with the hero standing lower to leave it room.
@@ -1061,6 +1063,7 @@ impl Default for Appearance {
             page_width: PageWidth::default().id().to_owned(),
             font_size: DEFAULT_FONT_SIZE,
             blur: true,
+            liquid: false,
             fullscreen_controls_autohide: FullscreenControlsAutohide::Automatic.id().to_owned(),
             backdrops: true,
         }
@@ -2151,8 +2154,14 @@ impl AppSettings {
     }
 
     /// When the player bar floats as an island. Unknown saved ids keep the bar.
+    ///
+    /// Liquid glass needs a page to lie over, so with it a bar that never floats does where it
+    /// fits.
     pub fn player_bar_island(&self) -> PlayerBarIsland {
-        PlayerBarIsland::from_id(&self.values.player_bar.island)
+        match PlayerBarIsland::from_id(&self.values.player_bar.island) {
+            PlayerBarIsland::Off if self.liquid() => PlayerBarIsland::Fits,
+            island => island,
+        }
     }
 
     /// Whether the island stands in the middle of the page rather than of the window.
@@ -2169,7 +2178,7 @@ impl AppSettings {
     /// Whether the player bar is drawn see-through with pages scrolling under it. It takes Blur
     /// UI as well, since without the blur the bar's text would sit on the bare page.
     pub fn player_bar_translucent(&self) -> bool {
-        self.player_bar_transparent() && self.blur()
+        (self.player_bar_transparent() || self.liquid()) && self.blur()
     }
 
     /// Whether the player bar shows the time left in the track where it would show its length.
@@ -2266,6 +2275,12 @@ impl AppSettings {
         self.values.appearance.blur
     }
 
+    /// Whether the frosted surfaces are drawn as liquid glass, which takes the blur as well. See
+    /// `ui::liquid`.
+    pub fn liquid(&self) -> bool {
+        self.values.appearance.liquid && self.blur()
+    }
+
     pub fn blur_window(&self) -> bool {
         self.values.window.blur
     }
@@ -2308,6 +2323,7 @@ impl AppSettings {
             transparent: self.transparent(),
             transparency: self.transparency(),
             blur: self.blur(),
+            liquid: self.liquid(),
             blur_window: self.blur_window(),
             tint: None,
             tint_secondary: None,
@@ -3384,6 +3400,11 @@ impl AppSettings {
 
     pub fn set_blur(&mut self, blur: bool, cx: &mut Context<Self>) {
         self.values.appearance.blur = blur;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_liquid(&mut self, liquid: bool, cx: &mut Context<Self>) {
+        self.values.appearance.liquid = liquid;
         self.schedule_save(cx);
     }
 

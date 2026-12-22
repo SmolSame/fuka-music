@@ -94,6 +94,8 @@ impl RenderOnce for Dropdown {
             .bg(popover_fill(cx))
             .text_color(theme.popover_foreground)
             .shadow_md()
+            .relative()
+            .lit(theme.radius, cx)
             .occlude()
             .capture_any_mouse_down(|_, window, cx| crate::input::keep_focus(window, cx))
             .children(children)
@@ -105,7 +107,7 @@ impl RenderOnce for Dropdown {
             div()
                 .relative()
                 .when(blurring(cx), |this| {
-                    this.frost_under(theme.radius, "dropdown-frost")
+                    this.frost_under(theme.radius, "dropdown-frost", cx)
                 })
                 .child(panel),
         );

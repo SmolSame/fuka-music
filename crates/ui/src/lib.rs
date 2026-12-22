@@ -28,6 +28,7 @@ mod layout;
 mod lazy;
 mod level_meter;
 mod linger;
+mod liquid;
 mod long_press;
 mod menu;
 mod metrics;
@@ -120,6 +121,7 @@ pub use layout::{ALWAYS, GRAND, MIN_CONTENT, ROOMY, Room, SNUG, Steady, VAST, WI
 pub use lazy::Lazy;
 pub use level_meter::LevelMeter;
 pub use linger::{Linger, lingers};
+pub use liquid::{Liquid, LiquidGlow, liquid};
 pub use menu::{MENU_CONTEXT, Menu, MenuItem, MenuPress, MenuSearch, SubmenuState};
 pub use metrics::{LEADING, Metrics, Rounding, RowSize, Text, snapped, text_width, tucked};
 pub use modal::{Modal, ModalFocus, corners};

@@ -51,9 +51,7 @@ impl Effect {
         canvas(
             |_, _, _| {},
             move |bounds, _, window, _| {
-                if let Some(shader) = self.shader() {
-                    window.paint_shader(bounds, Corners::all(radius), &shader, instance(bounds));
-                }
+                self.paint_rounded(bounds, radius, instance(bounds), window);
             },
         )
         .absolute()
@@ -70,8 +68,19 @@ impl Effect {
         instance: ShaderInstance,
         window: &mut Window,
     ) {
+        self.paint_rounded(bounds, Pixels::ZERO, instance, window);
+    }
+
+    /// Paints one instance of the effect over `bounds` with its corners rounded by `radius`.
+    pub(crate) fn paint_rounded(
+        &self,
+        bounds: Bounds<Pixels>,
+        radius: Pixels,
+        instance: ShaderInstance,
+        window: &mut Window,
+    ) {
         if let Some(shader) = self.shader() {
-            window.paint_shader(bounds, Corners::default(), &shader, instance);
+            window.paint_shader(bounds, Corners::all(radius), &shader, instance);
         }
     }
 }

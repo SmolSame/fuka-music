@@ -861,7 +861,7 @@ impl PlayerBar {
         // the volume bubble that rises past the top of a compact bar. It takes no room, so the
         // bar's content sits where it does on an opaque bar.
         .when(transparent && !island, |this| {
-            this.child(
+            this.lit(Pixels::ZERO, cx).child(
                 div()
                     .absolute()
                     .top_0()
@@ -878,8 +878,21 @@ impl PlayerBar {
                 |this| this.rounded_full(),
             )
             .border_1()
-            .border_color(theme.border)
-            .shadow_md()
+            .when_else(
+                ui::liquid(cx),
+                // the light draws the rim, so the line it would stand beside goes
+                |this| {
+                    this.border_color(gpui::transparent_black())
+                        .shadow_lg()
+                        .child(div().absolute().inset(-EDGE).child(ui::Liquid::new(
+                            match theme.radius == px(0.) {
+                                true => px(0.),
+                                false => Pixels::MAX,
+                            },
+                        )))
+                },
+                |this| this.border_color(theme.border).shadow_md(),
+            )
         })
     }
 

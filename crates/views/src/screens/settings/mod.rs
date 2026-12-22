@@ -106,6 +106,7 @@ enum Slot {
     Opacity,
     /// The blur of the window over the desktop and of the menus over the app, as chips.
     Blur,
+    Liquid,
     /// The ambient background and its motion, as chips.
     Ambient,
     Visualizer,
@@ -1171,6 +1172,7 @@ impl SettingsView {
                 t!("settings-background-image-detail"),
             ),
             Slot::Opacity => (t!("settings-opacity"), t!("settings-opacity-detail")),
+            Slot::Liquid => (t!("settings-liquid"), t!("settings-liquid-detail")),
             Slot::Blur => (
                 t!("settings-blur-title"),
                 format!(
@@ -1476,6 +1478,7 @@ impl SettingsView {
             Slot::BackgroundImage => self.background_image_row(cx),
             Slot::Opacity => self.opacity_row(cx),
             Slot::Blur => self.blur_row(cx),
+            Slot::Liquid => self.liquid_row(cx),
             Slot::FullscreenControlsAutohide => self.fullscreen_controls_autohide_row(cx),
             Slot::OsFullscreen => self.os_fullscreen_row(cx),
             Slot::SaverLink => self.screensaver_link_row(cx),
