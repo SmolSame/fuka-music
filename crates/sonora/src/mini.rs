@@ -152,11 +152,15 @@ fn view(window: &mut gpui::Window, cx: &mut App) -> gpui::Entity<MiniPlayer> {
 fn shape(window: &gpui::Window, cx: &App) {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use ui::ActiveTheme as _;
+    use windows_sys::Win32::Foundation::{POINT, RECT};
     use windows_sys::Win32::Graphics::Dwm::{
         DWMNCRP_DISABLED, DWMWA_NCRENDERING_POLICY, DWMWA_WINDOW_CORNER_PREFERENCE,
         DWMWCP_DONOTROUND, DwmSetWindowAttribute,
     };
-    use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
+    use windows_sys::Win32::Graphics::Gdi::{
+        ClientToScreen, CreateRoundRectRgn, DeleteObject, SetWindowRgn,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
 
     let Ok(RawWindowHandle::Win32(handle)) =
         HasWindowHandle::window_handle(window).map(|handle| handle.as_raw())
@@ -181,14 +185,24 @@ fn shape(window: &gpui::Window, cx: &App) {
             );
         }
     }
+    // A region counts from the corner of the whole window, and the player starts inside the
+    // invisible border Windows keeps around it.
+    let mut frame = RECT::default();
+    let mut inner = POINT::default();
+    // SAFETY: the handle is the live window's, and both are filled in before the calls return.
+    unsafe {
+        GetWindowRect(handle, &mut frame);
+        ClientToScreen(handle, &mut inner);
+    }
+    let (left, top) = (inner.x - frame.left, inner.y - frame.top);
     // SAFETY: the region is fresh, and the window owns it once it takes it.
     unsafe {
         // a region leaves out its last row and column
         let region = CreateRoundRectRgn(
-            0,
-            0,
-            device(MINI_SIZE.width) + 1,
-            device(MINI_SIZE.height) + 1,
+            left,
+            top,
+            left + device(MINI_SIZE.width) + 1,
+            top + device(MINI_SIZE.height) + 1,
             round,
             round,
         );
