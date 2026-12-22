@@ -85,9 +85,21 @@ try {
   Shot 'home'
   Keys '^,'; Start-Sleep 4
 
-  foreach ($tab in 'General', 'Lyrics', 'Playback', 'Integrations', 'Keybinds', 'Appearance') {
+  foreach ($tab in 'General', 'Music sources', 'Storage', 'Appearance', 'Player', 'Screensaver', 'Lyrics', 'Playback', 'Sound', 'Connections', 'Keybinds', 'About', 'Liquid glass') {
     Press (Need $tab); Start-Sleep 2; Shot $tab; Cost $tab | Out-Null
   }
+  # the switch shares its name with the tab, and is looked at rather than measured, since this
+  # machine draws the glass without a graphics card
+  function Glass {
+    Find 'Liquid glass' | Where-Object { $_.Current.ControlType -ne [System.Windows.Automation.ControlType]::TabItem } | Select-Object -Last 1
+  }
+  if ($glass = Glass) {
+    Press $glass; Start-Sleep 5; Shot 'glass-on'
+    Press (Need 'Appearance'); Start-Sleep 3; Shot 'glass-appearance'
+    Press (Need 'Liquid glass'); Start-Sleep 3
+    if ($glass = Glass) { Press $glass; Start-Sleep 3 }
+    Shot 'glass-off'
+  } else { Write-Host 'the liquid glass switch was not found' }
   if (Find 'Controls side') { throw 'Controls side is back' }
 
   # the search puts the switch on the screen
