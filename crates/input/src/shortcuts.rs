@@ -86,7 +86,8 @@ pub struct Shortcut {
     pub section: Section,
     scope: Scope,
     bind: Bind,
-    /// The keys it has out of the box on every platform.
+    /// The keys it has out of the box on every platform. The macOS menu bar shows the first one,
+    /// so a key with ⌘ comes before its twin with Ctrl.
     defaults: &'static [&'static str],
     /// The keys it has out of the box on macOS only, after `defaults`.
     mac: &'static [&'static str],
@@ -332,7 +333,7 @@ const SHORTCUTS: &[Shortcut] = &[
         section: Section::Navigation,
         scope: Scope::Anywhere,
         bind: bind::<OpenSettings>,
-        defaults: &["ctrl-,", "cmd-,"],
+        defaults: &["cmd-,", "ctrl-,"],
         mac: &[],
     },
     Shortcut {
@@ -615,6 +616,16 @@ mod tests {
             .iter()
             .map(|name| KeyContext::parse(name).expect("a valid context name"))
             .collect()
+    }
+
+    #[test]
+    fn the_first_key_is_the_one_the_mac_menu_bar_shows() {
+        for shortcut in SHORTCUTS {
+            let command = |key: &&str| key.starts_with("cmd-");
+            if shortcut.defaults.iter().any(command) {
+                assert!(command(&shortcut.defaults[0]), "{}", shortcut.id);
+            }
+        }
     }
 
     #[test]
