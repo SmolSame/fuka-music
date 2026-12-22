@@ -30,7 +30,11 @@ fn notes() -> Vec<Note> {
         title,
         detail,
     };
-    vec![
+    let paste = match cfg!(target_os = "macos") {
+        true => "⌘V",
+        false => "Ctrl+V",
+    };
+    let mut notes = vec![
         note(
             "icons/sparkles.svg",
             t!("whats-new-glass"),
@@ -59,7 +63,7 @@ fn notes() -> Vec<Note> {
         note(
             "icons/link.svg",
             t!("whats-new-paste"),
-            t!("whats-new-paste-detail"),
+            t!("whats-new-paste-detail", keys = paste),
         ),
         note(
             "icons/headphones.svg",
@@ -71,12 +75,16 @@ fn notes() -> Vec<Note> {
             t!("whats-new-search"),
             t!("whats-new-search-detail"),
         ),
-        note(
+    ];
+    // what is handed back is handed back on Linux alone
+    if cfg!(target_os = "linux") {
+        notes.push(note(
             "icons/check.svg",
             t!("whats-new-lighter"),
             t!("whats-new-lighter-detail"),
-        ),
-    ]
+        ));
+    }
+    notes
 }
 
 struct Installed(Entity<WhatsNew>);

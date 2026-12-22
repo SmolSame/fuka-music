@@ -290,8 +290,10 @@ impl SettingsView {
     pub(super) fn blur_row(&self, cx: &mut Context<Self>) -> AnyElement {
         let look = self.look(cx);
         let overrides = self.settings.read(cx).theme_overrides();
-        let backed = self.settings.read(cx).background_image().is_some();
-        let opaque = (!look.transparent || backed) && !ui::COMPOSITOR_OPACITY;
+        // a cover washed over the window hides the desktop as a picture does
+        let settings = self.settings.read(cx);
+        let covered = settings.background_image().is_some() || settings.washed();
+        let opaque = (!look.transparent || covered) && !ui::COMPOSITOR_OPACITY;
         let window = ui::WindowBlur::supported(cx).then(|| {
             let overrides = overrides.clone();
             Button::new("blur-window")
@@ -373,7 +375,11 @@ impl SettingsView {
             true => t!("settings-liquid-detail"),
             false => t!("settings-liquid-needs-blur"),
         })
-        .cost(t!("settings-liquid-cost"))
+        // the measured cost is for the renderer on Linux, which keeps a blur it can use again
+        .cost(match cfg!(target_os = "linux") {
+            true => t!("settings-liquid-cost"),
+            false => t!("settings-liquid-cost-unmeasured"),
+        })
         .into_any_element()
     }
 

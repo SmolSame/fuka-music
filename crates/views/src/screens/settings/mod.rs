@@ -1324,7 +1324,7 @@ impl SettingsView {
             Slot::Sleep => (t!("settings-sleep"), t!("settings-sleep-detail")),
             Slot::PauseUnplugged => (
                 t!("settings-pause-unplugged"),
-                t!("settings-pause-unplugged-detail"),
+                i18n::lookup(playback::UNPLUGGED_DETAIL, None),
             ),
             Slot::StayAwake => (t!("settings-stay-awake"), t!("settings-stay-awake-detail")),
             Slot::Widevine => (t!("settings-widevine"), self.widevine_detail(cx)),

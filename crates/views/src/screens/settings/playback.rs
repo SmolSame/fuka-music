@@ -11,9 +11,16 @@ use state::{Blocks, CROSSFADE_LEAST, CROSSFADE_MOST, CdmState, Shelf, Sleep, Sol
 use ui::{ActiveTheme as _, Button, Label, MenuItem, OptionCard, Picker, Scrubber, Switch, Text};
 
 use super::Row;
-use super::rows::{Announced as _, Stepper, grid, told};
+use super::rows::{Announced as _, Stepper, grid, told, told_by};
 use super::{Group, SettingsView, Slot};
 use crate::shared::confirm::{Confirm, Kind};
+
+/// What says how far the pause on unplugging reaches. Away from Linux a jack that shares its
+/// output with the speakers cannot be told apart from them.
+pub(super) const UNPLUGGED_DETAIL: &str = match cfg!(target_os = "linux") {
+    true => "settings-pause-unplugged-detail",
+    false => "settings-pause-unplugged-shared-detail",
+};
 
 /// How many quality cards a row is laid out for, however few levels a service has.
 const QUALITY_COLUMNS: usize = 4;
@@ -437,7 +444,7 @@ impl SettingsView {
         let on = self.settings.read(cx).pause_unplugged();
 
         Row::switch(
-            told("settings-pause-unplugged"),
+            told_by("settings-pause-unplugged", UNPLUGGED_DETAIL),
             Switch::new("pause-unplugged", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_pause_unplugged(!on, cx));

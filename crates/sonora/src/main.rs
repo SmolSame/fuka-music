@@ -475,8 +475,8 @@ fn open_window(cx: &mut App) {
     #[cfg(not(target_os = "macos"))]
     let traffic_lights = gpui::point(px(9.), px(9.));
     let look = settings.look();
-    // A background image covers the window, so it opens opaque to the desktop.
-    let backed = settings.background_image().is_some();
+    // A background image or a washed cover hides the desktop, so the window opens opaque to it.
+    let backed = settings.background_image().is_some() || settings.washed();
     let background = ui::backdrop(look.blur_window, look.transparent && !backed);
 
     let opening = cx.open_window(

@@ -29,6 +29,8 @@ const DISPLAY_NAME: &str = "Fuka";
 /// How far the position may stray from where steady playback would have put it before the
 /// widget is told the track was seeked.
 const SEEK_SLACK: Duration = Duration::from_secs(2);
+/// The same for a clock that counts at another pace than the song.
+const PACE_SLACK: Duration = Duration::from_millis(600);
 const ARTWORK: &str = "artwork";
 /// How many covers the artwork folder keeps. The widget shows only the current track's, so the
 /// rest just save a download when the listener goes back.
@@ -305,7 +307,12 @@ impl Remote {
             }
             _ => self.at,
         };
-        let jumped = !moved && (landed || at.abs_diff(expected) > SEEK_SLACK);
+        // where the pace cannot be told, the clock is put right before it is seen to stray
+        let slack = match playback.pace_rate(cx) == pace {
+            true => SEEK_SLACK,
+            false => PACE_SLACK,
+        };
+        let jumped = !moved && (landed || at.abs_diff(expected) > slack);
         if !moved
             && !jumped
             && self.reported.as_ref() == Some(&state)
