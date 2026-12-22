@@ -13,6 +13,7 @@ use music::features::Radio;
 use music::{Contributor, Features, ItemId, MusicApi, Track, TrackId};
 use tokio::sync::mpsc::UnboundedReceiver;
 
+use crate::playback::Sieve;
 use crate::queue::Reach;
 use crate::{
     AppSettings, ConnectName, Io, Library, Origin, Outcome, Playback, Queue, QueueKind,
@@ -1977,7 +1978,7 @@ async fn load(
             Some(Collection::CollectionRadio(seed, id)) => {
                 let origin = Origin::collection_radio(*seed, ItemId::provider(id.as_str()));
                 // the other device's playback carries on here as it was, so it is taken as chosen
-                let (tracks, _) = origin.load(&*client, &features, false).await?;
+                let (tracks, _) = origin.load(&*client, &features, &Sieve::default()).await?;
                 (tracks, Some(origin))
             }
             None => (Vec::new(), None),

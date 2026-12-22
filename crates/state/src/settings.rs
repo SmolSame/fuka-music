@@ -29,6 +29,7 @@ use gpui::{
     App, Bounds, Context, DisplayId, EventEmitter, Pixels, Size, Subscription, Task, Window,
     WindowBounds, point, px, size,
 };
+use logic::blocklist::Blocklist;
 use lyrics::LOCAL;
 use music::{Codec, Quality, Transcode, WritingSystem};
 use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher as _};
@@ -498,6 +499,8 @@ struct General {
     provider: Option<String>,
     adaptive_menu: bool,
     stay_awake: bool,
+    /// Whether the music pauses when the output it plays on is unplugged.
+    pause_unplugged: bool,
     /// Whether a file handed in by the OS goes straight to the now playing view.
     now_playing_on_file_open: bool,
     /// Whether the Windows taskbar button fills with the track's progress while it plays. Off
@@ -1025,6 +1028,7 @@ impl Default for General {
             provider: None,
             adaptive_menu: false,
             stay_awake: true,
+            pause_unplugged: true,
             now_playing_on_file_open: true,
             taskbar_progress: true,
             launch_at_login: false,
@@ -1274,6 +1278,8 @@ struct StateValues {
     theme_variants: HashMap<String, String>,
     /// The search results the listener chose, newest first, without repeats.
     picks: Vec<Picked>,
+    /// The songs and artists the app never picks by itself.
+    blocked: Blocklist,
     /// Missing system requirements the user asked never to hear about again, by slug.
     silenced_requirements: Vec<String>,
     /// Whether the equalizer screen shows its advanced controls, off so a first look shows only
@@ -1315,6 +1321,7 @@ impl Default for StateValues {
             system_theme: ThemeKind::Dark.id().to_owned(),
             theme_variants: HashMap::new(),
             picks: Vec::new(),
+            blocked: Blocklist::default(),
             silenced_requirements: Vec::new(),
             equalizer_advanced: false,
             equalizer_scratch: None,
@@ -1965,6 +1972,10 @@ impl AppSettings {
     }
 
     /// Whether music keeps the system awake and, in fullscreen, the display.
+    pub fn pause_unplugged(&self) -> bool {
+        self.values.general.pause_unplugged
+    }
+
     pub fn stay_awake(&self) -> bool {
         self.values.general.stay_awake
     }
@@ -2786,6 +2797,11 @@ impl AppSettings {
         self.schedule_save(cx);
     }
 
+    pub fn set_pause_unplugged(&mut self, pause: bool, cx: &mut Context<Self>) {
+        self.values.general.pause_unplugged = pause;
+        self.schedule_save(cx);
+    }
+
     pub fn set_stay_awake(&mut self, stay_awake: bool, cx: &mut Context<Self>) {
         self.values.general.stay_awake = stay_awake;
         self.schedule_save(cx);
@@ -3105,6 +3121,23 @@ impl AppSettings {
         );
         picks.truncate(PICKS);
         self.save_state_quietly(cx);
+    }
+
+    pub fn blocklist(&self) -> &Blocklist {
+        &self.state.blocked
+    }
+
+    /// Changes what is blocked and says whether `change` did anything.
+    pub fn change_blocklist(
+        &mut self,
+        change: impl FnOnce(&mut Blocklist) -> bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let changed = change(&mut self.state.blocked);
+        if changed {
+            self.schedule_state_save(cx);
+        }
+        changed
     }
 
     /// Drops the hit with `key` from the search history. Like `remember_pick`, it wakes no

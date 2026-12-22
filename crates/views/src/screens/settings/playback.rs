@@ -7,7 +7,7 @@ use i18n::t;
 use music::drm::Origin;
 use music::features::{AiMarks, SkipSegments, Transcodes};
 use music::{Codec, Encoding, Offer, Quality, Transcode};
-use state::{CROSSFADE_LEAST, CROSSFADE_MOST, CdmState, Shelf, Sleep, SoloistState};
+use state::{Blocks, CROSSFADE_LEAST, CROSSFADE_MOST, CdmState, Shelf, Sleep, SoloistState};
 use ui::{ActiveTheme as _, Button, Label, MenuItem, OptionCard, Picker, Scrubber, Switch, Text};
 
 use super::Row;
@@ -43,7 +43,12 @@ impl SettingsView {
         if features.has::<dyn AiMarks>() {
             playing.push(Slot::SkipAiMusic);
         }
-        playing.extend([Slot::Sleep, Slot::StayAwake]);
+        playing.extend([
+            Slot::Blocked,
+            Slot::PauseUnplugged,
+            Slot::Sleep,
+            Slot::StayAwake,
+        ]);
         let mut groups = vec![Group::new("settings-group-playing").rows(playing)];
         // one level is nothing to choose between, so it is stated in a row rather than offered
         match session.qualities().len() {
@@ -174,6 +179,51 @@ impl SettingsView {
             })),
         )
         .into_any_element()
+    }
+
+    /// Everything the listener blocked, each as a button that lets it back in.
+    pub(super) fn blocked_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = *cx.theme();
+        let list = self.settings.read(cx).blocklist();
+        let allow = |id: SharedString, label: SharedString| {
+            Button::new(id)
+                .label(label)
+                .icon("icons/x.svg")
+                .tooltip("settings-blocked-allow")
+                .small()
+                .outline()
+                .max_w_full()
+        };
+        let artists = list.artists().iter().map(|name| {
+            let name = name.clone();
+            allow(format!("blocked-artist-{name}").into(), name.clone().into())
+                .on_click(move |_, _, cx| Blocks::allow_artist(&name, cx))
+        });
+        let songs = list.songs().iter().map(|song| {
+            let id = song.id.clone();
+            let label = match song.artists.is_empty() {
+                true => song.name.clone(),
+                false => format!("{} · {}", song.name, song.artists),
+            };
+            allow(format!("blocked-song-{id}").into(), label.into())
+                .on_click(move |_, _, cx| Blocks::allow_song(&id, cx))
+        });
+        let held = (!list.is_empty()).then(|| {
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_2()
+                .pb(theme.metrics.pad)
+                .children(artists)
+                .children(songs)
+        });
+
+        div()
+            .flex()
+            .flex_col()
+            .child(Row::new(told("settings-blocked"), div()))
+            .children(held)
+            .into_any_element()
     }
 
     /// The switch that keeps played tracks on disk. Soloist streams every track and keeps its
@@ -368,6 +418,19 @@ impl SettingsView {
         );
 
         Row::picker(told("settings-stream-bitrate"), picker).into_any_element()
+    }
+
+    pub(super) fn pause_unplugged_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let on = self.settings.read(cx).pause_unplugged();
+
+        Row::switch(
+            told("settings-pause-unplugged"),
+            Switch::new("pause-unplugged", on).on_click(cx.listener(move |this, _, _, cx| {
+                this.settings
+                    .update(cx, |settings, cx| settings.set_pause_unplugged(!on, cx));
+            })),
+        )
+        .into_any_element()
     }
 
     pub(super) fn stay_awake_row(&self, cx: &mut Context<Self>) -> AnyElement {

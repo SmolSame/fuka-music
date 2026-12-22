@@ -6,16 +6,16 @@ use gpui::{Pixels, Subscription, Window, deferred, div};
 use input::{
     CloseWindow, MinimizeWindow, NavigateBack, NavigateForward, OpenAlbums, OpenArtists,
     OpenFilter, OpenHistory, OpenHome, OpenPlaylists, OpenRadio, OpenSearch, OpenSettings,
-    OpenSongs, Refresh, ShowMembers, Throttle as _, ToggleComments, ToggleFullscreen, ToggleLyrics,
-    TogglePowerbar, ToggleQueue, ToggleSidebar, ToggleWindowFullscreen, ZoomWindow,
+    OpenSongs, PasteLink, Refresh, ShowMembers, Throttle as _, ToggleComments, ToggleFullscreen,
+    ToggleLyrics, TogglePowerbar, ToggleQueue, ToggleSidebar, ToggleWindowFullscreen, ZoomWindow,
 };
 use music::TrackId;
 use music::features::Playcounts;
 use router::{Destination, LibraryTab, NavigationEvent, back, forward, navigate};
 use state::{
     ArtistDetail, BrowsePage, Detail, FolderShuffle, GenreDetails, Genres, HistoryState, Home, Io,
-    Library, LibraryState, Network, Playback, Profile, Queue, Reconnected, SYSTEM_FONT, Scan,
-    Search, Session, SessionState, Shelf, SideTab, SongDetail, Sonora,
+    Library, LibraryState, Network, Outcome, Playback, Profile, Queue, Reconnected, SYSTEM_FONT,
+    Scan, Search, Session, SessionState, Shelf, SideTab, SongDetail, Sonora, Toasts,
 };
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 use ui::WindowFrame;
@@ -2011,6 +2011,7 @@ impl Render for Root {
             .on_action(cx.listener(|_, _: &NavigateForward, _, cx| forward(cx)))
             .on_action(cx.listener(|this, _: &OpenFilter, window, cx| this.open_filter(window, cx)))
             .on_action(cx.listener(|this, _: &OpenSearch, _, cx| this.open_search(cx)))
+            .on_action(|_: &PasteLink, _, cx| paste_link(cx))
             .on_action(cx.listener(|this, _: &OpenSettings, _, cx| this.open_settings(cx)))
             .on_action(|_: &OpenHome, _, cx| navigate(Destination::Home, cx))
             .on_action(|_: &OpenHistory, _, cx| navigate(Destination::History, cx))
@@ -2113,5 +2114,21 @@ impl Render for Root {
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         let root = root.child(WindowFrame::new());
         root
+    }
+}
+
+/// Opens the link on the clipboard, for a paste anywhere that takes no text. An address Fuka cannot
+/// read is told so, and any other text is left alone.
+fn paste_link(cx: &mut App) {
+    let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+        return;
+    };
+    let text = text.trim().to_owned();
+    let opened = Sonora::global(cx)
+        .links
+        .clone()
+        .update(cx, |links, cx| links.open(&text, cx));
+    if !opened && music::link::address(&text).is_some() {
+        Toasts::show(Outcome::Failed, "toast-link-unreadable", cx);
     }
 }

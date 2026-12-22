@@ -3,6 +3,7 @@ use std::ops::Deref;
 use std::rc::{Rc, Weak};
 
 use gpui::{App, Context, Entity};
+use logic::blocklist::Blocklist;
 use logic::queue::{Order, Removed};
 use music::connect::QueuedTrack;
 use music::{Track, TrackId};
@@ -162,6 +163,22 @@ impl Queue {
     /// Drops what is still to come of `ids`, keeping the current track and what already played.
     pub(crate) fn remove_upcoming(&mut self, ids: &[TrackId], cx: &mut Context<Self>) {
         self.edit(cx, |order| order.remove_upcoming(ids));
+    }
+
+    /// The places still to come that `list` keeps out. The songs of a blocked artist stay in an
+    /// album or an artist's songs, which play only once the listener opened them.
+    pub(crate) fn dropped(&self, list: &Blocklist) -> Vec<String> {
+        self.order
+            .places()
+            .filter(|(_, track, kind, origin)| {
+                list.drops(track, *kind, origin.is_some_and(Origin::by_one))
+            })
+            .map(|(uid, ..)| uid.to_owned())
+            .collect()
+    }
+
+    pub(crate) fn remove_places(&mut self, uids: &[String], cx: &mut Context<Self>) {
+        self.edit(cx, |order| order.remove_places(uids));
     }
 
     /// Drops every occurrence of `ids` and says whether the current track was one of them.

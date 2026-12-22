@@ -10,8 +10,8 @@ use music::{
 };
 use router::{Destination, navigate};
 use state::{
-    Addition, Collection, Detail, History, Library, Origin, Playback, Progress, QueuePlacement,
-    Shelf, Sonora,
+    Addition, Blocks, Collection, Detail, History, Library, Origin, Playback, Progress,
+    QueuePlacement, Shelf, Sonora,
 };
 use ui::{
     ActiveTheme as _, ArrowRing, Button, Menu, MenuItem, MenuPress, MenuSearch, Pin, PinKind,
@@ -42,6 +42,8 @@ const SUBMENU_HEIGHT: Pixels = px(360.);
 
 /// The icon of an entry that opens an album, artist, playlist or folder page.
 const OPEN_ICON: &str = "icons/square-arrow-out-up-right.svg";
+
+const BLOCK_ICON: &str = "icons/ban.svg";
 
 /// Something a context menu can open on, wherever it was clicked.
 #[derive(Clone)]
@@ -556,6 +558,10 @@ impl ItemMenu {
                     })
             });
         let tiles = track_tiles(tracks, &ids, shelf, imported, pinnable, cx);
+        let blocking = match many {
+            true => Vec::new(),
+            false => block_items(track, cx),
+        };
 
         sections(
             item_shell("track-context-menu", tiles)
@@ -575,10 +581,52 @@ impl ItemMenu {
                     .chain(copy)
                     .chain(delete_files)
                     .collect(),
+                blocking,
                 trailing.into_iter().collect(),
             ],
         )
     }
+}
+
+/// Keeps a song, or whoever it is credited to first, out of what the app picks by itself, or lets
+/// it back in.
+fn block_items(track: &Track, cx: &App) -> Vec<MenuItem> {
+    let list = Sonora::global(cx).settings.read(cx).blocklist();
+    let song = track.id.clone().map(|id| match list.has_song(&id) {
+        true => MenuItem::new("allow-song", t!("menu-allow-song"))
+            .icon(BLOCK_ICON)
+            .on_click(move |_, _, cx| Blocks::allow_song(&id, cx)),
+        false => {
+            let track = track.clone();
+            MenuItem::new("block-song", t!("menu-block-song"))
+                .icon(BLOCK_ICON)
+                .on_click(move |_, _, cx| Blocks::block_song(&track, cx))
+        }
+    });
+    let artist = track
+        .artist_refs
+        .first()
+        .map(|artist| block_artist_item(&artist.name, cx));
+    song.into_iter().chain(artist).collect()
+}
+
+fn block_artist_item(name: &str, cx: &App) -> MenuItem {
+    let blocked = Sonora::global(cx)
+        .settings
+        .read(cx)
+        .blocklist()
+        .has_artist(name);
+    let label = match blocked {
+        true => t!("menu-allow-artist", name = name),
+        false => t!("menu-block-artist", name = name),
+    };
+    let name = name.to_owned();
+    MenuItem::new("block-artist", label)
+        .icon(BLOCK_ICON)
+        .on_click(move |_, _, cx| match blocked {
+            true => Blocks::allow_artist(&name, cx),
+            false => Blocks::block_artist(&name, cx),
+        })
 }
 
 /// A queue item for the playable tracks of a selection, on one placement path for one song and
@@ -1204,6 +1252,7 @@ pub(crate) fn artist_menu(
                 Some(Shelved::item(&artist_id)),
                 cx,
             )],
+            vec![block_artist_item(&artist.name, cx)],
         ],
     )
 }

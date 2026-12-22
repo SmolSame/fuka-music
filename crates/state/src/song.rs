@@ -410,11 +410,14 @@ impl SongDetail {
             .skip_ai_music()
             .then(|| features.get::<dyn AiMarks>())
             .flatten();
+        let blocked = Sonora::global(cx).settings.read(cx).blocklist().clone();
         let seed = id.clone();
         self.similar_task = Some(self.io.load(
             async move {
                 let (mut tracks, _) = radio.track_radio(&seed.to_string(), None).await?;
-                tracks.retain(|track| track.playable && track.id.as_ref() != Some(&seed));
+                tracks.retain(|track| {
+                    track.playable && track.id.as_ref() != Some(&seed) && !blocked.blocks(track)
+                });
                 crate::ai_filter::drop_marked(marks, &mut tracks).await;
                 tracks.truncate(SIMILAR_LIMIT);
                 anyhow::Ok(tracks)

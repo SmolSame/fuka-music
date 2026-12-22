@@ -2,6 +2,7 @@ mod ahead;
 mod ai_filter;
 mod artist;
 mod autostart;
+mod blocks;
 mod catalog;
 mod challenge;
 mod comments;
@@ -66,6 +67,7 @@ pub use ahead::{Ahead, Peek, Spot};
 pub use ai_filter::AiFilter;
 pub use artist::{ArtistDetail, ArtistDetailEvent};
 pub use autostart::Autostart;
+pub use blocks::Blocks;
 pub use comments::{Comments, CommentsState};
 pub use contributors::{Contributor, Contributors};
 pub use control::Control;
@@ -328,6 +330,7 @@ pub struct Sonora {
     /// Takes songs marked as made by AI out of the queue. Nothing reads it; it is held so that
     /// it keeps watching the queue.
     pub ai_filter: Entity<AiFilter>,
+    pub blocks: Entity<Blocks>,
     /// The window that mints YouTube's proof-of-origin token. Nothing reads it; it is held so
     /// that it keeps ticking.
     pub potoken: Entity<potoken::PoToken>,
@@ -429,6 +432,7 @@ pub fn init(
             cx,
         )
     });
+    let blocks = cx.new(|cx| Blocks::new(playback.clone(), queue.clone(), settings.clone(), cx));
     let downloads = cx.new(|cx| {
         Downloads::new(
             session.clone(),
@@ -557,6 +561,7 @@ pub fn init(
         ahead,
         sponsorblock,
         ai_filter,
+        blocks,
         session,
         control,
         comments,

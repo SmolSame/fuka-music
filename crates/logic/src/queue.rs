@@ -895,6 +895,30 @@ impl<O: Clone + PartialEq> Order<O> {
         }
     }
 
+    /// Everything still to come, with the uid of its place, why it is there and what it was queued
+    /// from.
+    pub fn places(&self) -> impl Iterator<Item = (&str, &Track, QueueKind, Option<&O>)> {
+        self.upcoming.iter().map(|entry| {
+            (
+                entry.uid.as_str(),
+                &*entry.track,
+                entry.kind,
+                entry.origin.as_ref(),
+            )
+        })
+    }
+
+    /// Drops the places in `uids` that are still to come, and leaves another place holding the
+    /// same song alone.
+    pub fn remove_places(&mut self, uids: &[String]) {
+        let before = self.upcoming.len() + self.source.len();
+        self.upcoming.retain(|entry| !uids.contains(&entry.uid));
+        self.source.retain(|entry| !uids.contains(&entry.uid));
+        if before != self.upcoming.len() + self.source.len() {
+            self.changed();
+        }
+    }
+
     pub fn remove_tracks(&mut self, ids: &[TrackId]) -> bool {
         if ids.is_empty() {
             return false;

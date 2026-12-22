@@ -62,6 +62,8 @@ toast-last-tracks = { $count ->
    *[other] { $count } tracks play last
 }
 toast-queue-cleared = Queue cleared
+toast-song-blocked = Won't play { $name } unless you pick it
+toast-artist-blocked = Won't play { $name } unless you pick them
 toast-queue-removed-track = Removed { $name } from the queue
 toast-queue-removed-tracks = { $count ->
     [one] Removed { $count } track from the queue
@@ -220,6 +222,7 @@ toast-lyrics-copied = Lyrics copied
 toast-link-sign-in = Sign in to { $name } to open this link
 toast-keybind-taken = { $name } no longer has that shortcut
 toast-link-unreadable = That link does not lead anywhere Fuka can open
+toast-output-unplugged = Paused, since the headphones or speakers were unplugged
 toast-theme-link-unreadable = That theme link is damaged or holds something other than a theme
 toast-theme-install-failed = Cannot install { $name }
 toast-theme-delete-failed = Cannot delete { $name }

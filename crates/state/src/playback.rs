@@ -7,6 +7,7 @@ use anyhow::{Context as _, Result};
 use futures::future::BoxFuture;
 use futures::stream::{self, StreamExt as _};
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, SharedString, Task, WeakEntity};
+use logic::blocklist::Blocklist;
 use logic::live::ListenMode;
 use logic::station::{self, unheard};
 use music::connect::{self, Command, Repeat};
@@ -402,6 +403,14 @@ pub enum Sleep {
     EndOfTrack,
 }
 
+/// What stays out of a station: songs marked as made by AI while the listener wants that, and
+/// what they blocked.
+#[derive(Default)]
+pub(crate) struct Sieve {
+    ai: bool,
+    blocked: Blocklist,
+}
+
 /// What kind of collection a queued track came from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -482,6 +491,11 @@ impl Origin {
         self
     }
 
+    /// Whether everything in the collection is one artist's, so that opening it asks for them.
+    pub(crate) fn by_one(&self) -> bool {
+        matches!(self.whence, Whence::Album | Whence::Artist)
+    }
+
     /// Whether `load` can fetch this collection from its provider. Local files are listed only
     /// by the library, which starts them from its own table.
     fn fetched(&self) -> bool {
@@ -495,7 +509,7 @@ impl Origin {
         &self,
         client: &dyn MusicApi,
         features: &Features,
-        skip_ai: bool,
+        sieve: &Sieve,
     ) -> Result<(Vec<Track>, Option<station::Next>)> {
         let tracks = match self.whence {
             Whence::Album => client.album_tracks(self.id.as_str()).await?,
@@ -509,7 +523,7 @@ impl Origin {
                 anyhow::bail!("the provider seeds no radio")
             }
             Whence::Radio | Whence::CollectionRadio(_) => {
-                let (mut tracks, next) = self.station(client, features, None, skip_ai).await?;
+                let (mut tracks, next) = self.station(client, features, None, sieve).await?;
                 tracks.retain(|track| track.playable);
                 return Ok((tracks, next));
             }
@@ -520,29 +534,36 @@ impl Origin {
 
     /// The stretch of the station this origin names, from its start or from the continuation
     /// `from`. Only a radio is a station. `features` decide whether a collection's radio comes
-    /// from the provider or is blended from track radios. With `skip_ai` the songs the provider
-    /// marks as made by AI are left out before any of them can start playing.
+    /// from the provider or is blended from track radios. What `sieve` keeps out is left out before
+    /// any of it can start playing, but for the song the radio was started from.
     async fn station(
         &self,
         client: &dyn MusicApi,
         features: &Features,
         from: Option<&station::Next>,
-        skip_ai: bool,
+        sieve: &Sieve,
     ) -> Result<(Vec<Track>, Option<station::Next>)> {
         let (mut tracks, mut next) = self.stretch(client, features, from).await?;
-        if !skip_ai {
+        let marks = sieve.ai.then(|| features.get::<dyn AiMarks>()).flatten();
+        if marks.is_none() && sieve.blocked.is_empty() {
             return Ok((tracks, next));
         }
-        let Some(marks) = features.get::<dyn AiMarks>() else {
-            return Ok((tracks, next));
+        let seed = matches!(self.whence, Whence::Radio).then(|| self.id.as_str());
+        let sift = |tracks: &mut Vec<Track>| {
+            tracks.retain(|track| {
+                !sieve.blocked.blocks(track)
+                    || seed.is_some_and(|seed| track.id.as_ref().is_some_and(|id| id == seed))
+            });
         };
-        crate::ai_filter::drop_marked(Some(marks.clone()), &mut tracks).await;
+        sift(&mut tracks);
+        crate::ai_filter::drop_marked(marks.clone(), &mut tracks).await;
         for _ in 0..MARKED_STRETCHES {
             let Some(from) = next.clone().filter(|_| tracks.is_empty()) else {
                 break;
             };
             (tracks, next) = self.stretch(client, features, Some(&from)).await?;
-            crate::ai_filter::drop_marked(Some(marks.clone()), &mut tracks).await;
+            sift(&mut tracks);
+            crate::ai_filter::drop_marked(marks.clone(), &mut tracks).await;
         }
         Ok((tracks, next))
     }
@@ -1554,6 +1575,18 @@ impl Playback {
             .filter(|(_, track)| track.playable && self.unreachable_reason(track, cx).is_none())
             .map(|(index, _)| index)
             .collect::<Vec<_>>();
+        // The listener asked for the collection and not for the song it opens with, so a blocked
+        // one only opens a collection that holds nothing else.
+        let list = self.settings.read(cx).blocklist();
+        let wanted = playable
+            .iter()
+            .copied()
+            .filter(|&index| !list.blocks(&tracks[index]))
+            .collect::<Vec<_>>();
+        let playable = match wanted.is_empty() {
+            true => playable,
+            false => wanted,
+        };
         match self.queue.read(cx).shuffle() {
             true => fastrand::choice(&playable).copied(),
             false => playable.first().copied(),
@@ -1995,14 +2028,14 @@ impl Playback {
                     return;
                 };
                 let features = self.features(shelf, cx);
-                let skip_ai = self.skips_ai(cx);
+                let sieve = self.sieve(cx);
                 let held = Self::held_favorites(&origin, cx);
                 Box::pin(async move {
                     if let Some(tracks) = held {
                         return Ok(Arc::unwrap_or_clone(tracks));
                     }
                     origin
-                        .load(&*client, &features, skip_ai)
+                        .load(&*client, &features, &sieve)
                         .await
                         .map(|(tracks, _)| tracks)
                 })
@@ -2135,7 +2168,7 @@ impl Playback {
     ) -> Task<()> {
         let io = Io::global(cx);
         let features = self.features(origin.shelf(), cx);
-        let skip_ai = self.skips_ai(cx);
+        let sieve = self.sieve(cx);
         let held = Self::held_favorites(&origin, cx);
         cx.spawn(async move |this, cx| {
             if !dwell.is_zero() {
@@ -2146,7 +2179,7 @@ impl Playback {
                 match held {
                     // the library has every favorite already, so no page is read again
                     Some(tracks) => Ok((Arc::unwrap_or_clone(tracks), None)),
-                    None => from.load(&*client, &features, skip_ai).await,
+                    None => from.load(&*client, &features, &sieve).await,
                 }
             }))
             .await;
@@ -2426,9 +2459,34 @@ impl Playback {
         }
     }
 
+    /// Takes the places in `uids` out of what is still to come, and gets the song after them
+    /// ready where the one that was next is among them.
+    pub(crate) fn leave_out_places(&mut self, uids: &[String], cx: &mut Context<Self>) {
+        let next_left = self
+            .queue
+            .read(cx)
+            .upcoming_uids()
+            .next()
+            .is_some_and(|uid| uids.iter().any(|gone| gone == uid));
+        self.queue
+            .update(cx, |queue, cx| queue.remove_places(uids, cx));
+        if next_left {
+            self.unline();
+        }
+    }
+
     /// Whether songs marked as made by AI are to be left out of what plays.
     fn skips_ai(&self, cx: &App) -> bool {
         self.settings.read(cx).skip_ai_music()
+    }
+
+    /// What a station has to leave out before any of it can start playing.
+    fn sieve(&self, cx: &App) -> Sieve {
+        let settings = self.settings.read(cx);
+        Sieve {
+            ai: settings.skip_ai_music(),
+            blocked: settings.blocklist().clone(),
+        }
     }
 
     /// The marks of the provider holding `shelf` while songs made by AI are to be left out, for
@@ -2572,11 +2630,11 @@ impl Playback {
         let features = self.features(station.origin.shelf(), cx);
         let seed = station.origin.clone();
         let token = station.rest.next().clone();
-        let skip_ai = self.skips_ai(cx);
+        let sieve = self.sieve(cx);
         self.topping = Some(Io::global(cx).load(
             async move {
                 let (mut tracks, next) = seed
-                    .station(&*client, &features, Some(&token), skip_ai)
+                    .station(&*client, &features, Some(&token), &sieve)
                     .await?;
                 unheard(&mut tracks, &heard);
                 anyhow::Ok((tracks, next))
@@ -2659,6 +2717,7 @@ impl Playback {
 
         let queued = self.queue.read(cx).ids();
         let marks = self.ai_marks(Shelf::of_track(&id), cx);
+        let blocked = self.settings.read(cx).blocklist().clone();
         self.seeded = Some(id.clone());
         let title = seed.name.clone();
         let origin = Origin::radio(&id).named(seed.name);
@@ -2666,6 +2725,7 @@ impl Playback {
             async move {
                 let (mut tracks, _) = radio.track_radio(&id.to_string(), None).await?;
                 unheard(&mut tracks, &queued);
+                tracks.retain(|track| !blocked.blocks(track));
                 crate::ai_filter::drop_marked(marks, &mut tracks).await;
                 tracks.truncate(SIMILAR_LIMIT);
                 anyhow::Ok(tracks)
@@ -2851,21 +2911,26 @@ impl Playback {
         let origin = Origin::radio(&id).named(seed.name.clone());
         let heard = self.queue.read(cx).ids();
         let marks = self.ai_marks(Shelf::of_track(&id), cx);
+        let blocked = self.settings.read(cx).blocklist().clone();
         self.sought = None;
         self.fetch = Some(Io::global(cx).load(
             async move {
                 let seed = id.to_string();
                 let (mut tracks, mut next) = radio.track_radio(&seed, None).await?;
                 unheard(&mut tracks, &heard);
+                tracks.retain(|track| !blocked.blocks(track));
                 crate::ai_filter::drop_marked(marks.clone(), &mut tracks).await;
                 // a page of nothing but marked songs moves on to the next, as a station does
                 for _ in 0..MARKED_STRETCHES {
-                    let Some(from) = next.take().filter(|_| tracks.is_empty() && marks.is_some())
+                    let Some(from) = next
+                        .take()
+                        .filter(|_| tracks.is_empty() && (marks.is_some() || !blocked.is_empty()))
                     else {
                         break;
                     };
                     (tracks, next) = radio.track_radio(&seed, Some(&from)).await?;
                     unheard(&mut tracks, &heard);
+                    tracks.retain(|track| !blocked.blocks(track));
                     crate::ai_filter::drop_marked(marks.clone(), &mut tracks).await;
                 }
                 anyhow::Ok(tracks)
