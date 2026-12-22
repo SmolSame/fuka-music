@@ -22,7 +22,7 @@ use state::{
     Variant,
 };
 
-use crate::chrome::panels;
+use crate::chrome::{Floating as _, panels};
 use crate::shared::cards::track_status;
 use crate::shared::menus::{ItemMenu, item_menu};
 use crate::shared::nav::nav_icon;
@@ -888,6 +888,10 @@ impl Render for SidebarLeft {
         }
 
         panels::animate(window, cx);
+        let droplet = super::floats(cx)
+            .then(|| ui::Droplet::of("sidebar-left", window, cx))
+            .flatten();
+        panels::SidebarDrop::set(droplet.clone(), cx);
         let mut rows = self.navigation(window, cx);
         rows.extend(self.pins(window, cx));
 
@@ -961,11 +965,13 @@ impl Render for SidebarLeft {
                 !self.is_open() && self.resize.shown == Pixels::ZERO,
                 |this| this.hidden(),
             )
-            .bg(sidebar_bg)
-            .rounded_bl(foot)
+            .map(|this| match super::floats(cx) {
+                true => this.floating(overlaid, cx),
+                false => this.bg(sidebar_bg).rounded_bl(foot),
+            })
             // Beside the page the sheet's own edge parts them. An overlaid sidebar floats over
             // the page and keeps its own.
-            .border_color(match overlaid {
+            .border_color(match overlaid && !super::floats(cx) {
                 true => sidebar_border,
                 false => gpui::transparent_black(),
             })
@@ -1020,6 +1026,8 @@ impl Render for SidebarLeft {
                                     // button that floats over the bottom.
                                     .pb(ui::perch_room(cx))
                                     .when(opacity < 1., |column| column.opacity(opacity))
+                                    .relative()
+                                    .children(droplet.map(|droplet| droplet.layer(Pixels::MAX)))
                                     .children(rows),
                             ),
                     )

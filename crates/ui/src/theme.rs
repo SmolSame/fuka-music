@@ -8,6 +8,7 @@ use gpui::{
 use i18n::t;
 use serde::{Deserialize, Serialize};
 
+use crate::glass_look::GlassLook;
 use crate::metrics::{Metrics, Rounding, RowSize, Text};
 use crate::motion::mix;
 use crate::palette::CoverPalette;
@@ -145,6 +146,8 @@ pub struct Look {
     pub blur: bool,
     /// Whether the frosted surfaces are drawn as liquid glass. See `ui::liquid`.
     pub liquid: bool,
+    /// What that glass is made of.
+    pub glass: GlassLook,
     /// Whether a see-through window asks the platform to blur the desktop behind it.
     pub blur_window: bool,
     pub tint: Option<Hsla>,
@@ -435,6 +438,8 @@ pub struct Theme {
     pub blur: bool,
     /// Whether the frosted surfaces are drawn as liquid glass. Read it through `ui::liquid`.
     pub liquid: bool,
+    /// What that glass is made of. See [`GlassLook`].
+    pub glass: GlassLook,
     /// Whether a see-through window asks the platform to blur the desktop behind it. Only
     /// `ui::backdrop` reads it.
     pub blur_window: bool,
@@ -499,6 +504,7 @@ impl Theme {
             opacity: 1.,
             blur: false,
             liquid: false,
+            glass: GlassLook::default(),
             blur_window: false,
             tint: None,
             tint_secondary: None,
@@ -549,6 +555,7 @@ impl Theme {
             opacity: 1.,
             blur: false,
             liquid: false,
+            glass: GlassLook::default(),
             blur_window: false,
             tint: None,
             tint_secondary: None,
@@ -921,6 +928,7 @@ impl Theme {
         theme.transparent = look.transparent;
         theme.blur = look.blur;
         theme.liquid = look.liquid;
+        theme.glass = look.glass;
         theme.blur_window = look.blur_window;
         theme.tint = look.tint;
         theme.tint_secondary = look.tint_secondary;
@@ -1143,6 +1151,7 @@ mod tests {
             transparency: 0.,
             blur: false,
             liquid: false,
+            glass: GlassLook::default(),
             blur_window: false,
             tint: Some(TINT),
             tint_secondary: None,

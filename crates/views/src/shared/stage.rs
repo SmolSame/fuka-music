@@ -6,10 +6,14 @@ use ui::{
     ActiveTheme as _, Glass as _, MiddleScrolling as _, Scrollbar, blurring, smoothstep, snapped,
 };
 
-use crate::chrome::{Chrome, Sides, inner_corners};
+use crate::chrome::{Chrome, Sides, floats, inner_corners};
+use crate::shared::backstage::{Backstage, Scene};
 use crate::shared::banner::Banner;
 use crate::shared::hero::PageHero;
 
+/// The room a picture keeps above the hero where it runs behind the whole window, as a share of
+/// the cover's edge.
+const TALL: f32 = 1.15;
 /// The part of a pinned hero's fold before its frosted ground starts to fade in.
 const FROST_FROM: f32 = 0.3;
 /// The part of the fold its ground takes to fade in, done before any content passes under it.
@@ -81,8 +85,14 @@ impl Stage {
     }
 
     fn banner_rise(&self, window: &Window, cx: &App) -> Option<Pixels> {
-        self.banner_shown(cx)
-            .then(|| snapped(Banner::rise(cx.theme().metrics.cover), window))
+        self.banner_shown(cx).then(|| {
+            let cover = cx.theme().metrics.cover;
+            let rise = match (&self.behind, floats(cx)) {
+                (Some(Behind::Cover { .. } | Behind::Picture { .. }), true) => cover * TALL,
+                _ => Banner::rise(cover),
+            };
+            snapped(rise, window)
+        })
     }
 
     /// Lays the cover at `url` behind the hero, washed down to its colours, drawing `preview`
@@ -137,6 +147,18 @@ impl RenderOnce for Stage {
         let (Some(rise), Some(behind)) = (self.banner_rise(window, cx), self.behind) else {
             return stage.children(self.hero);
         };
+        if floats(cx) {
+            let scene = match behind {
+                Behind::Cover { url, .. } => url.map(Scene::Cover),
+                Behind::Picture { url, shape } => Some(Scene::Picture(url, shape)),
+                Behind::Accent => Some(Scene::Accent),
+            };
+            if let Some(scene) = scene {
+                let height = inset + rise + metrics.cover;
+                Backstage::show(scene, &self.bar, height, inset + rise, cx);
+            }
+            return stage.pt(rise).children(self.hero);
+        }
         let span = Chrome::content(window, cx);
         let (height, hero) = (inset + rise + metrics.cover, inset + rise);
         let sides = Chrome::sides(Pixels::ZERO, window, cx);

@@ -9,12 +9,10 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::prelude::*;
-use gpui::{
-    AnyElement, App, Context, EdgesRefinement, Entity, Pixels, SharedString, Task, Window, div,
-};
+use gpui::{AnyElement, App, Context, Entity, SharedString, Task, Window, div};
 use i18n::t;
 use state::Sonora;
-use ui::ActiveTheme as _;
+use ui::{ActiveTheme as _, Cornered as _};
 
 use super::SettingsView;
 use crate::shared::ambient::Ambient;
@@ -26,9 +24,6 @@ pub(super) mod sound;
 
 /// How long the placeholder track runs.
 const PLACEHOLDER_LENGTH: Duration = Duration::from_secs(214);
-/// How far past a frame its corner ring reaches, as a share of the radius. It has to pass
-/// the square root of two less one for the ring to cover the corners.
-const CORNER_REACH: f32 = 0.5;
 /// How much of a preview shows while the feature it pictures is turned off.
 const DIMMED: f32 = 0.4;
 
@@ -201,10 +196,7 @@ impl Tick {
     }
 }
 
-/// Frames a preview in the theme's radius with the border around it. GPUI clips only to a
-/// rectangle, so a ring in the page colour, reaching a little past the frame, hides whatever
-/// `content` paints into the corners outside the rounding. The ring paints over the frame's
-/// neighbours by `CORNER_REACH` of the radius, which only ever lands on empty page.
+/// Frames a preview in the theme's radius with the border around it.
 #[derive(IntoElement)]
 pub(super) struct PreviewFrame {
     content: AnyElement,
@@ -220,37 +212,18 @@ impl PreviewFrame {
 
 impl RenderOnce for PreviewFrame {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let content = self.content;
         let theme = cx.theme();
-        // a ring whose inner edge is the frame's rounded outline covers each corner once its outer
-        // corner, rounded by the radius plus the reach, starts past the frame's own corner
-        let reach = theme.radius * CORNER_REACH;
-        let mut ring = div()
-            .absolute()
-            .top(-reach)
-            .left(-reach)
-            .right(-reach)
-            .bottom(-reach)
-            .rounded(theme.radius + reach)
-            .border_color(theme.background);
-        ring.style().border_widths = EdgesRefinement {
-            top: Some(reach.into()),
-            right: Some(reach.into()),
-            bottom: Some(reach.into()),
-            left: Some(reach.into()),
-        };
 
         div()
             .relative()
             .w_full()
             .child(
                 div()
+                    .relative()
                     .w_full()
-                    .overflow_hidden()
-                    .rounded(theme.radius)
-                    .child(content),
+                    .child(self.content)
+                    .cut_round(theme.radius, cx),
             )
-            .when(reach > Pixels::ZERO, |this| this.child(ring))
             .child(
                 div()
                     .absolute()

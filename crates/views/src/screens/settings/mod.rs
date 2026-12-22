@@ -35,6 +35,7 @@ mod appearance;
 mod connect;
 mod discord;
 mod general;
+mod glass;
 mod header;
 mod keybinds;
 mod layout;
@@ -107,6 +108,16 @@ enum Slot {
     /// The blur of the window over the desktop and of the menus over the app, as chips.
     Blur,
     Liquid,
+    /// The row that opens the page of what liquid glass is made of.
+    GlassLink,
+    GlassLevel,
+    GlassClear,
+    GlassBlur,
+    GlassBend,
+    GlassRim,
+    GlassRainbow,
+    GlassWash,
+    GlassTint,
     /// The ambient background and its motion, as chips.
     Ambient,
     Visualizer,
@@ -320,6 +331,7 @@ pub struct SettingsView {
     /// The column width, text size and rounding the cached heights were measured for.
     geometry: Option<(Pixels, Pixels, Pixels)>,
     opacity: ScrubberState,
+    glass: glass::Dials,
     /// What the screensaver's page keeps while it is open.
     saver: screensaver::Desk,
     sleep: ScrubberState,
@@ -574,6 +586,7 @@ impl SettingsView {
             layout_revision: 0,
             geometry: None,
             opacity: ScrubberState::new("opacity"),
+            glass: glass::Dials::default(),
             saver: screensaver::Desk::new(desk),
             sleep: ScrubberState::new("sleep"),
             pending_sleep: None,
@@ -904,7 +917,7 @@ impl SettingsView {
     fn groups(&self, page: SettingsPage, cx: &App) -> Vec<Group> {
         match page {
             SettingsPage::Providers => self.accounts_groups(cx),
-            SettingsPage::Appearance => self.appearance_groups(),
+            SettingsPage::Appearance => self.appearance_groups(cx),
             SettingsPage::PlayerBar => self.player_bar_groups(),
             SettingsPage::NowPlaying => self.now_playing_groups(cx),
             SettingsPage::Lyrics => self.lyrics_groups(cx),
@@ -921,6 +934,7 @@ impl SettingsView {
             SettingsPage::RadioStations => self.radio_stations_groups(),
             SettingsPage::Accounts => self.accounts_page_groups(cx),
             SettingsPage::Screensaver => self.screensaver_groups(cx),
+            SettingsPage::LiquidGlass => self.glass_groups(cx),
         }
     }
 
@@ -998,6 +1012,7 @@ impl SettingsView {
                 | SettingsPage::Lyrics
                 | SettingsPage::Sound
                 | SettingsPage::Screensaver
+                | SettingsPage::LiquidGlass
         ) {
             return None;
         }
@@ -1006,6 +1021,9 @@ impl SettingsView {
             self.lazy((page.id(), 1_usize), cx, move |this, window, cx| {
                 if page == SettingsPage::Screensaver {
                     return this.screensaver_sea(window, cx);
+                }
+                if page == SettingsPage::LiquidGlass {
+                    return this.glass_sample(window, cx);
                 }
                 let previews = &this.previews;
                 match page {
@@ -1174,6 +1192,15 @@ impl SettingsView {
             ),
             Slot::Opacity => (t!("settings-opacity"), t!("settings-opacity-detail")),
             Slot::Liquid => (t!("settings-liquid"), t!("settings-liquid-detail")),
+            Slot::GlassLink => (t!("glass-link"), t!("glass-link-detail")),
+            Slot::GlassLevel => (t!("glass-level"), t!("glass-level-detail")),
+            Slot::GlassClear => (t!("glass-clear"), t!("glass-clear-detail")),
+            Slot::GlassBlur => (t!("glass-blur"), t!("glass-blur-detail")),
+            Slot::GlassBend => (t!("glass-bend"), t!("glass-bend-detail")),
+            Slot::GlassRim => (t!("glass-rim"), t!("glass-rim-detail")),
+            Slot::GlassRainbow => (t!("glass-rainbow"), t!("glass-rainbow-detail")),
+            Slot::GlassWash => (t!("glass-wash"), t!("glass-wash-detail")),
+            Slot::GlassTint => (t!("glass-tint"), SharedString::default()),
             Slot::Blur => (
                 t!("settings-blur-title"),
                 format!(
@@ -1481,6 +1508,15 @@ impl SettingsView {
             Slot::Opacity => self.opacity_row(cx),
             Slot::Blur => self.blur_row(cx),
             Slot::Liquid => self.liquid_row(cx),
+            Slot::GlassLink => self.glass_link_row(cx),
+            Slot::GlassLevel => self.glass_level_row(cx),
+            Slot::GlassClear => self.glass_dial_row(glass::Dial::Clear, cx),
+            Slot::GlassBlur => self.glass_dial_row(glass::Dial::Blur, cx),
+            Slot::GlassBend => self.glass_dial_row(glass::Dial::Bend, cx),
+            Slot::GlassRim => self.glass_dial_row(glass::Dial::Rim, cx),
+            Slot::GlassRainbow => self.glass_rainbow_row(cx),
+            Slot::GlassWash => self.glass_dial_row(glass::Dial::Wash, cx),
+            Slot::GlassTint => self.glass_tint_row(cx),
             Slot::FullscreenControlsAutohide => self.fullscreen_controls_autohide_row(cx),
             Slot::OsFullscreen => self.os_fullscreen_row(cx),
             Slot::SaverLink => self.screensaver_link_row(cx),

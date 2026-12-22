@@ -195,11 +195,12 @@ pub enum SettingsPage {
     RadioStations,
     Accounts,
     Screensaver,
+    LiquidGlass,
 }
 
 impl SettingsPage {
     /// Every page, the sections first and the drill-ins after them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::Providers,
         Self::General,
         Self::Appearance,
@@ -218,6 +219,7 @@ impl SettingsPage {
         Self::RadioStations,
         Self::Accounts,
         Self::Screensaver,
+        Self::LiquidGlass,
     ];
 
     pub fn id(self) -> &'static str {
@@ -240,6 +242,7 @@ impl SettingsPage {
             Self::RadioStations => "radio-stations",
             Self::Accounts => "accounts",
             Self::Screensaver => "screensaver",
+            Self::LiquidGlass => "liquid-glass",
         }
     }
 
@@ -264,6 +267,7 @@ impl SettingsPage {
             Self::RadioStations => "settings-radio-stations",
             Self::Accounts => "settings-accounts",
             Self::Screensaver => "screensaver-title",
+            Self::LiquidGlass => "settings-liquid",
         }
     }
 
@@ -272,6 +276,7 @@ impl SettingsPage {
         match self {
             Self::LyricsSources => Some(Self::Lyrics),
             Self::Screensaver => Some(Self::NowPlaying),
+            Self::LiquidGlass => Some(Self::Appearance),
             Self::MusicFolders | Self::RadioStations | Self::Accounts => Some(Self::Providers),
             _ => None,
         }
@@ -290,9 +295,11 @@ impl SettingsPage {
             | Self::Accounts
             | Self::General
             | Self::About => SettingsTab::General,
-            Self::Appearance | Self::PlayerBar | Self::NowPlaying | Self::Screensaver => {
-                SettingsTab::Appearance
-            }
+            Self::Appearance
+            | Self::PlayerBar
+            | Self::NowPlaying
+            | Self::Screensaver
+            | Self::LiquidGlass => SettingsTab::Appearance,
             Self::Lyrics | Self::LyricsSources => SettingsTab::Lyrics,
             Self::Playback | Self::Sound | Self::Storage => SettingsTab::Playback,
             Self::Discord | Self::Scrobbling => SettingsTab::Integrations,

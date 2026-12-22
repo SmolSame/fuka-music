@@ -9,12 +9,14 @@ mod corners;
 mod deck;
 mod drag;
 mod dropdown;
+mod droplet;
 mod filters;
 mod fin_sea;
 mod fin_wave;
 mod flight;
 mod form;
 mod glass;
+mod glass_look;
 mod glide;
 mod hint;
 mod hold;
@@ -59,6 +61,7 @@ mod skeleton;
 mod slots;
 mod sparkle;
 mod spinner;
+mod swell;
 mod swipe;
 mod switch;
 mod table;
@@ -91,10 +94,11 @@ pub use checkbox::Checkbox;
 pub use controls::WindowControls;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 pub use controls::WindowFrame;
-pub use corners::CornerCover;
+pub use corners::Cornered;
 pub use deck::Deck;
 pub use drag::{Edge, Ghost, drop_gap, drop_into, drop_marker, grip, picked_gap_sits};
 pub use dropdown::Dropdown;
+pub use droplet::Droplet;
 pub use filters::{
     Filter, FilterChange, FlagAxis, RangeAxis, RangeScrubber, RangeState, SortAxis, Unit,
 };
@@ -102,9 +106,8 @@ pub use fin_sea::{Drop as SeaDrop, FinSea, Surge};
 pub use fin_wave::FinWave;
 pub use flight::{Flight, Zoom};
 pub use form::{FORM_CONTEXT, Field, Form, NextField, PreviousField, Submit, step_focus};
-pub use glass::{
-    BAR_FILL, GLASS_BLUR, GLASS_FILL, Glass, WASH_TRANSPARENCY, blurring, popover_fill,
-};
+pub use glass::{BAR_FILL, GLASS_BLUR, GLASS_FILL, Glass, blurring, popover_fill};
+pub use glass_look::{BENDS, GlassLook, GlassTint};
 pub use glide::{Glide, ScrollPosition, scrolling};
 pub use hint::Hint;
 pub use hold::{Held, Hold, held};

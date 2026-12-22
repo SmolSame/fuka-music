@@ -17,8 +17,8 @@ use gpui::{
 use ui::TrafficLightControls;
 use ui::WindowControls;
 use ui::{
-    ActiveTheme as _, Badge, Button, Menu, MenuItem, Picker, Popovers, Popup, Slots, Spin,
-    SubmenuState,
+    ActiveTheme as _, Badge, Button, Glass as _, Menu, MenuItem, Picker, Popovers, Popup, Slots,
+    Spin, SubmenuState,
 };
 
 use crate::chrome::SidebarRight;
@@ -227,7 +227,7 @@ impl TitleBar {
                 .children(tiles)
                 .into_any_element();
         }
-        let drawn = panels::items(slot, cx)
+        let drawn: Vec<_> = panels::items(slot, cx)
             .into_iter()
             .map(|item| {
                 let element = match item {
@@ -244,10 +244,18 @@ impl TitleBar {
                 (item, element)
             })
             .collect();
-        base.role(Role::Toolbar)
-            .aria_label(i18n::lookup(slot.key(), None))
-            .children(panels::lay_out(slot, drawn, cx))
-            .into_any_element()
+        let floating = slot == Slot::TitleStart && !drawn.is_empty() && super::floats(cx);
+        let round = cx.theme().metrics.control_bar;
+        base.when(floating, |this| {
+            this.relative()
+                .rounded(round)
+                .bar_surface(cx)
+                .edge_lit(round, cx)
+        })
+        .role(Role::Toolbar)
+        .aria_label(i18n::lookup(slot.key(), None))
+        .children(panels::lay_out(slot, drawn, cx))
+        .into_any_element()
     }
 
     /// Opens the bar's menu at `position`. The bars have nothing to offer while they are being
@@ -570,6 +578,7 @@ impl Render for TitleBar {
         let theme = cx.theme();
         let height = ui::snapped(theme.metrics.title_bar, window);
         let navigation = self.options.navigation;
+        let floating = self.options.sheet && super::floats(cx);
         let sidebar_right = self
             .options
             .sidebar_right
@@ -609,7 +618,9 @@ impl Render for TitleBar {
             // A sheet's bar is chrome, which paints its own part of any window. The page colour
             // a see-through window gets from the root, under every shell without a sheet.
             .when(
-                !self.options.transparent && (self.options.sheet || !theme.transparent),
+                !self.options.transparent
+                    && !floating
+                    && (self.options.sheet || !theme.transparent),
                 |this| {
                     this.bg(match self.options.sheet {
                         true => theme.sidebar,
@@ -617,7 +628,7 @@ impl Render for TitleBar {
                     })
                 },
             )
-            .when(self.options.sheet && ui::liquid(cx), |this| {
+            .when(self.options.sheet && ui::liquid(cx) && !floating, |this| {
                 this.relative().child(ui::Liquid::flat())
             })
             // The height is a border box, so a bar that drops its border centres its controls
@@ -672,7 +683,9 @@ impl Render for TitleBar {
                         false => this.pr_3(),
                     })
                     .gap_1()
-                    .when(navigation, |this| this.child(self.toggle())),
+                    .when(navigation, |this| {
+                        this.child(super::capsule(div().child(self.toggle()), cx))
+                    }),
             )
             .child(
                 div()
@@ -700,6 +713,9 @@ impl Render for TitleBar {
                         )
                     })
                     .map(|this| match (navigation, content) {
+                        (true, Some(content)) if floating => {
+                            this.child(super::capsule(div().child(content), cx))
+                        }
                         (true, Some(content)) => this.child(content).child(Self::segment_rule(cx)),
                         (_, content) => this.children(content),
                     })
@@ -715,7 +731,8 @@ impl Render for TitleBar {
                         .flex_none()
                         .items_center()
                         .gap_1()
-                        .pr_3()
+                        .map(|this| super::capsule(this, cx))
+                        .mr_3()
                         // The end slot stands right beside the account button, past the rule after
                         // the current screen's controls, so it stays put as they come and go.
                         .when(navigation, |this| {

@@ -1,17 +1,38 @@
 use gpui::prelude::*;
 use gpui::{App, Hsla, PathBuilder, Pixels, Window, canvas, point};
 
+use crate::theme::ActiveTheme as _;
+
+/// Gives a drawing that fills a rounded place its round corners.
+pub trait Cornered: Styled + ParentElement + Sized {
+    /// Cuts off what lies outside `radius`. On a page with a solid ground the corners are painted
+    /// over, which is the cheaper of the two. On one that shows what is behind the window there is
+    /// no colour to paint them in, so there the whole is drawn aside and cut. Comes after every
+    /// other child.
+    fn cut_round(self, radius: Pixels, cx: &App) -> Self {
+        let theme = cx.theme();
+        match theme.transparent {
+            true => self.overflow_hidden().rounded(radius).clip_corners(),
+            false => self
+                .overflow_hidden()
+                .child(CornerCover::new(radius, theme.background)),
+        }
+    }
+}
+
+impl<E: Styled + ParentElement> Cornered for E {}
+
 /// Covers the corners of its place outside a `radius` in `ground`, the colour of what is around
 /// it. GPUI cuts what it draws along straight lines only, so a drawing that fills a rounded place
 /// is given its round corners by this laid over it.
 #[derive(IntoElement)]
-pub struct CornerCover {
+struct CornerCover {
     radius: Pixels,
     ground: Hsla,
 }
 
 impl CornerCover {
-    pub fn new(radius: Pixels, ground: Hsla) -> Self {
+    fn new(radius: Pixels, ground: Hsla) -> Self {
         Self { radius, ground }
     }
 }

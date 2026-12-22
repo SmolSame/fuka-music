@@ -10,10 +10,13 @@ use gpui::{
     svg,
 };
 
+use crate::droplet::Droplet;
 use crate::glass::{GLASS_BLUR, Glass as _, blurring};
+use crate::liquid::liquid;
 use crate::metrics::{Text, text_width};
 use crate::motion::{Glow, PRESS_SCALE, Pressing as _, Springs, Sprung, glow_fill, solid_fill};
 use crate::panel::Side;
+use crate::swell::{Ground, Swell, glass_body};
 use crate::theme::ActiveTheme as _;
 use crate::tooltip::{ClippedText, Perch, Tipped as _};
 
@@ -34,6 +37,8 @@ const GAP: Pixels = px(6.);
 /// A large button's side padding and the space between its icon and its label.
 const LARGE_INSET: Pixels = px(16.);
 const LARGE_GAP: Pixels = px(8.);
+/// How much of the accent a chosen button of liquid glass holds.
+const GLASS_CHOSEN: f32 = 0.45;
 const ICON: Pixels = px(16.);
 /// The icon of a button in the title bar.
 pub const BAR_ICON: Pixels = px(20.);
@@ -129,6 +134,11 @@ pub struct Button {
     backgroundless: bool,
     hoverless: bool,
     frosted: bool,
+    /// What the button's own pane of liquid glass lies on, `None` for a button without one.
+    glazed: Option<Ground>,
+    /// Whether a drop of glass marks the button while it is selected, and what tells it where.
+    dropped: bool,
+    mark: Option<AnyElement>,
     turn: f32,
     /// Whether a swapped icon fades into the one it replaces in place, with no pop.
     blend: bool,
@@ -183,6 +193,9 @@ impl Button {
             backgroundless: false,
             hoverless: false,
             frosted: false,
+            glazed: None,
+            dropped: false,
+            mark: None,
             turn: 0.,
             blend: false,
             snap: false,
@@ -415,6 +428,33 @@ impl Button {
         self
     }
 
+    pub(crate) fn is_selected(&self) -> bool {
+        self.selected
+    }
+
+    /// Marks the button, one of a row, for the drop of glass that runs to the `chosen` one of them,
+    /// in place of the fill it has while it is selected.
+    pub fn resting_on(mut self, droplet: Option<&Droplet>, chosen: bool) -> Self {
+        if let Some(droplet) = droplet {
+            self.dropped = true;
+            self.mark = chosen.then(|| droplet.mark());
+        }
+        self
+    }
+
+    /// Gives the button a round pane of liquid glass of its own over the page, while that look is
+    /// on. The pane swells while it is pressed.
+    pub fn glass_pane(mut self) -> Self {
+        self.glazed = Some(Ground::Page);
+        self
+    }
+
+    /// The same for a button that stands on a pane of glass already.
+    pub fn glass_drop(mut self) -> Self {
+        self.glazed = Some(Ground::Glass);
+        self
+    }
+
     /// Blurs whatever the hover and press fills float over. Only for buttons
     /// that sit on real content, like the fullscreen transport over the ambient
     /// background. Anywhere else the backdrop is flat paint and the blur buys
@@ -549,6 +589,9 @@ impl RenderOnce for Button {
             backgroundless,
             hoverless,
             frosted,
+            glazed,
+            dropped,
+            mark,
             turn,
             blend,
             snap,
@@ -595,6 +638,14 @@ impl RenderOnce for Button {
             && aside.is_none()
             && sized_by_content(base.style());
 
+        // under liquid glass a button with a body of its own is a small pane of it
+        let bodied = !matches!(variant, Variant::Ghost) && !backgroundless;
+        let glazed = glazed
+            .or_else(|| bodied.then_some(Ground::Glass))
+            .filter(|_| liquid(cx));
+        let swell = glazed
+            .filter(|_| !disabled)
+            .map(|_| Swell::of(&id, window, cx));
         let theme = cx.theme();
         // A plain ghost floats over flat paint, so it hovers with the themed
         // secondary fill that stays visible on both dark and light surfaces. A
@@ -659,13 +710,13 @@ impl RenderOnce for Button {
         }
 
         let selected_background = theme.secondary_active;
-        let radius = theme.radius;
+        let filled = !backgroundless && !dropped && glazed.is_none();
         let interactive = !disabled;
         // a reason stands where the tooltip would, so both perch the same way
         let perch = tooltip.as_ref().map_or(Perch::Above, |(_, perch)| *perch);
         // The white hover tint follows `frosted` whatever the setting says, since it is
         // there for a button floating over artwork; only the blur itself is optional.
-        let frosting = frosted && interactive && blurring(cx);
+        let frosting = frosted && interactive && glazed.is_none() && blurring(cx);
         let foreground = match disabled {
             true => palette.foreground,
             false => tint.unwrap_or(palette.foreground),
@@ -703,6 +754,31 @@ impl RenderOnce for Button {
             (true, _) => (theme.metrics.control_small, SMALL_INSET, px(4.)),
             (false, true) => (theme.metrics.field, LARGE_INSET, LARGE_GAP),
             (false, false) => (theme.metrics.control, INSET, GAP),
+        };
+        let radius = match glazed {
+            Some(_) => height / 2.,
+            None => theme.radius,
+        };
+        // A pane of its own takes the fill off the button, whose place it does not keep to as it
+        // swells. A button filled with the accent keeps that colour under the light.
+        let solid_body = match variant {
+            Variant::Primary | Variant::Destructive => palette.background,
+            _ if selected && glazed.is_some() => Some(theme.primary.opacity(GLASS_CHOSEN)),
+            _ if selected => Some(selected_background),
+            _ => fill.map(|(background, _)| background),
+        };
+        if glazed.is_some() {
+            palette.background = None;
+            palette.border = None;
+        }
+        // a pane with nothing but an icon on it is a round drop
+        let round = glazed.is_some()
+            && label.is_none()
+            && trailing.is_none()
+            && base.style().size.width.is_none();
+        let padding = match round {
+            true => (height - span) / 2.,
+            false => padding,
         };
         let weight = large.then_some(FontWeight::MEDIUM);
         let (hover, active) = match interactive {
@@ -899,13 +975,17 @@ impl RenderOnce for Button {
             .when(small, |this| this.text_size(theme.text(Text::Label)))
             .when_some(weight, |this, weight| this.font_weight(weight))
             .when_some(palette.background, |this, background| this.bg(background))
-            .when(selected && !backgroundless, |this| {
-                this.bg(selected_background)
-            })
+            .when(selected && filled, |this| this.bg(selected_background))
             .when_some(palette.border, |this, border| {
                 this.border_1().border_color(border)
             })
             .when(paned, |this| this.edge_lit(rim, cx))
+            .when_some(mark, |this, mark| this.relative().child(mark))
+            .when_some(glazed, |this, ground| {
+                let level = swell.as_ref().map_or(0., |swell| swell.level);
+                this.relative()
+                    .child(glass_body(ground, solid_body, rim, height, level, cx))
+            })
             .when(interactive, |this| this.cursor_pointer())
             .when_some(
                 tooltip.filter(|_| interactive && expanded != Some(true)),
@@ -1141,14 +1221,15 @@ impl RenderOnce for Button {
                 })
             });
 
-        let mut button = match interactive {
-            true => button.pressing(&id, PRESS_SCALE, window, cx),
-            false => button,
+        let mut button = match (swell, interactive) {
+            (Some(swell), _) => swell.held_by(button),
+            (None, true) => button.pressing(&id, PRESS_SCALE, window, cx),
+            (None, false) => button,
         };
         button.style().refine(&overrides);
         // The glow goes on last, over whatever fill the variant and the caller chose.
         let rest = solid_fill(&overrides)
-            .or_else(|| (selected && !backgroundless).then_some(selected_background))
+            .or_else(|| (selected && filled).then_some(selected_background))
             .or(palette.background);
         let button = match glow_color.and_then(|fill| glow_fill(rest, fill, glow)) {
             Some(color) => button.bg(color),

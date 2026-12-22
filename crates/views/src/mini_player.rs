@@ -173,9 +173,11 @@ impl MiniPlayer {
             .flex()
             .flex_none()
             .items_center()
+            .when(ui::liquid(cx), |this| this.gap_1())
             .child(
                 Button::new("mini-previous")
                     .ghost()
+                    .glass_drop()
                     .small()
                     .icon("icons/skip-back.svg")
                     .name(t!("player-previous"))
@@ -185,6 +187,7 @@ impl MiniPlayer {
             .child(
                 Button::new("mini-toggle")
                     .ghost()
+                    .glass_drop()
                     .small()
                     .icon(icon)
                     .name(name)
@@ -194,6 +197,7 @@ impl MiniPlayer {
             .child(
                 Button::new("mini-next")
                     .ghost()
+                    .glass_drop()
                     .small()
                     .icon("icons/skip-forward.svg")
                     .name(t!("player-next"))

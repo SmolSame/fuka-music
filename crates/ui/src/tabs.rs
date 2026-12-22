@@ -10,6 +10,7 @@ use gpui::{
 };
 
 use crate::button::Button;
+use crate::droplet::Droplet;
 use crate::glass::{Glass as _, blurring};
 use crate::glide::Glide;
 use crate::motion::{Motion, Motioned as _, animates};
@@ -261,6 +262,8 @@ impl RenderOnce for TabBar {
         let radius = (rounding - rem * PAD).max(px(0.));
         let capped = overrides.max_size.width.is_some();
         let moving = animates(cx);
+        // under liquid glass the chosen tab stands on a drop that runs from one to the next
+        let droplet = Droplet::of(id.clone(), window, cx);
         let rails = capped.then(|| {
             let rail = window.use_keyed_state((id.clone(), "rail"), cx, |_, _| Rail::new());
             let rail = rail.read(cx);
@@ -317,10 +320,14 @@ impl RenderOnce for TabBar {
                         cx.stop_propagation();
                     })
             })
+            .relative()
+            .children(droplet.as_ref().map(|droplet| droplet.layer(radius)))
             .children({
                 let count = items.len();
                 items.into_iter().enumerate().map(move |(index, item)| {
-                    item.tab()
+                    let chosen = item.is_selected();
+                    item.resting_on(droplet.as_ref(), chosen)
+                        .tab()
                         .aria_position_in_set(index + 1)
                         .aria_size_of_set(count)
                         .flex_shrink_0()

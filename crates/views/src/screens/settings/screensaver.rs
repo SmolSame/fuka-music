@@ -16,7 +16,7 @@ use state::{
     Toasts, Tone, WAITS, pictures_dir,
 };
 use ui::{
-    ActiveTheme as _, Artwork, Button, Checkbox, CornerCover, MenuItem, Night, NightSea,
+    ActiveTheme as _, Artwork, Button, Checkbox, Cornered as _, MenuItem, Night, NightSea,
     OptionCard, Picker, Scrubber, ScrubberState, Swimmer, SwimmerKind, Switch, TabBar, Text,
 };
 
@@ -226,7 +226,7 @@ impl SettingsView {
                 cx.listener(|this, _, _, _| this.saver.held = None),
             )
             .child(sea.cached(StyleRefinement::default().size_full()).island())
-            .child(CornerCover::new(theme.radius * 1.5, theme.background));
+            .cut_round(theme.radius * 1.5, cx);
         let buttons = div()
             .flex()
             .flex_wrap()
@@ -384,7 +384,7 @@ impl SettingsView {
                                 .bg(theme.background.opacity(AWAY)),
                         )
                     })
-                    .child(CornerCover::new(theme.radius, theme.background));
+                    .cut_round(theme.radius, cx);
                 OptionCard::new(SharedString::from(format!("swimmer-{id}")))
                     .choice(name.clone(), id == picked, place, count)
                     .thumb_height(height)
@@ -734,7 +734,7 @@ impl SettingsView {
                                                     .overlay(),
                                             ),
                                     })
-                                    .child(CornerCover::new(theme.radius, theme.background)),
+                                    .cut_round(theme.radius, cx),
                             )
                             .label(name)
                             .selected(backdrop == chosen)
@@ -1128,7 +1128,7 @@ fn dusk() -> impl IntoElement {
 }
 
 /// The hues in a row, behind the handle that picks one.
-fn rainbow() -> impl IntoElement {
+pub(super) fn rainbow() -> impl IntoElement {
     const STEPS: usize = 6;
     let hue = |step: usize| {
         hsla(
@@ -1156,7 +1156,7 @@ fn rainbow() -> impl IntoElement {
 }
 
 /// The colour a hue stands for, as red, green and blue.
-fn own_color(hue: f32) -> u32 {
+pub(super) fn own_color(hue: f32) -> u32 {
     let color = hsla(hue, OWN_SATURATION, OWN_LIGHTNESS, 1.).to_rgb();
     let byte = |part: f32| (part * 255.).round() as u32;
     byte(color.r) << 16 | byte(color.g) << 8 | byte(color.b)

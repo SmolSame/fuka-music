@@ -1,8 +1,9 @@
 use gpui::prelude::*;
-use gpui::{App, ElementId, Hsla, Pixels, div, px};
+use gpui::{App, BoxShadow, ElementId, Hsla, Pixels, Point, black, div, point, px, white};
 
-use crate::liquid::{Liquid, liquid};
-use crate::motion::Fading as _;
+use crate::glass_look::{BENDS, GlassLook};
+use crate::liquid::{Liquid, LiquidGlow, liquid};
+use crate::motion::{Fading as _, Sprouting as _};
 use crate::theme::ActiveTheme as _;
 use crate::wallpaper::Backed;
 
@@ -20,30 +21,74 @@ const POPOVER_FILL: f32 = 0.82;
 pub const BAR_FILL: f32 = 0.7;
 const BAR_BLUR: Pixels = px(18.);
 const BAR_SATURATION: f32 = 1.8;
+/// The same for liquid glass, whose thin film lets through nearly all of what a thick one holds.
+const LIQUID_SATURATION: f32 = 1.2;
 
-/// The same for liquid glass, which is clearer and so blurs harder, or what is behind would tangle
-/// with the words on it.
-const LIQUID_POPOVER_FILL: f32 = 0.4;
-const LIQUID_BLUR: Pixels = px(12.);
-const LIQUID_PANEL_FILL: f32 = 0.6;
-const LIQUID_BAR_FILL: f32 = 0.3;
-const LIQUID_BAR_BLUR: Pixels = px(6.);
-/// How see-through the window's own fills are over the cover's colours.
-pub const WASH_TRANSPARENCY: f32 = 0.5;
-/// How wide the bent edge of liquid glass is, in the blurs of its pane.
-#[cfg(target_os = "linux")]
-const BAR_BEND: f32 = 3.;
 /// What the renderer in `patched/` reads a bend in. The saturation of a backdrop is a small number,
-/// so the bend rides in its tens. A renderer that does not know of it must not be asked.
-#[cfg(target_os = "linux")]
+/// so the bend rides in its tens, counted in quarters of the blur, with a hundred of them on top for
+/// an edge that splits light into colours. A renderer that does not know of it must not be asked.
 const BEND_UNIT: f32 = 10.;
+const BEND_STEPS: f32 = 4.;
+const BEND_RAINBOW: f32 = 100.;
 
-/// `saturation` with the bent edge of liquid glass, where the renderer draws one.
-fn bent(saturation: f32) -> f32 {
-    #[cfg(target_os = "linux")]
-    return saturation + BAR_BEND * BEND_UNIT;
-    #[cfg(not(target_os = "linux"))]
-    saturation
+/// `saturation` with the bent edge of liquid glass over a blur `blur` wide, where the renderer
+/// draws one.
+fn bent(saturation: f32, blur: Pixels, look: &GlassLook) -> f32 {
+    let steps = (look.bend_width() / blur * BEND_STEPS)
+        .round()
+        .min(BEND_RAINBOW - 1.);
+    match BENDS && steps > 0. {
+        true => {
+            let split = match look.rainbow {
+                true => BEND_RAINBOW,
+                false => 0.,
+            };
+            saturation + (steps + split) * BEND_UNIT
+        }
+        false => saturation,
+    }
+}
+
+/// How much white a small pane of glass is made of where it stands on another one.
+const PUCK_ON_DARK: f32 = 0.16;
+const PUCK_ON_LIGHT: f32 = 0.62;
+/// The same for the drop that marks the chosen one of a row, which has to stand out from the rest.
+const DROP_ON_DARK: f32 = 0.2;
+const DROP_ON_LIGHT: f32 = 0.86;
+/// How hard a held knob blurs what it rides over. It is a lens more than it is frosted.
+const LENS_BLUR: Pixels = px(1.);
+/// The shadow a pane throws on the page.
+const SHADOW: f32 = 0.2;
+const DROP_SHADOW: f32 = 0.16;
+const SHADOW_BLUR: Pixels = px(18.);
+const SHADOW_DROP: Pixels = px(6.);
+const SHADOW_SPREAD: Pixels = px(-4.);
+
+/// The fill of a small pane that stands on another pane of glass.
+pub(crate) fn puck(cx: &App) -> Hsla {
+    white().opacity(match cx.theme().background.l < 0.5 {
+        true => PUCK_ON_DARK,
+        false => PUCK_ON_LIGHT,
+    })
+}
+
+/// The fill of the drop that marks the chosen one of a row.
+pub(crate) fn drop_fill(cx: &App) -> Hsla {
+    white().opacity(match cx.theme().background.l < 0.5 {
+        true => DROP_ON_DARK,
+        false => DROP_ON_LIGHT,
+    })
+}
+
+/// The shadow under a small pane that stands on another one.
+pub(crate) fn drop_shadow() -> BoxShadow {
+    BoxShadow {
+        color: black().opacity(DROP_SHADOW),
+        offset: point(px(0.), px(1.)),
+        blur_radius: px(4.),
+        spread_radius: px(0.),
+        inset: false,
+    }
 }
 
 /// Whether a surface that only frosts for the look of it should frost at all. A backdrop blur
@@ -59,7 +104,10 @@ pub fn blurring(cx: &App) -> bool {
 pub fn popover_fill(cx: &App) -> Hsla {
     let theme = cx.theme();
     match blurring(cx) {
-        true if liquid(cx) => theme.popover.opacity(LIQUID_POPOVER_FILL),
+        true if liquid(cx) => theme
+            .glass
+            .tinted(theme.popover, LiquidGlow::get(cx), true)
+            .opacity(theme.glass.popover_fill()),
         true => theme.popover.opacity(POPOVER_FILL),
         false => theme.popover,
     }
@@ -69,7 +117,10 @@ pub fn popover_fill(cx: &App) -> Hsla {
 pub(crate) fn panel_fill(cx: &App) -> Hsla {
     let theme = cx.theme();
     match liquid(cx) {
-        true => theme.popover.opacity(LIQUID_PANEL_FILL),
+        true => theme
+            .glass
+            .tinted(theme.popover, LiquidGlow::get(cx), true)
+            .opacity(theme.glass.panel_fill()),
         false => theme.popover,
     }
 }
@@ -92,7 +143,7 @@ pub trait Glass: Styled + Sized {
             .bg(popover_fill(cx))
             .text_color(cx.theme().popover_foreground);
         match blurring(cx) {
-            true => element.backdrop_blur(panel_blur(cx)),
+            true => element.liquid_blur(panel_blur(cx), cx),
             false => element,
         }
     }
@@ -102,7 +153,17 @@ pub trait Glass: Styled + Sized {
     fn panel_surface(self, cx: &App) -> Self {
         let element = self.bg(panel_fill(cx));
         match liquid(cx) {
-            true => element.backdrop_blur(LIQUID_BLUR),
+            true => element.liquid_blur(panel_blur(cx), cx),
+            false => element,
+        }
+    }
+
+    /// Blurs what is behind the element by `blur`, with the bent edge of liquid glass while that
+    /// look is on.
+    fn liquid_blur(self, blur: Pixels, cx: &App) -> Self {
+        let element = self.backdrop_blur(blur);
+        match liquid(cx) {
+            true => element.backdrop_saturate(bent(1., blur, &cx.theme().glass)),
             false => element,
         }
     }
@@ -119,20 +180,29 @@ pub trait Glass: Styled + Sized {
     /// `blurring` first, since without the blur the text would sit on the bare page.
     fn bar_surface(self, cx: &App) -> Self {
         let theme = cx.theme();
-        let (blur, solid) = match liquid(cx) {
-            true => (LIQUID_BAR_BLUR, LIQUID_BAR_FILL),
-            false => (BAR_BLUR, BAR_FILL),
+        let look = theme.glass;
+        let (blur, solid, film) = match liquid(cx) {
+            true => (
+                look.bar_blur(),
+                look.bar_fill(),
+                look.tinted(theme.popover, LiquidGlow::get(cx), false),
+            ),
+            false => (BAR_BLUR, BAR_FILL, theme.popover),
+        };
+        let lively = match liquid(cx) {
+            true => LIQUID_SATURATION,
+            false => BAR_SATURATION,
         };
         let (tint, fill, saturation) = match Backed::get(cx) {
             true => {
                 let fill = solid * theme.opacity;
                 let kept = (1. - solid) / (1. - fill);
-                (theme.popover, fill, 1. + (BAR_SATURATION - 1.) * kept)
+                (film, fill, 1. + (lively - 1.) * kept)
             }
-            false => (theme.popover.opacity(theme.opacity), solid, BAR_SATURATION),
+            false => (film.opacity(theme.opacity), solid, lively),
         };
         let saturation = match liquid(cx) {
-            true => bent(saturation),
+            true => bent(saturation, blur, &look),
             false => saturation,
         };
         self.backdrop_blur(blur)
@@ -150,6 +220,22 @@ pub trait Glass: Styled + Sized {
             true => self.bar_surface(cx),
             false => self.popover_surface(cx),
         }
+    }
+
+    /// Bends what is behind the element and hardly blurs it.
+    fn lens(self, cx: &App) -> Self {
+        self.liquid_blur(LENS_BLUR, cx)
+    }
+
+    /// The shadow under a pane of liquid glass that floats over the page.
+    fn glass_shadow(self) -> Self {
+        self.shadow(vec![BoxShadow {
+            color: black().opacity(SHADOW),
+            offset: point(px(0.), SHADOW_DROP),
+            blur_radius: SHADOW_BLUR,
+            spread_radius: SHADOW_SPREAD,
+            inset: false,
+        }])
     }
 
     /// Blurs what is behind the element by the glass width and nothing more, for a hover fill
@@ -172,8 +258,27 @@ pub trait Glass: Styled + Sized {
                 .absolute()
                 .inset_0()
                 .rounded(radius)
-                .backdrop_blur(panel_blur(cx))
+                .liquid_blur(panel_blur(cx), cx)
                 .fading(id),
+        )
+    }
+
+    /// The same for a panel that springs out of `root`, a point of it in fractions of its size.
+    fn frost_sprouting(
+        self,
+        radius: Pixels,
+        root: Point<f32>,
+        id: impl Into<ElementId>,
+        cx: &App,
+    ) -> Self
+    where
+        Self: ParentElement,
+    {
+        self.child(
+            div()
+                .absolute()
+                .liquid_blur(panel_blur(cx), cx)
+                .sprouting_bounds(id, root, radius),
         )
     }
 
@@ -206,7 +311,7 @@ impl<T: Styled> Glass for T {}
 /// How hard a menu or a raised panel blurs what is behind it.
 fn panel_blur(cx: &App) -> Pixels {
     match liquid(cx) {
-        true => LIQUID_BLUR,
+        true => cx.theme().glass.panel_blur(),
         false => GLASS_BLUR,
     }
 }

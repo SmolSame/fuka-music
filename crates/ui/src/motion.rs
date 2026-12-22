@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     Animation, AnimationElement, AnimationExt as _, App, ElementId, Entity, HoverListenerMode,
-    Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, RenderOnce, Rgba,
-    SharedString, SpringConfig, SpringState, StatefulInteractiveElement, StyleRefinement, Styled,
-    Window, canvas, ease_in_out, ease_out_quint, px,
+    Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement, Pixels, Point, RenderOnce,
+    Rgba, SharedString, SpringConfig, SpringState, StatefulInteractiveElement, StyleRefinement,
+    Styled, Window, canvas, ease_in_out, ease_out_quint, px, relative,
 };
 use i18n::t;
 
@@ -77,6 +77,9 @@ impl Springs {
     /// A field opening out of the button beside it or folding back into it, springing a little
     /// past its place both ways.
     pub const UNFOLD: SpringConfig = spring(0.33, 0.2);
+
+    /// A drop of glass running to a new place, a little past it and back.
+    pub const DROP: SpringConfig = spring(0.32, 0.22);
 
     /// Moves artwork between the player bar and fullscreen without a bounce.
     pub const ARTWORK_FLIGHT: SpringConfig = spring(0.32, 0.);
@@ -241,6 +244,68 @@ pub trait Veiled: Styled + Sized {
 }
 
 impl<E: Styled> Veiled for E {}
+
+/// How long a menu of liquid glass takes to spring out of what opened it, and how small it starts.
+const SPROUT: Duration = Duration::from_millis(360);
+const SEED: f32 = 0.24;
+/// How far past its size it springs before it settles.
+const SPROUT_BOUNCE: f32 = 1.1;
+
+/// A pane of liquid glass that springs out of the corner or the edge it hangs from.
+pub(crate) trait Sprouting: Sized {
+    /// Grows the element from `root`, a point of it in fractions of its size, as one picture.
+    fn sprouting(self, id: impl Into<ElementId>, root: Point<f32>) -> AnimationElement<Self>;
+
+    /// Grows the element, which fills its positioned parent, by its bounds alone. The renderer drops
+    /// a backdrop inside a filter, so the glass behind a sprouting panel grows this way.
+    fn sprouting_bounds(
+        self,
+        id: impl Into<ElementId>,
+        root: Point<f32>,
+        rounding: Pixels,
+    ) -> AnimationElement<Self>;
+}
+
+impl<E: Styled + IntoElement + 'static> Sprouting for E {
+    fn sprouting(self, id: impl Into<ElementId>, root: Point<f32>) -> AnimationElement<Self> {
+        self.with_animation(id, sprout(), move |element, t| {
+            let element = element.opacity((t * 3.).min(1.));
+            match grown(t) {
+                size if (size - 1.).abs() < SCALE_REST => element,
+                size => element.layer_scale(size).layer_scale_origin(root),
+            }
+        })
+    }
+
+    fn sprouting_bounds(
+        self,
+        id: impl Into<ElementId>,
+        root: Point<f32>,
+        rounding: Pixels,
+    ) -> AnimationElement<Self> {
+        self.with_animation(id, sprout(), move |element, t| {
+            let left = 1. - grown(t);
+            element
+                .opacity((t * 3.).min(1.))
+                .left(relative(left * root.x))
+                .right(relative(left * (1. - root.x)))
+                .top(relative(left * root.y))
+                .bottom(relative(left * (1. - root.y)))
+                .rounded(rounding * grown(t))
+        })
+    }
+}
+
+fn sprout() -> Animation {
+    Animation::new(paced(SPROUT))
+}
+
+/// How large a sprouting pane is after `t` of its way, a little over 1 before it lands on it.
+fn grown(t: f32) -> f32 {
+    let left = t.clamp(0., 1.) - 1.;
+    let eased = 1. + (SPROUT_BOUNCE + 1.) * left.powi(3) + SPROUT_BOUNCE * left.powi(2);
+    SEED + (1. - SEED) * eased
+}
 
 /// The entrance's fade with none of its filter, for the one thing that cannot ride the
 /// entrance itself. `veiled` and `entering` are paint filters, and the renderer drops a

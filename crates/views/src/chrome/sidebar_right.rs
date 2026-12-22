@@ -4,7 +4,7 @@ use gpui::{App, Context, Entity, Pixels, Render, StyleRefinement, Window, div, p
 use state::{AppSettings, Playback, Queue, SideTab, Sonora};
 use ui::{ActiveTheme as _, Button, Entrance, MIN_CONTENT, Panel, Room, Side, Veiled as _};
 
-use crate::chrome::{Aside, Comments, Members};
+use crate::chrome::{Aside, Comments, Floating as _, Members};
 
 const MIN_WIDTH: Pixels = px(240.);
 const MAX_WIDTH: Pixels = px(560.);
@@ -395,6 +395,7 @@ impl Render for SidebarRight {
             .when(!theme.transparent, |this| this.bg(theme.sidebar))
             .rounded_br(foot)
             .border_color(gpui::transparent_black())
+            .when(super::floats(cx), |this| this.floating(false, cx))
             .child(
                 div()
                     .relative()

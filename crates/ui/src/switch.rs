@@ -4,13 +4,17 @@ use gpui::{
     Window, div, px,
 };
 
-use crate::motion::{Glowing as _, Motion, Motioned as _, Movement, glow_fill};
+use crate::liquid::liquid;
+use crate::motion::{Glowing as _, Motion, Motioned as _, Movement, Springs, Sprung, glow_fill};
+use crate::swell::{Swell, knob};
 use crate::theme::ActiveTheme as _;
 
 const SCALE: f32 = 0.85;
 const INSET: f32 = 2.;
 const WIDTH: f32 = 1.75;
 const BORDER: f32 = 1.;
+/// How near its end, over the way there, a glass knob counts as arrived.
+const PLACE_REST: f32 = 0.004;
 
 type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App) + 'static>;
 
@@ -117,6 +121,18 @@ impl RenderOnce for Switch {
         let movement =
             window.use_keyed_state((id.clone(), "movement"), cx, |_, _| Movement::new(checked));
         let animates = movement.update(cx, |movement, cx| movement.turning(checked, cx));
+        // the knob of liquid glass clears and swells while it is held
+        let swell = (!disabled && liquid(cx)).then(|| Swell::of(&id, window, cx));
+        let glass = swell.as_ref().map(|swell| {
+            let place = window.use_keyed_state((id.clone(), "place"), cx, |_, _| Sprung::at(to));
+            let at = place.update(cx, |place, cx| {
+                place.follow(to, Springs::DROP, PLACE_REST, window, cx)
+            });
+            let color = crate::motion::mix(theme.muted_foreground, theme.primary_foreground, at);
+            knob(thumb, color, swell.level, cx)
+                .flex_none()
+                .ml(travel * at)
+        });
         let knob = div().size(thumb).flex_none().rounded(thumb / 2.);
 
         let mut switch = base
@@ -141,8 +157,9 @@ impl RenderOnce for Switch {
             })
             .when(disabled, |this| this.opacity(0.4))
             .when(!disabled, |this| this.cursor_pointer())
-            .child(match animates {
-                true => knob
+            .child(match (glass, animates) {
+                (Some(glass), _) => glass.into_any_element(),
+                (None, true) => knob
                     .motion(
                         ("thumb", usize::from(checked)),
                         Motion::Control,
@@ -152,12 +169,15 @@ impl RenderOnce for Switch {
                         },
                     )
                     .into_any_element(),
-                false => knob.ml(travel * to).bg(knob_is).into_any_element(),
+                (None, false) => knob.ml(travel * to).bg(knob_is).into_any_element(),
             });
 
         switch.style().refine(&overrides);
         if !disabled && let Some(handler) = on_click {
             switch = switch.on_click(handler);
+        }
+        if let Some(swell) = swell {
+            switch = swell.held_by(switch);
         }
 
         let (switch, level) = match disabled {

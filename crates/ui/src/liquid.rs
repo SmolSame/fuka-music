@@ -20,6 +20,8 @@ const REACH: f32 = 140.;
 /// How strong the light is on a dark theme, and on a light one, whose panes are bright already.
 const LIGHT_ON_DARK: f32 = 1.;
 const LIGHT_ON_LIGHT: f32 = 0.9;
+/// How strong the light is at its brightest, over a rim that is lit all the way.
+const RIM: f32 = 1.5;
 /// How dark the far edge is drawn on either.
 const SHADE_ON_DARK: f32 = 0.22;
 const SHADE_ON_LIGHT: f32 = 0.12;
@@ -42,7 +44,7 @@ impl LiquidGlow {
         cx.set_global(Self(color));
     }
 
-    fn get(cx: &App) -> Option<Hsla> {
+    pub(crate) fn get(cx: &App) -> Option<Hsla> {
         cx.try_global::<Self>().and_then(|glow| glow.0)
     }
 }
@@ -102,17 +104,7 @@ impl RenderOnce for Liquid {
                     true => nearness(bounds, pointer),
                     false => 0.,
                 };
-                let (light, shade) = match cx.theme().background.l < 0.5 {
-                    true => (LIGHT_ON_DARK, SHADE_ON_DARK),
-                    false => (LIGHT_ON_LIGHT, SHADE_ON_LIGHT),
-                };
-                let at = pointer - bounds.origin;
-                let instance = ShaderInstance::at(0.)
-                    .params(0, &[f32::from(at.x), f32::from(at.y), near, light])
-                    .params(4, &[shade, f32::from(u8::from(edged))])
-                    .color(0, LiquidGlow::get(cx).unwrap_or(gpui::transparent_black()));
-                let radius = radius.min(bounds.size.height / 2.);
-                LIQUID.paint_rounded(bounds, radius, instance, window);
+                draw(bounds, radius, near, edged, window, cx);
                 if follows {
                     follow(bounds, near > 0., window);
                 }
@@ -123,6 +115,52 @@ impl RenderOnce for Liquid {
         .left_0()
         .size_full()
     }
+}
+
+/// The light on a small pane at `bounds`, standing still, for an element that paints itself.
+pub(crate) fn paint(bounds: Bounds<Pixels>, radius: Pixels, window: &mut Window, cx: &App) {
+    draw(bounds, radius, 0., true, window, cx);
+}
+
+/// Paints the light over `bounds`, with the pointer as `near` as `nearness` says.
+fn draw(
+    bounds: Bounds<Pixels>,
+    radius: Pixels,
+    near: f32,
+    edged: bool,
+    window: &mut Window,
+    cx: &App,
+) {
+    let (light, shade) = match cx.theme().background.l < 0.5 {
+        true => (LIGHT_ON_DARK, SHADE_ON_DARK),
+        false => (LIGHT_ON_LIGHT, SHADE_ON_LIGHT),
+    };
+    let look = cx.theme().glass;
+    let glow = look
+        .color(LiquidGlow::get(cx))
+        .unwrap_or(gpui::transparent_black());
+    let at = window.mouse_position() - bounds.origin;
+    let instance = ShaderInstance::at(0.)
+        .params(
+            0,
+            &[
+                f32::from(at.x),
+                f32::from(at.y),
+                near,
+                light * look.rim * RIM,
+            ],
+        )
+        .params(
+            4,
+            &[
+                shade,
+                f32::from(u8::from(edged)),
+                f32::from(u8::from(look.rainbow)),
+            ],
+        )
+        .color(0, glow);
+    let radius = radius.min(bounds.size.height / 2.);
+    LIQUID.paint_rounded(bounds, radius, instance, window);
 }
 
 /// Draws the view this is painted in again as the pointer moves over the pane or leaves it, and

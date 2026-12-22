@@ -5,8 +5,8 @@
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    ClickEvent, Context, Entity, FontWeight, MouseButton, MouseDownEvent, Pixels, Point, Render,
-    SharedString, Window, div, px, rems,
+    App, ClickEvent, Context, Entity, FontWeight, MouseButton, MouseDownEvent, Pixels, Point,
+    Render, SharedString, Window, div, px, rems,
 };
 use i18n::t;
 use music::{Track, TrackId};
@@ -14,9 +14,10 @@ use router::{back, navigate};
 use state::{Cover, Playback, Sonora};
 use ui::{ActiveTheme as _, Artwork, Button, Label, Motion, Motioned as _, Popup, Scrollbar, Text};
 
-use crate::chrome::{Chrome, PlayerBar};
+use crate::chrome::{Chrome, PlayerBar, floats};
 use crate::screensaver::Screensaver;
 use crate::shared::artist_links::ArtistLinks as _;
+use crate::shared::backstage::Backstage;
 use crate::shared::menus::ItemMenu;
 use crate::shared::now_playing::{quiet_ink, title_page};
 use crate::shared::transport::LikeButton;
@@ -178,10 +179,11 @@ impl NowPlayingView {
                         .truncate(),
                     ),
             )
-            .child(LikeButton::new(Some(track), &self.playback, cx))
+            .child(LikeButton::new(Some(track), &self.playback, cx).pane())
             .child(
                 Button::new("now-playing-more")
                     .ghost()
+                    .glass_pane()
                     .icon("icons/ellipsis.svg")
                     .name(t!("now-playing-more"))
                     .on_click(cx.listener(|this, event: &ClickEvent, _, cx| {
@@ -202,12 +204,6 @@ impl NowPlayingView {
     /// The cover behind the page, softened, with enough of the theme over it for the words.
     fn backdrop(track: &Track, size: gpui::Size<Pixels>, cx: &Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let veil = match (theme.background.l < 0.5, ui::liquid(cx)) {
-            (true, false) => VEIL_DARK,
-            (false, false) => VEIL_LIGHT,
-            (true, true) => CLEAR_DARK,
-            (false, true) => CLEAR_LIGHT,
-        };
         let corners = Chrome::sheet_corners(cx);
         let cover = track.cover.as_ref().map(|url| url.to_string());
         div()
@@ -231,8 +227,18 @@ impl NowPlayingView {
                     .inset_0()
                     .rounded_tl(corners.top_left)
                     .rounded_tr(corners.top_right)
-                    .bg(theme.ground().opacity(veil)),
+                    .bg(theme.ground().opacity(veil(cx))),
             )
+    }
+}
+
+/// How much of the theme's ground lies over the softened cover.
+fn veil(cx: &App) -> f32 {
+    match (cx.theme().background.l < 0.5, ui::liquid(cx)) {
+        (true, false) => VEIL_DARK,
+        (false, false) => VEIL_LIGHT,
+        (true, true) => CLEAR_DARK,
+        (false, true) => CLEAR_LIGHT,
     }
 }
 
@@ -253,6 +259,7 @@ impl Render for NowPlayingView {
         let rem = window.rem_size();
         let close = Button::new("now-playing-close")
             .ghost()
+            .glass_pane()
             .icon("icons/chevron-down.svg")
             .tooltip("now-playing-close")
             .on_click(|_, _, cx| back(cx));
@@ -293,44 +300,54 @@ impl Render for NowPlayingView {
             ))
         });
 
-        page.child(Self::backdrop(&track, backdrop, cx))
-            .child(
-                div()
-                    .relative()
-                    .size_full()
-                    .pb(under)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                            window.prevent_default();
-                            this.open_menu(event.position, cx);
-                        }),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_none()
-                            .w(side)
-                            .gap(rems(UNDER))
-                            .child(self.artwork(&track, side, theme.radius * ROUND))
-                            .child(self.words(&track, cx)),
-                    ),
-            )
-            .child(div().absolute().top_3().left_4().child(close))
-            .child(
-                div().absolute().top_3().right_4().child(
-                    Button::new("now-playing-screensaver")
-                        .ghost()
-                        .icon("icons/moon.svg")
-                        .tooltip("screensaver-open")
-                        .on_click(|_, _, cx| Screensaver::open(cx)),
+        // the panes float over the same ground as the page, so it runs under all of them
+        let floating = floats(cx);
+        if floating {
+            let cover = track.cover.as_ref().map(|url| url.to_string());
+            Backstage::soften(cover, veil(cx), window, cx);
+        }
+
+        page.when(!floating, |this| {
+            this.child(Self::backdrop(&track, backdrop, cx))
+        })
+        .child(
+            div()
+                .relative()
+                .size_full()
+                .pb(under)
+                .flex()
+                .items_center()
+                .justify_center()
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                        window.prevent_default();
+                        this.open_menu(event.position, cx);
+                    }),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_none()
+                        .w(side)
+                        .gap(rems(UNDER))
+                        .child(self.artwork(&track, side, theme.radius * ROUND))
+                        .child(self.words(&track, cx)),
                 ),
-            )
-            .children(menu)
-            .into_any_element()
+        )
+        .child(div().absolute().top_3().left_4().child(close))
+        .child(
+            div().absolute().top_3().right_4().child(
+                Button::new("now-playing-screensaver")
+                    .ghost()
+                    .glass_pane()
+                    .icon("icons/moon.svg")
+                    .tooltip("screensaver-open")
+                    .on_click(|_, _, cx| Screensaver::open(cx)),
+            ),
+        )
+        .children(menu)
+        .into_any_element()
     }
 }

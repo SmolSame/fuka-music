@@ -16,8 +16,9 @@ use ui::{
 
 use crate::chrome::{
     AppNotice, Chrome, Footing, Held, PlayerBar, SidebarLeft, SidebarRight, SwipeCue,
-    TitleBarOptions, foot_fade, sheet_frame,
+    TitleBarOptions, floats, foot_fade, sheet_frame,
 };
+use crate::shared::backstage::Backstage;
 use crate::shells::Shell;
 
 /// How close in pixels a sliding sidebar has to come to its width to count as landed.
@@ -211,6 +212,7 @@ impl Workspace {
         cached: bool,
         cx: &mut Context<Self>,
     ) {
+        Backstage::clear(cx);
         self.content = content;
         self.header = header;
         self.cached = cached;
@@ -302,6 +304,7 @@ impl Render for Workspace {
             .update(cx, |sidebar, cx| sidebar.present(right, right_target, cx));
         // In narrow windows the same spring moves the overlay without resizing the page.
         let overlay = self.sidebar.read(cx).overlays();
+        Backstage::between(left, right, cx);
         let (left, left_target, overlay_width) = match overlay {
             true => (Pixels::ZERO, Pixels::ZERO, left),
             false => (left, left_target, Pixels::ZERO),
@@ -456,6 +459,7 @@ impl Render for Workspace {
             false => hidden,
         };
         let theme = *cx.theme();
+        let floats = floats(cx);
         let backdrop = theme.background;
         // That price has to be paid for real, not merely accepted: opacity is baked
         // into a primitive as it is painted, and a cached view replays its primitives
@@ -519,18 +523,21 @@ impl Render for Workspace {
                     // The right sidebar comes after the sheet, so a blur on the page would find
                     // nothing painted beside its right edge yet and let the desktop through
                     // there. Its fill is laid first instead.
-                    .when(theme.transparent && right > Pixels::ZERO, |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .bottom_0()
-                                .right_0()
-                                .w(right)
-                                .rounded_br(foot)
-                                .bg(theme.sidebar),
-                        )
-                    })
+                    .when(
+                        theme.transparent && !floats && right > Pixels::ZERO,
+                        |this| {
+                            this.child(
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .bottom_0()
+                                    .right_0()
+                                    .w(right)
+                                    .rounded_br(foot)
+                                    .bg(theme.sidebar),
+                            )
+                        },
+                    )
                     .when(!overlay, |this| this.child(sidebar))
                     .child(
                         div()
@@ -544,7 +551,7 @@ impl Render for Workspace {
                             // The page lies on the chrome as a sheet. Its fill stops at the
                             // curve of each rounded corner, where the sheet's frame lays the
                             // chrome's colour instead.
-                            .bg(theme.background)
+                            .when(!floats, |this| this.bg(theme.background))
                             .rounded_tl(corners.top_left)
                             .rounded_tr(corners.top_right)
                             .rounded_bl(sheet_left)
@@ -621,7 +628,7 @@ impl Render for Workspace {
                                 ))
                             })
                             .child(self.swipe_cue.clone())
-                            .child(sheet_frame(corners, edges, cx)),
+                            .when(!floats, |this| this.child(sheet_frame(corners, edges, cx))),
                     )
                     .child(sidebar_right)
                     .when(overlay, |this| this.child(self.sidebar.clone())),

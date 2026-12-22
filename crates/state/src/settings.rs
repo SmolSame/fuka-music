@@ -468,6 +468,7 @@ struct Values {
     player_bar: PlayerBar,
     visualizer: Visualizer,
     screensaver: crate::Screensaver,
+    liquid_glass: crate::LiquidGlass,
     playback: Playback,
     output: Output,
     equalizer: Equalizer,
@@ -2206,6 +2207,11 @@ impl AppSettings {
         self.values.player_bar.wave_motion
     }
 
+    /// What liquid glass is made of.
+    pub fn liquid_glass(&self) -> &crate::LiquidGlass {
+        &self.values.liquid_glass
+    }
+
     /// What shows while the app is left alone, and when.
     pub fn screensaver(&self) -> &crate::Screensaver {
         &self.values.screensaver
@@ -2332,11 +2338,12 @@ impl AppSettings {
             font: self.font_size(),
             transparent: self.transparent() || self.washed(),
             transparency: match self.washed() {
-                true => ui::WASH_TRANSPARENCY,
+                true => self.liquid_glass().look().wash,
                 false => self.transparency(),
             },
             blur: self.blur(),
             liquid: self.liquid(),
+            glass: self.liquid_glass().look(),
             blur_window: self.blur_window(),
             tint: None,
             tint_secondary: None,
@@ -3450,6 +3457,11 @@ impl AppSettings {
 
     pub fn set_liquid(&mut self, liquid: bool, cx: &mut Context<Self>) {
         self.values.appearance.liquid = liquid;
+        self.schedule_save(cx);
+    }
+
+    pub fn set_liquid_glass(&mut self, look: ui::GlassLook, cx: &mut Context<Self>) {
+        self.values.liquid_glass = look.into();
         self.schedule_save(cx);
     }
 

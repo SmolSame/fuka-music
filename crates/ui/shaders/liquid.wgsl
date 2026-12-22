@@ -10,6 +10,7 @@
 // params[0].w   how strong the light is, 1 on a dark theme and less on a light one
 // params[1].x   how strong the shade along the far edge is
 // params[1].y   1 for a pane with edges, 0 for a stretch of chrome that only takes the light
+// params[1].z   1 where the rim splits light into colours
 // colors[0]     the cover's colour, with no alpha for a cover without one
 
 /// Lays `above` over `below`, both with straight alpha.
@@ -64,7 +65,7 @@ fn shade(input: ShaderInput) -> vec4<f32> {
     let line = vec3<f32>(rim(depth + 0.35), rim(depth), rim(depth - 0.35)) * edged;
     let peak = max(line.r, max(line.g, line.b));
     let catching = 0.12 + 0.58 * lit + 0.24 * far + 0.6 * flare;
-    let split = mix(vec3<f32>(1.0), line / max(peak, 1e-3), 0.35);
+    let split = mix(vec3<f32>(1.0), line / max(peak, 1e-3), 0.6 * input.params[1].z);
     color = over(color, vec4<f32>(split, saturate(peak * catching * light)));
     return color;
 }

@@ -72,7 +72,8 @@ impl Faces {
 impl SettingsView {
     /// The Appearance page: the theme, the icons and corners as cards, then how the interface
     /// reads and moves, and how the window looks on the desktop.
-    pub(super) fn appearance_groups(&self) -> Vec<Group> {
+    pub(super) fn appearance_groups(&self, cx: &App) -> Vec<Group> {
+        let liquid = self.settings.read(cx).liquid();
         vec![
             Group::new("settings-theme")
                 .cards(Slot::Theme)
@@ -94,6 +95,7 @@ impl SettingsView {
                     Slot::Liquid,
                 ]
                 .into_iter()
+                .chain(liquid.then_some(Slot::GlassLink))
                 .chain(Self::decoration_slots()),
             ),
         ]
@@ -371,8 +373,9 @@ impl SettingsView {
                     let liquid = !look.liquid;
                     this.settings
                         .update(cx, |settings, cx| settings.set_liquid(liquid, cx));
-                    Theme::set(Look { liquid, ..look }, &overrides, cx);
-                    cx.notify();
+                    // the window's own fills thin out with the glass, so the look is read anew
+                    Theme::set(this.look(cx), &overrides, cx);
+                    this.remeasure(cx);
                 })),
         )
         .detail(match look.blur {
@@ -596,7 +599,8 @@ impl SettingsView {
         let theme = *cx.theme();
         let look = self.look(cx);
         let overrides = self.settings.read(cx).theme_overrides();
-        let transparency = match look.transparent {
+        // a cover washed over the window is a glass of its own and shows nothing of the desktop
+        let transparency = match look.transparent && !self.settings.read(cx).washed() {
             true => look.transparency,
             false => 0.,
         };

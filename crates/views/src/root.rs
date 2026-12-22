@@ -34,6 +34,7 @@ use crate::screens::search::SearchView;
 use crate::screens::settings::SettingsHeader;
 use crate::screensaver::{self, Screensaver};
 use crate::shared::ambient::{self, Ambient};
+use crate::shared::backstage::Backstage;
 use crate::shared::confirm::Confirm;
 use crate::shared::cover_wash::CoverWash;
 use crate::shared::menus::CardMenu;
@@ -224,6 +225,7 @@ pub struct Root {
     title_bar: Entity<TitleBar>,
     ambient: Entity<Ambient>,
     cover_wash: Entity<CoverWash>,
+    backstage: Entity<Backstage>,
     /// The question before a Jam link is joined, drawn over whichever shell is up so a link
     /// opened in fullscreen is answered there.
     jam_invite: Entity<JamInvite>,
@@ -561,6 +563,7 @@ impl Root {
             _idle: Self::wait(cx),
             ambient,
             cover_wash,
+            backstage: Backstage::shared(cx),
             jam_invite: cx.new(JamInvite::new),
             theme_invite: cx.new(ThemeInvite::new),
             powerbar,
@@ -1960,7 +1963,9 @@ impl Render for Root {
         let hushed = saver >= 1.;
         // Whether the page colour goes down under everything. The ambient field, the ground
         // fading in under an opening player and a see-through workspace each bring their own.
-        let paged = !ambient && !opening && !grounded;
+        let floating = crate::chrome::floats(cx);
+        let paged = !ambient && !opening && (!grounded || floating);
+        let staged = floating && matches!(self.view, RootView::Workspace);
         let root = div()
             .relative()
             .flex()
@@ -2088,6 +2093,11 @@ impl Render for Root {
                     .child(self.cover_wash.clone())
                     .when(paged, |this| {
                         this.child(rounded(div().absolute().inset_0().bg(theme.background)))
+                    })
+                    .when(staged, |this| {
+                        this.child(rounded(crate::chrome::pane::ground(
+                            self.backstage.clone().into_any_element(),
+                        )))
                     })
             })
             // The ambient background sits behind everything, title bar included.

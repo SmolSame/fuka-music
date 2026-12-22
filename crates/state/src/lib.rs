@@ -18,6 +18,7 @@ mod equalizer;
 mod folder;
 mod follows;
 mod genre;
+mod glass;
 mod history;
 mod home;
 mod library;
@@ -83,6 +84,7 @@ pub use equalizer::{DeviceRule, Equalizer, RuleDevice, Sound};
 pub use folder::FolderShuffle;
 pub use follows::{Follow, Follows};
 pub use genre::{BrowsePage, GenreDetails, Genres};
+pub use glass::LiquidGlass;
 pub use history::{History, HistoryState};
 pub use home::Home;
 pub use library::{

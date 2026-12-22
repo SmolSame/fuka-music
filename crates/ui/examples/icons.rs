@@ -149,6 +149,7 @@ fn main() {
                     transparency: 0.,
                     blur: false,
                     liquid: false,
+                    glass: ui::GlassLook::default(),
                     blur_window: false,
                     tint: None,
                     tint_secondary: None,

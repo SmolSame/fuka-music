@@ -17,8 +17,9 @@ use crate::glass::{Glass as _, blurring, popover_fill};
 use crate::input::{FocusAfterFrame as _, FocusFallback, Input};
 use crate::label::Tails as _;
 use crate::linger::Linger;
+use crate::liquid::liquid;
 use crate::metrics::snapped;
-use crate::motion::{Glow, PRESS_SCALE, Pressing as _, Rising as _, glow_fill};
+use crate::motion::{Glow, PRESS_SCALE, Pressing as _, Rising as _, Sprouting as _, glow_fill};
 use crate::scrollbar::Scrollbar;
 use crate::scroller::MiddleScrolling as _;
 use crate::separator::Separator;
@@ -35,6 +36,11 @@ const SUBMENU_CLOSE_DELAY: Duration = Duration::from_millis(160);
 const SUBMENU_FALLBACK_WIDTH: Pixels = px(236.);
 const SUBMENU_TOP: Pixels = px(-14.);
 const WINDOW_MARGIN: Pixels = px(8.);
+/// How round a menu of liquid glass is over the theme's radius, and at most.
+const GLASS_ROUNDING: f32 = 1.8;
+const GLASS_ROUNDEST: Pixels = px(20.);
+/// How far down the window a menu opens upwards rather than down, in fractions of its height.
+const TURNED_BELOW: f32 = 0.6;
 pub(crate) const TRIGGER_GAP: Pixels = px(4.);
 const PANEL_SLACK: Pixels = px(6.);
 /// How far the pointer has to travel from where the button went down before letting go of it over
@@ -1321,6 +1327,10 @@ impl RenderOnce for Menu {
                 });
         let frosting = blurring(cx);
         let fill = popover_fill(cx);
+        let rounding = match liquid(cx) {
+            true => (theme.radius * GLASS_ROUNDING).min(GLASS_ROUNDEST),
+            false => theme.radius,
+        };
         let panel_looks = div()
             .on_children_prepainted({
                 let guard = hover_guard.clone();
@@ -1348,14 +1358,17 @@ impl RenderOnce for Menu {
             .text_size(theme.text(crate::Text::Body))
             .line_height(phi())
             .p_1()
-            .rounded(theme.radius)
+            .rounded(rounding)
             .border_1()
             .gap_1()
-            .border_color(theme.border)
+            .border_color(match liquid(cx) {
+                true => gpui::transparent_black(),
+                false => theme.border,
+            })
             .bg(fill)
             .shadow_md()
             .relative()
-            .lit(theme.radius, cx)
+            .lit(rounding, cx)
             .text_color(theme.popover_foreground)
             .key_context(MENU_CONTEXT)
             .when_some(keys, |this, keys| keys.bind(this))
@@ -1376,7 +1389,27 @@ impl RenderOnce for Menu {
             arm(dismiss, cx);
         }
 
-        let rising = panel_looks.rising("menu-rise");
+        // liquid glass springs out of the corner it hangs from. A panel that opened low in the window
+        // was turned over to stand above, so there it grows from its foot.
+        let low = {
+            let from = trigger
+                .as_ref()
+                .and_then(|trigger| trigger.bounds())
+                .map_or_else(|| window.mouse_position().y, |bounds| bounds.top());
+            from > window.viewport_size().height * TURNED_BELOW
+        };
+        let root = liquid(cx).then(|| {
+            point(
+                f32::from(u8::from(right)),
+                f32::from(u8::from(low && beside.is_none())),
+            )
+        });
+        let rising = match root {
+            Some(root) => panel_looks
+                .sprouting("menu-sprout", root)
+                .into_any_element(),
+            None => panel_looks.rising("menu-rise").into_any_element(),
+        };
         // The renderer drops a backdrop while a paint filter is open and the entrance is one,
         // so the panel cannot carry its own frost on the way in: it would arrive only once the
         // rise was over, which reads as a blink. The frost is a sibling underneath instead,
@@ -1393,8 +1426,9 @@ impl RenderOnce for Menu {
             "menu-linger",
             div()
                 .relative()
-                .when(frosting, |this| {
-                    this.frost_under(theme.radius, "menu-frost", cx)
+                .when(frosting, |this| match root {
+                    Some(root) => this.frost_sprouting(rounding, root, "menu-frost", cx),
+                    None => this.frost_under(rounding, "menu-frost", cx),
                 })
                 .child(rising),
         )

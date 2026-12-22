@@ -18,6 +18,8 @@ pub(crate) struct LikeButton {
     station: bool,
     playback: Entity<Playback>,
     frosted: bool,
+    /// Whether the heart has a pane of glass of its own, where glass is drawn.
+    paned: bool,
 }
 
 /// The shuffle, previous, play, next and repeat buttons of a player. `big` is only true in
@@ -39,7 +41,14 @@ impl LikeButton {
             station: ListenMode::of(track).live(),
             playback: playback.clone(),
             frosted: false,
+            paned: false,
         }
+    }
+
+    /// Gives the heart a pane of liquid glass of its own over a page.
+    pub(crate) fn pane(mut self) -> Self {
+        self.paned = true;
+        self
     }
 
     /// Blurs the hover fill, for a heart floating over the ambient background.
@@ -61,7 +70,7 @@ impl RenderOnce for LikeButton {
         Button::new("toggle-liked-track")
             .ghost()
             .backgroundless()
-            .small()
+            .when(!self.paned, Button::small)
             .icon(match saved {
                 true => "icons/heart-filled.svg",
                 false => "icons/heart.svg",
@@ -75,6 +84,7 @@ impl RenderOnce for LikeButton {
                 false => theme.muted_foreground,
             })
             .when(self.frosted, Button::frosted)
+            .when(self.paned, Button::glass_pane)
             .disabled(!self.known || station)
             .when(station, |button| button.invisible())
             .on_click(move |_, _, cx| {
@@ -178,7 +188,8 @@ fn toggle(
     let button = Button::new("play-pause")
         .ghost()
         .when(frosted, Button::frosted)
-        .when(!big, Button::small)
+        .when(!big && !ui::liquid(cx), Button::small)
+        .glass_drop()
         .icon(icon)
         .tooltip_above(tooltip)
         .disabled(idle)
@@ -265,6 +276,7 @@ fn previous(
         .ghost()
         .when(frosted, Button::frosted)
         .small()
+        .glass_drop()
         .icon("icons/skip-back.svg")
         .belt(Side::Left)
         .tooltip_above(match live {
@@ -287,6 +299,7 @@ fn next(playback: &Entity<Playback>, frosted: bool, waiting: Option<&Waiting>, c
         .ghost()
         .when(frosted, Button::frosted)
         .small()
+        .glass_drop()
         .icon("icons/skip-forward.svg")
         .belt(Side::Right)
         .tooltip_above(match live {

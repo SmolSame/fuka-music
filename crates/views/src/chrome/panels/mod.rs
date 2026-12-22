@@ -1276,6 +1276,23 @@ fn ink(item: Item, slot: Slot, cx: &App) -> f32 {
     }
 }
 
+/// The drop of glass that runs to the sidebar's row for the page on show, while the sidebar lays
+/// one down.
+#[derive(Default)]
+pub(crate) struct SidebarDrop(Option<ui::Droplet>);
+
+impl gpui::Global for SidebarDrop {}
+
+impl SidebarDrop {
+    pub(crate) fn set(droplet: Option<ui::Droplet>, cx: &mut App) {
+        *cx.default_global::<Self>() = Self(droplet);
+    }
+
+    fn get(cx: &App) -> Option<ui::Droplet> {
+        cx.try_global::<Self>().and_then(|drop| drop.0.clone())
+    }
+}
+
 /// Lights `button`, the face of `item` in `slot`, when its page or panel is on show: a row down
 /// the sidebar takes the accent and a button along a bar the selected look. Its tiles light the
 /// same, so the bars do not change as they ease out of arranging.
@@ -1285,7 +1302,9 @@ fn lit(item: Item, slot: Slot, button: Button, cx: &App) -> Button {
     let Some(on) = tool.on(cx) else {
         return button;
     };
+    let droplet = SidebarDrop::get(cx).filter(|_| slot.stacks());
     let button = match (slot.stacks(), tool.selects()) {
+        (true, _) if droplet.is_some() => button.rounded_full().resting_on(droplet.as_ref(), on),
         (true, _) => button.lit(on, theme.sidebar_accent),
         (false, true) => button.selected(on),
         (false, false) => button,

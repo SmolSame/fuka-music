@@ -5,6 +5,7 @@ pub(crate) mod jam;
 pub(crate) mod members;
 mod notice;
 mod output_picker;
+pub(crate) mod pane;
 pub(crate) mod panels;
 mod player_bar;
 mod session;
@@ -28,6 +29,7 @@ pub(crate) use jam::{JamCode, JamInvite, JamJoin};
 pub(crate) use members::Members;
 pub(crate) use notice::AppNotice;
 pub(crate) use output_picker::OutputPicker;
+pub(crate) use pane::{Floating, capsule, floats};
 pub(crate) use player_bar::{BarParts, COVER_GAP, Held, PlayerBar, Volume};
 pub(crate) use session::{SessionCode, SessionJoin};
 pub(crate) use sessions_button::SessionsButton;
@@ -381,6 +383,10 @@ impl Chrome {
         bottom: bool,
         cx: &App,
     ) -> (Corners<Pixels>, Edges<Pixels>) {
+        // between floating panes the page lies on the one ground and has no edge of its own
+        if floats(cx) {
+            return (Corners::default(), Edges::default());
+        }
         let radius = cx.theme().radius.min(Rounding::Rounded.radius()) * 1.5;
         let round = |beside: f32| radius * beside.clamp(0., 1.);
         let edge = |beside: f32| match beside > 0. {

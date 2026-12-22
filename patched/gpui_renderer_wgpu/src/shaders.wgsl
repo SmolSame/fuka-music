@@ -1650,8 +1650,11 @@ fn fs_backdrop(input: BackdropVarying) -> @location(0) vec4<f32> {
 }
 
 // Liquid glass: `saturation` carries, in whole tens over the saturation itself, how wide the bent
-// edge of the pane is, counted in the blur's standard deviations. Fuka's `ui::glass` packs it.
+// edge of the pane is, counted in quarters of the blur's standard deviation. A hundred more of them
+// say that the edge splits light into colours. Fuka's `ui::glass` packs it.
 const BEND_UNIT: f32 = 10.0;
+const BEND_STEPS: f32 = 4.0;
+const BEND_RAINBOW: f32 = 100.0;
 // How far the edge throws what it shows, over the width of the bend. Past 1 it folds the picture
 // back on itself, as the rim of a drop of water does.
 const BEND_THROW: f32 = 1.7;
@@ -1665,7 +1668,10 @@ fn backdrop_saturation(backdrop: Backdrop) -> f32 {
 // The blurred copy at `position`, or near an edge that bends what is behind the pane, the part of
 // it the edge throws there. It reads towards the middle of the pane, where the blur is always drawn.
 fn sample_backdrop(backdrop: Backdrop, position: vec2<f32>) -> vec4<f32> {
-    let wanted = floor(backdrop.saturation / BEND_UNIT) * backdrop.blur;
+    let packed = floor(backdrop.saturation / BEND_UNIT);
+    let rainbow = step(BEND_RAINBOW, packed);
+    let split = rainbow * BEND_SPLIT;
+    let wanted = (packed - rainbow * BEND_RAINBOW) / BEND_STEPS * backdrop.blur;
     let side = min(backdrop.bounds.size.x, backdrop.bounds.size.y);
     let width = min(wanted, side * 0.5 / BEND_THROW);
     let distance = quad_sdf(position, backdrop.bounds, backdrop.corner_radii, backdrop.corner_smoothing);
@@ -1684,9 +1690,9 @@ fn sample_backdrop(backdrop: Backdrop, position: vec2<f32>) -> vec4<f32> {
     // the pane falls off as a quarter circle, flat where the bend begins and upright at the edge
     let fall = clamp(1.0 + distance / width, 0.0, 1.0);
     let thrown = outward * (1.0 - sqrt(1.0 - fall * fall)) * width * BEND_THROW;
-    let red = textureSampleLevel(t_sprite, s_sprite, (position - thrown * (1.0 - BEND_SPLIT)) / globals.viewport_size, 0.0);
+    let red = textureSampleLevel(t_sprite, s_sprite, (position - thrown * (1.0 - split)) / globals.viewport_size, 0.0);
     let green = textureSampleLevel(t_sprite, s_sprite, (position - thrown) / globals.viewport_size, 0.0);
-    let blue = textureSampleLevel(t_sprite, s_sprite, (position - thrown * (1.0 + BEND_SPLIT)) / globals.viewport_size, 0.0);
+    let blue = textureSampleLevel(t_sprite, s_sprite, (position - thrown * (1.0 + split)) / globals.viewport_size, 0.0);
     return vec4<f32>(red.r, green.g, blue.b, green.a);
 }
 

@@ -1,5 +1,7 @@
 use crate::fin_sea::FinSea;
+use crate::liquid::liquid;
 use crate::metrics::Text;
+use crate::swell::{Swell, knob};
 use crate::theme::ActiveTheme as _;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -279,7 +281,7 @@ impl Styled for Scrubber {
 }
 
 impl RenderOnce for Scrubber {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let pad = cx.theme().metrics.pad;
         let pin = thumb(pad);
         let reach = hit(pad);
@@ -314,7 +316,16 @@ impl RenderOnce for Scrubber {
         } = self;
         let line = track(pad) * thickness;
         let dot = pin * thumb_scale;
-        let knob = move |node: Div| node.size(dot).rounded_full().bg(thumb);
+        // the knob of liquid glass clears and swells while it is held
+        let swell = (enabled && wave.is_none() && liquid(cx))
+            .then(|| Swell::of(&ElementId::Name(id.clone()), window, cx));
+        let glass = swell
+            .as_ref()
+            .map(|swell| knob(dot, thumb, swell.level, cx).into_any_element());
+        let knob = move |node: Div| match glass {
+            Some(glass) => node.size(dot).child(glass),
+            None => node.size(dot).rounded_full().bg(thumb),
+        };
         let overrides = std::mem::take(base.style());
 
         let state = Rc::new(ScrubberState {
@@ -620,6 +631,9 @@ impl RenderOnce for Scrubber {
                     .on_mouse_up_out(MouseButton::Left, released)
             })
             .child(bar);
+        if let Some(swell) = swell {
+            scrubber = swell.held_by(scrubber);
+        }
         scrubber.style().refine(&overrides);
         scrubber
     }
