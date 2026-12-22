@@ -927,7 +927,48 @@ fn rank_kept(
     all.extend(stations_of(stations, &query, &mut folded));
     order(&mut all);
 
-    all.into_iter().map(|scored| scored.hit).collect()
+    let mut hits: Vec<Hit> = all.into_iter().map(|scored| scored.hit).collect();
+    crown(&mut hits, &query);
+    hits
+}
+
+/// The least songs of an artist's own among the hits for a name to be taken as theirs, and the
+/// least share of all the songs found, as one in so many.
+const CROWNING_SONGS: usize = 2;
+const CROWNING_SHARE: usize = 4;
+
+/// Brings the artist `query` names in full to the front, where a song or an album of that name by
+/// someone else would lead. Plenty of songs share their title with an artist nobody asked for, so
+/// a good part of the songs found have to be the artist's own.
+fn crown(hits: &mut [Hit], query: &Query) {
+    let whole = |name: &str| Query::new(name).whole == query.whole;
+    let theirs = |artists: &str| {
+        let artists = artists.to_lowercase();
+        artists
+            .split([',', '&'])
+            .any(|artist| artist.trim() == query.whole)
+    };
+    match hits.first() {
+        Some(Hit::Song(song)) if whole(&song.name) && !theirs(&song.artists) => {}
+        Some(Hit::Album(album)) if whole(&album.name) && !theirs(&album.artists) => {}
+        _ => return,
+    }
+    let Some(at) = hits
+        .iter()
+        .position(|hit| matches!(hit, Hit::Artist(artist) if whole(&artist.name)))
+    else {
+        return;
+    };
+    let (mut found, mut own) = (0, 0);
+    for hit in hits.iter() {
+        if let Hit::Song(song) = hit {
+            found += 1;
+            own += usize::from(theirs(&song.artists));
+        }
+    }
+    if own >= CROWNING_SONGS && own * CROWNING_SHARE >= found {
+        hits[..=at].rotate_right(1);
+    }
 }
 
 /// The hits of a search the provider ranked across every kind at once: the provider's first row
@@ -1019,6 +1060,7 @@ fn in_provider_order(
         }
     }
     hits.extend(found.filter(|hit| listed.insert(hit.key())));
+    crown(&mut hits, &Query::new(asked));
     hits
 }
 
@@ -1803,6 +1845,36 @@ mod tests {
         assert_eq!(ids.len(), 2);
         assert!(ids.contains(&"artist-one"));
         assert!(ids.contains(&"artist-two"));
+    }
+
+    #[test]
+    fn an_artist_asked_for_by_name_leads_a_song_named_after_them() {
+        let catalog = [
+            track("Daft Punk", "Pentatonix", "PTX, Vol. II"),
+            track("One More Time", "Daft Punk", "Discovery"),
+            track(
+                "Get Lucky",
+                "Daft Punk, Pharrell Williams",
+                "Random Access Memories",
+            ),
+        ];
+
+        let hits = rank(&[], &[], &catalog, "daft punk");
+        assert!(matches!(&hits[0], Hit::Artist(artist) if artist.name == "Daft Punk"));
+        assert!(titles(&hits).contains(&"Daft Punk"));
+    }
+
+    #[test]
+    fn a_song_that_shares_its_title_with_a_little_known_artist_still_leads() {
+        let catalog = [
+            track("Hello", "Adele", "25"),
+            track("Hello", "Lionel Richie", "Can't Slow Down"),
+            track("Mayday", "Hello", "Hello"),
+        ];
+
+        let hits = rank(&[], &[], &catalog, "hello");
+        assert_eq!(titles(&hits)[0], "Hello");
+        assert!(matches!(hits[0], Hit::Song(_)));
     }
 
     #[test]
