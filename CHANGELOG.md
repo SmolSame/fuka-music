@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-23
 
 ### Added
 
@@ -35,9 +35,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - On Android, the clock and the battery stay readable on a light theme when the phone is turned from one side straight to the other.
 - On Android, a keyboard and TalkBack stay in the player while it is open, instead of wandering into the page behind it.
 - A setting opened from the search in Settings took two clicks the first time.
+- The filter button on an album whose songs are all the same length no longer looks switched on.
+- When the system cannot open its folder dialog, Fuka says so instead of doing nothing.
 - On Windows, the mini player no longer loses its right edge and the round corners there.
 - On Windows, the Cedarville Cursive clock of the screensaver shows in its own handwriting.
-- On macOS, the menu bar shows ⌘, for Settings, the cover is back in the menu of Fuka's icon on macOS 26, and the setting for that icon speaks of the menu bar.
+- On macOS, the menu bar shows ⌘, for Settings, and the setting for Fuka's icon up there speaks of the menu bar instead of the system tray.
 
 ## [1.2.1] - 2026-12-18
 
@@ -3429,6 +3431,7 @@ Initial release: a native Spotify client with playback, an interactive queue, th
 search, album, playlist, artist and song pages, context menus and adaptive theming.
 
 [unreleased]: https://github.com/SmolSame/fuka-music/compare/v1.2.0...HEAD
+[1.3.0]: https://github.com/SmolSame/fuka-music/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/SmolSame/fuka-music/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/SmolSame/fuka-music/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/SmolSame/fuka-music/compare/v1.1.1...v1.1.2
