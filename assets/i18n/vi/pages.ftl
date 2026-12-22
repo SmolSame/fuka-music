@@ -149,9 +149,9 @@ genre-featured = Nổi bật
 search-best-match = Kết quả phù hợp nhất
 search-no-matches = Không có kết quả phù hợp
 search-results = Kết quả
+search-everything = Tất cả
+search-show-all = Xem tất cả: { $kind }
 search-artists = Nghệ sĩ
-search-albums-playlists = Album và danh sách phát
-search-songs-stations = Bài hát và đài radio
 search-tag = { $kind } ·
 search-saved =
     { $count ->

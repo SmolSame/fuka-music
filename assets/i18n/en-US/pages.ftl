@@ -180,9 +180,9 @@ genre-featured = Featured
 search-best-match = Best match
 search-no-matches = No matches
 search-results = Results
+search-everything = All
+search-show-all = Show all: { $kind }
 search-artists = Artists
-search-albums-playlists = Albums & playlists
-search-songs-stations = Songs & radio stations
 search-tag = { $kind } ·
 search-saved =
     { $count ->

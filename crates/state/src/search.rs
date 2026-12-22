@@ -450,6 +450,12 @@ impl Search {
         hits
     }
 
+    /// Every hit there is to show so far, the leading one included, for a page that shows one
+    /// kind alone.
+    pub fn landed(&self) -> &[Hit] {
+        self.preview_hits.as_deref().unwrap_or(&self.hits)
+    }
+
     pub fn of(&self, kind: Kind) -> impl Iterator<Item = &Hit> {
         self.hits.iter().filter(move |hit| hit.kind() == kind)
     }
