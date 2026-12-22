@@ -191,4 +191,12 @@
 
     <string name="widget_add">Put the player on the home screen</string>
     <string name="widget_detail">What plays, with its controls</string>
+
+    <string name="news">What\'s new</string>
+    <string name="news_detail">What this version brought</string>
+    <string name="news_title">What\'s new in Fuka %s</string>
+    <string name="news_done">Got it</string>
+    <string name="news_speed">0.5× to 2×, and voices keep their pitch. The button is beside the heart in the player.</string>
+    <string name="news_block">Block a song or an artist</string>
+    <string name="news_block_detail">Open the menu of a song. Radio, shuffle and playlists skip it from then on. Settings lists what is blocked.</string>
 </resources>

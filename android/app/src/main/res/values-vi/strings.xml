@@ -186,4 +186,12 @@
 
     <string name="widget_add">Thêm widget ra màn hình chính</string>
     <string name="widget_detail">Bài đang phát và các nút điều khiển</string>
+
+    <string name="news">Có gì mới</string>
+    <string name="news_detail">Những thứ mới trong bản này</string>
+    <string name="news_title">Có gì mới trong Fuka %s</string>
+    <string name="news_done">Đã hiểu</string>
+    <string name="news_speed">Từ 0,5× đến 2×, giọng hát vẫn giữ cao độ. Nút nằm cạnh trái tim trong trình phát.</string>
+    <string name="news_block">Chặn bài hát hoặc nghệ sĩ</string>
+    <string name="news_block_detail">Mở menu của bài hát để chặn. Radio, phát ngẫu nhiên và playlist sẽ tự bỏ qua. Muốn bỏ chặn thì vào Cài đặt.</string>
 </resources>

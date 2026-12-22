@@ -235,6 +235,7 @@ fun Shell() {
             }
             menu?.let { (song, playlist) -> SongMenu(song, playlist) { menu = null } }
             ImportResult(actions)
+            WhatsNewOnce()
         }
     }
 }

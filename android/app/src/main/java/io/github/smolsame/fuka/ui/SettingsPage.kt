@@ -186,6 +186,9 @@ fun SettingsPage(padding: PaddingValues) {
             }
         }
         UpdateCard()
+        var news by remember { mutableStateOf(false) }
+        Line(stringResource(R.string.news), stringResource(R.string.news_detail)) { news = true }
+        if (news) WhatsNew { news = false }
         Line(stringResource(R.string.source), "github.com/SmolSame/fuka-music") {
             openPage(context, "https://github.com/SmolSame/fuka-music")
         }
