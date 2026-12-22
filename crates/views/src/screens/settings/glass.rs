@@ -2,6 +2,8 @@
 //! around the page is made of the same glass, so it changes along.
 
 use gpui::accesskit::{Role, Toggled};
+use std::cell::Cell;
+
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Context, Hsla, Pixels, SharedString, Window, div, px};
 use i18n::t;
@@ -91,6 +93,8 @@ pub(super) struct Dials {
     rim: ScrubberState,
     wash: ScrubberState,
     hue: ScrubberState,
+    /// The hue of the listener's own last, so it is still there after another colour was tried.
+    own: Cell<f32>,
 }
 
 impl Default for Dials {
@@ -102,6 +106,7 @@ impl Default for Dials {
             rim: ScrubberState::new("glass-rim"),
             wash: ScrubberState::new("glass-wash"),
             hue: ScrubberState::new("glass-hue"),
+            own: Cell::new(0.45),
         }
     }
 }
@@ -350,7 +355,10 @@ impl SettingsView {
             }
             _ => None,
         };
-        let hue = own.unwrap_or(0.45);
+        if let Some(own) = own {
+            self.glass.own.set(own);
+        }
+        let hue = self.glass.own.get();
         let cover = CoverHue::shared(cx)
             .read(cx)
             .palette()

@@ -2094,11 +2094,14 @@ impl Render for Root {
                     .when(paged, |this| {
                         this.child(rounded(div().absolute().inset_0().bg(theme.background)))
                     })
-                    .when(staged, |this| {
-                        this.child(rounded(crate::chrome::pane::ground(
-                            self.backstage.clone().into_any_element(),
-                        )))
-                    })
+            })
+            // the page's picture lies over either of them
+            .when(staged, |this| {
+                let ground = crate::chrome::pane::ground(self.backstage.clone().into_any_element());
+                this.child(match radius {
+                    Some(radius) => ground.rounded(radius),
+                    None => ground,
+                })
             })
             // The ambient background sits behind everything, title bar included.
             .when(ambient && !opening && !hushed, |this| {

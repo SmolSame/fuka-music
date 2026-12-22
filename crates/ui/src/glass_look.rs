@@ -95,6 +95,12 @@ impl GlassLook {
         0.08 + 0.86 * (1. - self.clear)
     }
 
+    /// The same for chrome over something that covers the whole window, whose colours are the point
+    /// of the glass, so the clearest keeps next to nothing of its own.
+    pub(crate) fn floating_fill(&self) -> f32 {
+        0.02 + 0.92 * (1. - self.clear).powf(1.3)
+    }
+
     pub(crate) fn popover_fill(&self) -> f32 {
         0.24 + 0.74 * (1. - self.clear)
     }
@@ -164,6 +170,7 @@ mod tests {
     fn a_clearer_glass_keeps_less_of_its_colour() {
         for fill in [
             GlassLook::bar_fill,
+            GlassLook::floating_fill,
             GlassLook::popover_fill,
             GlassLook::panel_fill,
         ] {

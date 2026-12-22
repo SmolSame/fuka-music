@@ -41,6 +41,8 @@ const FILM_LOUD: f32 = 0.7;
 const MAX_ACCENT_SATURATION: f32 = 0.85;
 /// The contrast secondary text keeps against every fill it sits on, the WCAG minimum for text.
 const READABLE: f32 = 4.5;
+/// How far secondary text on liquid glass is taken towards the main text.
+const GLASS_LIFT: f32 = 0.3;
 /// How far `readable_muted` moves secondary text's lightness per try.
 const LIFT_STEP: f32 = 0.005;
 /// Art lighter than this wears a dark control and art darker than it a light
@@ -928,6 +930,10 @@ impl Theme {
         theme.transparent = look.transparent;
         theme.blur = look.blur;
         theme.liquid = look.liquid;
+        if look.liquid {
+            // secondary text stands on glass, over whatever colours come through it
+            theme.muted_foreground = mix(theme.muted_foreground, theme.foreground, GLASS_LIFT);
+        }
         theme.glass = look.glass;
         theme.blur_window = look.blur_window;
         theme.tint = look.tint;

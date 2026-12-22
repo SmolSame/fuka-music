@@ -28,15 +28,20 @@ const MELT: f32 = 0.42;
 const DIM: f32 = 0.12;
 /// How dark the parts of a picture may be behind dark words, how light behind light ones, and how
 /// far its darkest and lightest parts are taken to be from its mean.
-const UNDER_DARK_WORDS: f32 = 0.64;
-const UNDER_LIGHT_WORDS: f32 = 0.36;
-const SPREAD: f32 = 0.34;
+const UNDER_DARK_WORDS: f32 = 0.7;
+const UNDER_LIGHT_WORDS: f32 = 0.3;
+const SPREAD: f32 = 0.3;
 /// The most ground that lies between the panes and the picture.
 const THICKEST: f32 = 0.86;
 /// How far past a pane that ground fades out, and the least it covers at the window's edges, where
 /// the title bar's buttons float.
 const EASE: Pixels = px(120.);
 const CORNER: Pixels = px(120.);
+/// How far above the hero the ground its words need starts to come in, as a share of what lies
+/// above it.
+const LEAD: f32 = 0.4;
+/// How little may be left of the picture for the small panes over it to go without that ground.
+const SPENT: f32 = 0.25;
 
 /// What a page lays behind itself.
 #[derive(Clone, PartialEq)]
@@ -67,6 +72,13 @@ struct Set {
     height: Pixels,
     hero: Pixels,
     scrolled: Pixels,
+}
+
+impl Set {
+    /// How much of the picture the page has not scrolled away yet.
+    fn left(&self) -> f32 {
+        1. - self.scrolled / (self.height * GONE)
+    }
 }
 
 /// The one backstage of the window.
@@ -117,6 +129,7 @@ impl Backstage {
             if stage.set != set {
                 stage.sample(set.as_ref().map(|set| &set.scene), cx);
                 stage.set = set;
+                stage.tell(cx);
                 cx.notify();
             }
         });
@@ -134,9 +147,36 @@ impl Backstage {
         Self::shared(cx).update(cx, |stage, cx| {
             if stage.set.as_ref() != Some(&set) {
                 stage.set = Some(set);
+                stage.tell(cx);
                 cx.notify();
             }
         });
+    }
+
+    /// How much of the ground has to lie over the picture on show. Until the picture is known the
+    /// panes are ready for one the words would drown in.
+    fn thick(&self, cx: &App) -> f32 {
+        let ground = cx.theme().ground().l;
+        let feared = match ground < 0.5 {
+            true => 1.,
+            false => 0.,
+        };
+        veil(ground, self.lightness.unwrap_or(feared))
+    }
+
+    /// Tells the small panes that float over the picture, menus and the title bar's buttons, how
+    /// thick they have to be there.
+    fn tell(&self, cx: &mut App) {
+        let shown = self
+            .set
+            .as_ref()
+            .filter(|set| set.scene.url().is_some())
+            .is_some_and(|set| set.left() > SPENT);
+        let fill = match shown {
+            true => self.thick(cx),
+            false => 0.,
+        };
+        ui::set_needed(fill, cx);
     }
 
     /// Finds out how light the picture of `scene` is, unless it is the one on show.
@@ -152,6 +192,7 @@ impl Backstage {
                 let lightness = palette.await.lightness;
                 this.update(cx, |this, cx| {
                     this.lightness = Some(lightness);
+                    this.tell(cx);
                     cx.notify();
                 })
                 .ok();
@@ -173,6 +214,7 @@ impl Backstage {
     pub(crate) fn clear(cx: &mut App) {
         Self::shared(cx).update(cx, |stage, cx| {
             if stage.set.take().is_some() {
+                stage.tell(cx);
                 cx.notify();
             }
         });
@@ -219,15 +261,16 @@ impl Render for Backstage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = *cx.theme();
         let base = div().w_full();
-        let Some(Set {
+        let Some(set) = self.set.clone() else {
+            return base;
+        };
+        let left = set.left();
+        let Set {
             scene,
             height,
             hero,
             scrolled,
-        }) = self.set.clone()
-        else {
-            return base;
-        };
+        } = set;
         if let Scene::Soft(cover, veil) = &scene {
             let size = window.viewport_size();
             return base
@@ -249,20 +292,12 @@ impl Render for Backstage {
         }
         let above = theme.metrics.title_bar;
         let (tall, hero) = (height + above, hero + above);
-        let left = 1. - scrolled / (height * GONE);
         if left <= 0. {
             return base;
         }
         let width = window.viewport_size().width;
         let ground = theme.ground();
-        // until the picture is known the panes are ready for one the words would drown in
-        let thick = veil(
-            ground.l,
-            self.lightness.unwrap_or(match ground.l < 0.5 {
-                true => 1.,
-                false => 0.,
-            }),
-        );
+        let thick = self.thick(cx);
         let (left_pane, right_pane) = self.panes;
         let art = |url: String, high: Pixels, lifted: f32| {
             Artwork::new(Some(url))
@@ -303,8 +338,14 @@ impl Render for Backstage {
                     .bg(ground.opacity(DIM)),
             )
             .when(thick > 0., |this| {
-                this.child(flank(ground, thick, left_pane, true))
-                    .child(flank(ground, thick, right_pane, false))
+                let start = f32::from(hero * (1. - LEAD)) / f32::from(tall);
+                this.child(div().absolute().inset_0().bg(linear_gradient(
+                    180.,
+                    linear_color_stop(ground.opacity(0.), start),
+                    linear_color_stop(ground.opacity(thick), f32::from(hero) / f32::from(tall)),
+                )))
+                .child(flank(ground, thick, left_pane, true))
+                .child(flank(ground, thick, right_pane, false))
             })
     }
 }

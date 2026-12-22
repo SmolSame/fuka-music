@@ -937,21 +937,22 @@ fn rank_kept(
 const CROWNING_SONGS: usize = 2;
 const CROWNING_SHARE: usize = 4;
 
-/// Brings the artist `query` names in full to the front, where a song or an album of that name by
-/// someone else would lead. Plenty of songs share their title with an artist nobody asked for, so
-/// a good part of the songs found have to be the artist's own.
+/// Brings the artist `query` names in full to the front, however its accents are typed, where
+/// something else would lead. Plenty of songs share their title with an artist nobody asked for,
+/// so a good part of the songs found have to be the artist's own. A song or an album an artist
+/// named after themselves keeps its place.
 fn crown(hits: &mut [Hit], query: &Query) {
-    let whole = |name: &str| Query::new(name).whole == query.whole;
-    let theirs = |artists: &str| {
-        let artists = artists.to_lowercase();
-        artists
-            .split([',', '&'])
-            .any(|artist| artist.trim() == query.whole)
-    };
+    let asked = logic::matching::fold(&query.whole);
+    if asked.is_empty() {
+        return;
+    }
+    let whole = |name: &str| logic::matching::fold(name) == asked;
+    let theirs = |artists: &str| whole(artists) || artists.split([',', '&']).any(whole);
     match hits.first() {
-        Some(Hit::Song(song)) if whole(&song.name) && !theirs(&song.artists) => {}
-        Some(Hit::Album(album)) if whole(&album.name) && !theirs(&album.artists) => {}
-        _ => return,
+        Some(Hit::Artist(artist)) if whole(&artist.name) => return,
+        Some(Hit::Song(song)) if whole(&song.name) && theirs(&song.artists) => return,
+        Some(Hit::Album(album)) if whole(&album.name) && theirs(&album.artists) => return,
+        _ => {}
     }
     let Some(at) = hits
         .iter()
@@ -1862,6 +1863,27 @@ mod tests {
         let hits = rank(&[], &[], &catalog, "daft punk");
         assert!(matches!(&hits[0], Hit::Artist(artist) if artist.name == "Daft Punk"));
         assert!(titles(&hits).contains(&"Daft Punk"));
+    }
+
+    #[test]
+    fn an_artist_leads_however_the_accents_are_typed() {
+        let catalog = [
+            track("Son Tung MTP", "Somebody", "Covers"),
+            track("Lạc Trôi", "Sơn Tùng M-TP", "m-tp M-TP"),
+            track("Chạy Ngay Đi", "Sơn Tùng M-TP", "Chạy Ngay Đi"),
+        ];
+
+        for asked in ["son tung mtp", "Sơn Tùng M-TP", "son tung m-tp"] {
+            let mut hits = rank(&[], &[], &catalog, "Sơn Tùng M-TP");
+            let at = hits
+                .iter()
+                .position(|hit| matches!(hit, Hit::Artist(_)))
+                .expect("the artist is among the hits");
+            hits[..=at].rotate_left(1);
+            super::crown(&mut hits, &Query::new(asked));
+
+            assert!(matches!(&hits[0], Hit::Artist(artist) if artist.name == "Sơn Tùng M-TP"));
+        }
     }
 
     #[test]

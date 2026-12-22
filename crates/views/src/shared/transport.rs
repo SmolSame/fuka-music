@@ -70,7 +70,8 @@ impl RenderOnce for LikeButton {
         Button::new("toggle-liked-track")
             .ghost()
             .backgroundless()
-            .when(!self.paned, Button::small)
+            // a pane of glass needs the room a bare heart does without
+            .when(!(self.paned && ui::liquid(cx)), Button::small)
             .icon(match saved {
                 true => "icons/heart-filled.svg",
                 false => "icons/heart.svg",

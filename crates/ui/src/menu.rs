@@ -64,6 +64,15 @@ struct Escape(Rc<RefCell<Option<Close>>>);
 
 impl Global for Escape {}
 
+/// Where a menu came to stand and what it hangs from, for one showing of it.
+#[derive(Default)]
+struct Place {
+    turn: Option<u64>,
+    /// Where the pointer was as it opened, for a menu with no button of its own.
+    hung: Pixels,
+    middle: Option<Pixels>,
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Trigger(Rc<Cell<Option<Bounds<Pixels>>>>);
 
@@ -639,6 +648,8 @@ pub struct Menu {
     above: bool,
     /// How far from its trigger the panel opens when it stands beside it rather than under it.
     beside: Option<Pixels>,
+    /// Whether the panel, a submenu's, stands on the left of the row it opened from.
+    leftward: bool,
     shown: Option<Shown>,
 }
 
@@ -662,6 +673,7 @@ impl Menu {
             pressed: None,
             above: false,
             beside: None,
+            leftward: false,
             shown: None,
         }
     }
@@ -849,6 +861,7 @@ impl RenderOnce for Menu {
             pressed,
             above,
             beside,
+            leftward,
             shown,
         } = self;
         let header = header.map(|header| header(pressed.clone()));
@@ -1149,6 +1162,7 @@ impl RenderOnce for Menu {
                         false => this,
                         true => this.child({
                             let flip_left = submenu.state.flipped(viewport_width);
+                            submenu.menu.leftward = flip_left;
                             let panel = div()
                                 .absolute()
                                 .top(SUBMENU_TOP)
@@ -1331,14 +1345,25 @@ impl RenderOnce for Menu {
             true => (theme.radius * GLASS_ROUNDING).min(GLASS_ROUNDEST),
             false => theme.radius,
         };
+        let turn = pressed
+            .filter(|press| press.button == MouseButton::Right)
+            .map_or(0, |MenuPress { at, .. }| {
+                u64::from(f32::from(at.x).to_bits()) << 32 | u64::from(f32::from(at.y).to_bits())
+            });
+        let place = window
+            .use_keyed_state("menu-place", cx, |_, _| Rc::<RefCell<Place>>::default())
+            .read(cx)
+            .clone();
         let panel_looks = div()
             .on_children_prepainted({
                 let guard = hover_guard.clone();
+                let place = place.clone();
                 move |bounds, _, _| {
                     let Some(bounds) = bounds.into_iter().reduce(|one, other| one.union(&other))
                     else {
                         return;
                     };
+                    place.borrow_mut().middle = Some(bounds.center().y);
                     if let Some(guard) = guard.as_ref() {
                         guard.measure_panel(bounds);
                     }
@@ -1389,18 +1414,33 @@ impl RenderOnce for Menu {
             arm(dismiss, cx);
         }
 
-        // liquid glass springs out of the corner it hangs from. A panel that opened low in the window
-        // was turned over to stand above, so there it grows from its foot.
+        // Liquid glass springs out of the corner it hangs from. A panel with no room below what
+        // opened it stands above that, so there it grows from its foot. Where it stands is known
+        // from its first frame on, in which it is still too small and faint to see.
         let low = {
-            let from = trigger
-                .as_ref()
-                .and_then(|trigger| trigger.bounds())
-                .map_or_else(|| window.mouse_position().y, |bounds| bounds.top());
-            from > window.viewport_size().height * TURNED_BELOW
+            let (hung, stood) = {
+                let mut place = place.borrow_mut();
+                let hung = trigger
+                    .as_ref()
+                    .and_then(|trigger| trigger.bounds())
+                    .map(|bounds| bounds.top());
+                if place.turn != Some(turn) {
+                    *place = Place {
+                        turn: Some(turn),
+                        hung: window.mouse_position().y,
+                        middle: None,
+                    };
+                }
+                (hung.unwrap_or(place.hung), place.middle)
+            };
+            match stood {
+                Some(middle) => middle < hung,
+                None => hung > window.viewport_size().height * TURNED_BELOW,
+            }
         };
         let root = liquid(cx).then(|| {
             point(
-                f32::from(u8::from(right)),
+                f32::from(u8::from(right || leftward)),
                 f32::from(u8::from(low && beside.is_none())),
             )
         });
@@ -1417,11 +1457,6 @@ impl RenderOnce for Menu {
         // A context menu opened somewhere else is another showing of the same element, so the
         // one before it still fades out where it stood. A menu held open from its trigger stays
         // the same showing once the button comes up, so it does not rise a second time.
-        let turn = pressed
-            .filter(|press| press.button == MouseButton::Right)
-            .map_or(0, |MenuPress { at, .. }| {
-                u64::from(f32::from(at.x).to_bits()) << 32 | u64::from(f32::from(at.y).to_bits())
-            });
         let frosted = Linger::new(
             "menu-linger",
             div()

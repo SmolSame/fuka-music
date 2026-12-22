@@ -7,6 +7,8 @@ use ui::{ActiveTheme as _, Button};
 const CHIP_FILL: f32 = 0.12;
 const CHIP_HOVER: f32 = 0.2;
 const CHIP_EDGE: f32 = 0.55;
+/// The fill of a chip that is on while it is a pane of liquid glass.
+const CHIP_GLASS: f32 = 0.45;
 
 /// The looks a button takes as a row of settings or of a list drawn like them, or as a chip
 /// at the end of such a row.
@@ -47,6 +49,11 @@ impl RowButton for Button {
             .when_some(name, |chip, name| chip.name(name))
             .toggled(on)
             .map(|chip| match on {
+                // on glass the edge is light, so the colour has to say it alone
+                true if ui::liquid(cx) => chip.fill(
+                    theme.primary.opacity(CHIP_GLASS),
+                    theme.primary.opacity(CHIP_GLASS),
+                ),
                 true => chip
                     .fill(
                         theme.primary.opacity(CHIP_FILL),

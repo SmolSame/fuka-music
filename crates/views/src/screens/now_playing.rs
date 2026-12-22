@@ -272,6 +272,7 @@ impl Render for NowPlayingView {
             .min_h_0()
             .min_w_0();
         let Some(track) = track else {
+            Backstage::clear(cx);
             return page
                 .flex()
                 .flex_col()

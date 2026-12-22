@@ -1,5 +1,5 @@
 use gpui::prelude::*;
-use gpui::{App, BoxShadow, ElementId, Hsla, Pixels, Point, black, div, point, px, white};
+use gpui::{App, BoxShadow, ElementId, Global, Hsla, Pixels, Point, black, div, point, px, white};
 
 use crate::glass_look::{BENDS, GlassLook};
 use crate::liquid::{Liquid, LiquidGlow, liquid};
@@ -47,6 +47,26 @@ fn bent(saturation: f32, blur: Pixels, look: &GlassLook) -> f32 {
         }
         false => saturation,
     }
+}
+
+/// How much of its own colour a small pane needs for the words on it to read over the picture that
+/// lies behind the page, from 0 where none does or the picture is as dark or as light as the theme.
+struct Needed(f32);
+
+impl Global for Needed {}
+
+/// Says how much colour a pane needs over the picture behind the page. See [`Glass::capsule_surface`].
+pub fn set_needed(fill: f32, cx: &mut App) {
+    if (needed(cx) - fill).abs() < 0.01 {
+        return;
+    }
+    cx.set_global(Needed(fill));
+    // the panes are all over the window and none of them watches the page
+    cx.defer(App::refresh_windows);
+}
+
+fn needed(cx: &App) -> f32 {
+    cx.try_global::<Needed>().map_or(0., |needed| needed.0)
 }
 
 /// How much white a small pane of glass is made of where it stands on another one.
@@ -107,7 +127,7 @@ pub fn popover_fill(cx: &App) -> Hsla {
         true if liquid(cx) => theme
             .glass
             .tinted(theme.popover, LiquidGlow::get(cx), true)
-            .opacity(theme.glass.popover_fill()),
+            .opacity(theme.glass.popover_fill().max(needed(cx))),
         true => theme.popover.opacity(POPOVER_FILL),
         false => theme.popover,
     }
@@ -120,7 +140,7 @@ pub(crate) fn panel_fill(cx: &App) -> Hsla {
         true => theme
             .glass
             .tinted(theme.popover, LiquidGlow::get(cx), true)
-            .opacity(theme.glass.panel_fill()),
+            .opacity(theme.glass.panel_fill().max(needed(cx))),
         false => theme.popover,
     }
 }
@@ -179,6 +199,16 @@ pub trait Glass: Styled + Sized {
     /// as much, or covers passing under the bar would glow twice as hard. The caller asks
     /// `blurring` first, since without the blur the text would sit on the bare page.
     fn bar_surface(self, cx: &App) -> Self {
+        self.bar_surface_of(0., cx)
+    }
+
+    /// The same for a small pane over the picture behind the page, as thick as its words need.
+    fn capsule_surface(self, cx: &App) -> Self {
+        self.bar_surface_of(needed(cx), cx)
+    }
+
+    /// Those two, with at least `least` of the pane's own colour while it is liquid glass.
+    fn bar_surface_of(self, least: f32, cx: &App) -> Self {
         let theme = cx.theme();
         let look = theme.glass;
         let (blur, solid, film) = match liquid(cx) {
@@ -194,6 +224,8 @@ pub trait Glass: Styled + Sized {
             false => BAR_SATURATION,
         };
         let (tint, fill, saturation) = match Backed::get(cx) {
+            // liquid glass says itself how clear it is, whatever the window lets through
+            true if liquid(cx) => (film, look.floating_fill().max(least), lively),
             true => {
                 let fill = solid * theme.opacity;
                 let kept = (1. - solid) / (1. - fill);

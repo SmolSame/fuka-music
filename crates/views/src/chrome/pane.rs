@@ -54,7 +54,7 @@ pub(crate) fn capsule(row: Div, cx: &App) -> Div {
             let round = cx.theme().metrics.control_bar;
             row.relative()
                 .rounded(round)
-                .bar_surface(cx)
+                .capsule_surface(cx)
                 .edge_lit(round, cx)
         }
         false => row,
