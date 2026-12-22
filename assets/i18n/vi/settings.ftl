@@ -240,6 +240,7 @@ settings-window-controls-detail = Hiện các nút thu nhỏ, phóng to và đó
 settings-close-to-tray = Tiếp tục chạy trong nền
 settings-close-to-tray-detail = Đóng cửa sổ mà nhạc vẫn phát, Fuka nằm ở góc cạnh đồng hồ. Tắt đi nếu muốn đóng cửa sổ là thoát hẳn
 settings-tray-icon = Hiện trong khay hệ thống
+settings-menu-bar-icon = Hiện trên thanh menu
 settings-tray-icon-detail = Icon nhỏ cạnh đồng hồ để tạm dừng, chuyển bài hoặc mở lại Fuka cho nhanh
 settings-now-playing-on-file-open = Hiện Đang phát khi mở tệp
 settings-now-playing-on-file-open-detail = Mở bài hát từ thư mục trong máy thì hiện ngay màn hình Đang phát

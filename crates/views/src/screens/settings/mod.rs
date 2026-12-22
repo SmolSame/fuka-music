@@ -1131,7 +1131,10 @@ impl SettingsView {
                 t!("settings-close-to-tray"),
                 t!("settings-close-to-tray-detail"),
             ),
-            Slot::TrayIcon => (t!("settings-tray-icon"), t!("settings-tray-icon-detail")),
+            Slot::TrayIcon => (
+                i18n::lookup(general::TRAY_ICON, None),
+                t!("settings-tray-icon-detail"),
+            ),
             Slot::NowPlayingOnFileOpen => (
                 t!("settings-now-playing-on-file-open"),
                 t!("settings-now-playing-on-file-open-detail"),

@@ -6,9 +6,15 @@ use state::{Preset, Source};
 use ui::{ActiveTheme as _, Label, MenuItem, OptionCard, Picker, Switch, Text, Theme};
 
 use super::Row;
-use super::rows::{Announced as _, grid, told};
+use super::rows::{Announced as _, grid, told, told_by};
 use super::{Group, LANGUAGES, SettingsView, Slot};
 use crate::shared::popups::matches_query;
+
+/// Where the icon by the clock goes, in the words of this platform.
+pub(super) const TRAY_ICON: &str = match cfg!(target_os = "macos") {
+    true => "settings-menu-bar-icon",
+    false => "settings-tray-icon",
+};
 
 const STARTUP: &str = "startup";
 const PROVIDER: &str = "provider";
@@ -296,7 +302,7 @@ impl SettingsView {
         let on = self.settings.read(cx).tray_icon();
 
         Row::switch(
-            told("settings-tray-icon"),
+            told_by(TRAY_ICON, "settings-tray-icon-detail"),
             Switch::new("tray-icon", on).on_click(cx.listener(move |this, _, _, cx| {
                 this.settings
                     .update(cx, |settings, cx| settings.set_tray_icon(!on, cx));

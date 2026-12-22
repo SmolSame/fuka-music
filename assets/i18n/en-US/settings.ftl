@@ -241,6 +241,7 @@ settings-window-controls-detail = Shows the minimise, maximise and close buttons
 settings-close-to-tray = Keep running in the background
 settings-close-to-tray-detail = Closing the window keeps the music playing, and Fuka stays by the clock. Turn this off to have closing the window quit Fuka
 settings-tray-icon = Show in the system tray
+settings-menu-bar-icon = Show in the menu bar
 settings-tray-icon-detail = A small icon by the clock to pause, skip or bring Fuka back without opening it first
 settings-now-playing-on-file-open = Show Now playing when a file is opened
 settings-now-playing-on-file-open-detail = Opening a song from a folder on your computer shows it full size straight away
