@@ -4,13 +4,15 @@ Fuka is based on Sonora, and this policy is adapted from its own.
 
 Fuka does not require a Fuka account. It does not collect or store users' music libraries, listening history, streaming credentials or personal profiles on any server of its own.
 
-Fuka does reach the network on its own in two cases: update checks and lyrics lookups. Everything else on this page happens only after the user does something that needs it, such as signing in to a service, turning a feature on, opening a shared link or opening the About page. This page lists every place Fuka sends data and what it sends.
+Fuka does reach the network on its own in three cases: update checks, lyrics lookups and, once the user has chosen to follow a Spotify playlist, a daily look at that playlist. Everything else on this page happens only after the user does something that needs it, such as signing in to a service, turning a feature on, opening a shared link or opening the About page. This page lists every place Fuka sends data and what it sends.
 
 ## Update checks
 
 Fuka asks GitHub (api.github.com) for the latest release when it starts and every six hours while it runs. With automatic updates on, it downloads the new release and its checksums from github.com. GitHub receives the request like it would from a web browser, along with the Fuka version.
 
 Update checks are on by default on Windows and for copies that update themselves, such as the AppImage and the macOS app. They are off for copies installed through a package manager. They can be turned off with "Check for updates" in the settings. Switching the update channel checks once even when checks are off.
+
+The Android app asks GitHub at most once a day, and downloads a new version only when the user asks for it.
 
 ## Lyrics
 
@@ -73,6 +75,14 @@ Local files are never shared with a session. Covers from Subsonic, Jellyfin and 
 ## Shared links
 
 Opening a spotify.link or Deezer short link (link.deezer.com, deezer.page.link or dzr.page.link), or a YouTube channel link written with an @ handle, makes Fuka fetch that link from its host to find out where it points. The host receives the request like it would from a web browser.
+
+## Spotify playlists
+
+Bringing over a Spotify playlist or album by its public link makes Fuka read the list from Spotify's public pages (open.spotify.com and Spotify's own API behind them), without any account. Fuka then searches the current service for each song by title and artist, and creates the playlist in the account that is signed in there.
+
+When the user ticks the box to follow the playlist, Fuka reads its public page again once a day while it is open, and adds songs that are new to the copy. Following stops when the user takes the playlist off the list in the settings.
+
+A Spotify data export or a CSV file is read on the device and is not uploaded.
 
 ## SponsorBlock
 

@@ -30,6 +30,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The search page is laid out by kind: the best match large beside the first songs, then a row each of albums, playlists, artists and the rest, with Show all. Playlists have a tab of their own, apart from albums. The arrow keys walk all of it.
 - Search for an artist by name and the artist stands first, rather than a song someone else named after them.
 
+### Fixed
+
+- On Android, the clock and the battery stay readable on a light theme when the phone is turned from one side straight to the other.
+- On Android, a keyboard and TalkBack stay in the player while it is open, instead of wandering into the page behind it.
+
 ## [1.2.1] - 2026-12-18
 
 ### Added

@@ -20,8 +20,9 @@ Free and open source · no ads · no account needed for YouTube Music
   <img src="./.github/screenshots/now-playing.webp" alt="Now playing: a large cover, the queue beside it and a seek bar of water with a shark's fin" width="49.5%">
   <img src="./.github/screenshots/screensaver.webp" alt="The screensaver: a sea at night with the moon, a shark's fin and a handwritten clock" width="49.5%">
   <br>
-  <img src="./.github/screenshots/home.webp" alt="The home page in the light theme, with liquid glass" width="49.5%">
-  <img src="./.github/screenshots/search.webp" alt="Search results: the best match, songs, albums and artists" width="49.5%">
+  <img src="./.github/screenshots/home.webp" alt="The home page in the light theme, with liquid glass" width="32.8%">
+  <img src="./.github/screenshots/search.webp" alt="Search results: the best match, songs, albums and artists" width="32.8%">
+  <img src="./.github/screenshots/settings.webp" alt="The settings: a list of pages, and four modes from Light to Beautiful" width="32.8%">
 </div>
 
 ## Why Fuka
@@ -35,8 +36,12 @@ Free and open source · no ads · no account needed for YouTube Music
 - **Songs flow into each other.** Crossfade works at the end of a song and when you pick another.
 - **It looks like the music.** The seek bar is water with a shark's fin riding it. Turn on liquid
   glass, and the whole app floats as clear panes over the cover.
-- **It goes with you.** The Android app has the same look and crossfade, and plays downloads
-  offline.
+- **It is set up in one press.** Pick Light, Balanced or Beautiful, as in a game, or tune
+  everything yourself. Settings that work the computer harder say so.
+- **You decide what plays.** Block a song or an artist, and radio, shuffle and playlists pass over
+  them. Playback runs from 0.5× to 2× with the pitch kept, except on Spotify.
+- **It goes with you.** The Android app has the same look, liquid glass and crossfade, and plays
+  downloads offline.
 
 <div align="center">
   <img src="./.github/screenshots/android-player.webp" alt="The Android player in the colours of the cover" width="26%">
@@ -113,27 +118,27 @@ cargo build --release --locked --package sonora
 
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1910/1910 | 100% |
-| Deutsch (`de`) | 1420/1910 | 74% |
-| Español (`es`) | 1665/1910 | 87% |
-| Català (`ca`) | 1427/1910 | 75% |
-| Français (`fr`) | 1394/1910 | 73% |
-| Italiano (`it`) | 1394/1910 | 73% |
-| Bahasa Indonesia (`id`) | 1679/1910 | 88% |
-| 日本語 (`ja`) | 1394/1910 | 73% |
-| 한국어 (`ko`) | 1682/1910 | 88% |
-| Русский (`ru`) | 1468/1910 | 77% |
-| Українська (`uk`) | 1413/1910 | 74% |
-| Polski (`pl`) | 1394/1910 | 73% |
-| Čeština (`cs`) | 1494/1910 | 78% |
-| Português (Brasil) (`pt-BR`) | 1394/1910 | 73% |
-| Português (Portugal) (`pt-PT`) | 1394/1910 | 73% |
-| 简体中文 (`zh-CN`) | 1394/1910 | 73% |
-| 繁體中文 (`zh-TW`) | 1664/1910 | 87% |
-| Türkçe (`tr`) | 1643/1910 | 86% |
-| Shqip (`sq`) | 1394/1910 | 73% |
-| Tiếng Việt (`vi`) | 1910/1910 | 100% |
-| فارسی (`fa`) | 1679/1910 | 88% |
+| English (`en-US`) | 1962/1962 | 100% |
+| Deutsch (`de`) | 1418/1962 | 72% |
+| Español (`es`) | 1663/1962 | 85% |
+| Català (`ca`) | 1425/1962 | 73% |
+| Français (`fr`) | 1392/1962 | 71% |
+| Italiano (`it`) | 1392/1962 | 71% |
+| Bahasa Indonesia (`id`) | 1677/1962 | 85% |
+| 日本語 (`ja`) | 1392/1962 | 71% |
+| 한국어 (`ko`) | 1680/1962 | 86% |
+| Русский (`ru`) | 1466/1962 | 75% |
+| Українська (`uk`) | 1411/1962 | 72% |
+| Polski (`pl`) | 1392/1962 | 71% |
+| Čeština (`cs`) | 1492/1962 | 76% |
+| Português (Brasil) (`pt-BR`) | 1392/1962 | 71% |
+| Português (Portugal) (`pt-PT`) | 1392/1962 | 71% |
+| 简体中文 (`zh-CN`) | 1392/1962 | 71% |
+| 繁體中文 (`zh-TW`) | 1662/1962 | 85% |
+| Türkçe (`tr`) | 1641/1962 | 84% |
+| Shqip (`sq`) | 1392/1962 | 71% |
+| Tiếng Việt (`vi`) | 1962/1962 | 100% |
+| فارسی (`fa`) | 1677/1962 | 85% |
 
 <!-- i18n:end -->
 
