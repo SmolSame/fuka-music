@@ -350,6 +350,8 @@ pub struct Connect {
     /// Whether the network has group sessions to start and join.
     jams: bool,
     queue_jump: bool,
+    /// Whether the account's other devices show how far the song playing here is.
+    shared_place: bool,
     requests: UnboundedSender<Request>,
     events: Mutex<Option<UnboundedReceiver<Event>>>,
 }
@@ -364,6 +366,7 @@ impl Connect {
                 device,
                 jams: true,
                 queue_jump: false,
+                shared_place: false,
                 requests,
                 events: Mutex::new(Some(events)),
             },
@@ -394,6 +397,17 @@ impl Connect {
     pub fn with_queue_jump(mut self) -> Self {
         self.queue_jump = true;
         self
+    }
+
+    /// Marks a network whose other devices show how far the song playing here is. They work it out
+    /// themselves, so the song has to play at its own speed.
+    pub fn with_shared_place(mut self) -> Self {
+        self.shared_place = true;
+        self
+    }
+
+    pub fn shared_place(&self) -> bool {
+        self.shared_place
     }
 
     pub fn queue_jump(&self) -> bool {

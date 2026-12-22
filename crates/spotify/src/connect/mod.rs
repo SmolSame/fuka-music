@@ -82,7 +82,7 @@ const TRANSIENT_PUT_RETRIES: u8 = 3;
 pub fn open(session: Session) -> Connect {
     let (connection, requests, events) = Connect::new(session.device_id().to_owned());
     tokio::spawn(Worker::new(session, events).run(requests));
-    connection.with_queue_jump()
+    connection.with_queue_jump().with_shared_place()
 }
 
 struct Worker {

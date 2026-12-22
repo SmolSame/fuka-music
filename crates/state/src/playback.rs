@@ -4171,7 +4171,7 @@ impl Playback {
             .session
             .read(cx)
             .client()
-            .is_some_and(|client| client.connect().is_some())
+            .is_some_and(|client| client.connect().is_some_and(|link| link.shared_place()))
     }
 
     /// Plays everything from here on at `speed`, until it is changed again or the app closes.
