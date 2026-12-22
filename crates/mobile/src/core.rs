@@ -5,13 +5,14 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
+use logic::blocklist::Blocklist;
 use logic::queue::{Order, QueuePlacement, QueuePosition, Resume};
 use logic::station;
 use music::features::Radio;
 use music::{
     Ask, LyricsProvider, LyricsQuery, MusicApi, MusicProvider as _, PlaybackConfig, PlaybackEvent,
-    PlaybackEvents, PlaybackFactory, Player, ProviderSession, SignIn, SignInPrompt, Track, TrackId,
-    TrackKey, Tuning,
+    PlaybackEvents, PlaybackFactory, Player, ProviderSession, SignIn, SignInPrompt, Speed, Track,
+    TrackId, TrackKey, Tuning,
 };
 use serde::{Deserialize, Serialize};
 use sound::equalizer::{Curve, EqualizerWriter};
@@ -21,15 +22,17 @@ use youtube::YouTubeProvider;
 use crate::downloads::{self, Downloads};
 use crate::imports::Imports;
 use crate::model::{
-    Account, ArtistPage, Card, CardKind, CollectionPage, DownloadProgress, DownloadsPage, Hold,
-    ImportOutcome, ImportProgress, LyricsPage, Now, Phase, Profile, QueueRow, Repeat, SearchPage,
-    Settings, Shelf, Song, cards, songs,
+    Account, ArtistPage, Blocked, Card, CardKind, CollectionPage, DownloadProgress, DownloadsPage,
+    Hold, ImportOutcome, ImportProgress, LyricsPage, Now, Phase, Profile, QueueRow, Repeat,
+    SearchPage, Settings, Shelf, Song, cards, songs,
 };
 
 /// How often the engine says where it is.
 const POSITION_INTERVAL: Duration = Duration::from_millis(500);
 /// How long before a song ends the next one is lined up behind it.
 const PRELOAD_BEFORE_END: Duration = Duration::from_secs(10);
+/// How far the clock may be from what the engine says is heard.
+const STRAY: Duration = Duration::from_millis(400);
 /// How many songs may fail in a row before playback stops.
 const FAILURE_LIMIT: u32 = 3;
 /// How far into a song Previous starts it over instead of going back.
@@ -114,6 +117,9 @@ struct State {
     kept_at: Instant,
     /// Whether playback stops once this song ends.
     last: bool,
+    /// How fast songs play, for as long as the app runs.
+    speed: Speed,
+    blocked: Blocklist,
     online: bool,
     /// Whether the network counts the data that goes through it.
     metered: bool,
@@ -127,6 +133,7 @@ struct Kept {
     shuffle: bool,
     repeat: Repeat,
     queue: Option<Resume<String>>,
+    blocked: Blocklist,
 }
 
 pub struct Inner {
@@ -181,6 +188,7 @@ impl Core {
             shuffle,
             repeat,
             queue,
+            blocked,
         } = std::fs::read(&kept)
             .ok()
             .and_then(|body| serde_json::from_slice(&body).ok())
@@ -232,6 +240,8 @@ impl Core {
                 liked: HashSet::new(),
                 kept_at: Instant::now(),
                 last: false,
+                speed: Speed::NORMAL,
+                blocked,
                 online: true,
                 metered: false,
             }),
@@ -306,15 +316,32 @@ impl Core {
     /// Plays `songs` from the one at `index`. `from` names where they come from.
     pub fn play(&self, songs: Vec<Song>, index: u32, from: Option<String>) {
         let tracks: Vec<Track> = songs.into_iter().map(Track::from).collect();
+        self.inner
+            .begin(self.inner.state(), tracks, index as usize, from);
+    }
+
+    /// Plays `songs` from the top, or shuffled from any of them, starting on one that is not
+    /// blocked unless they all are.
+    pub fn open(&self, songs: Vec<Song>, shuffle: bool, from: Option<String>) {
+        let tracks: Vec<Track> = songs.into_iter().map(Track::from).collect();
         let mut state = self.inner.state();
-        state.radio = None;
-        state.failures = 0;
-        let Some(track) = state.order.start(tracks, index as usize, from) else {
+        let playable = |at: &usize| tracks[*at].playable;
+        let mut starts: Vec<usize> = (0..tracks.len())
+            .filter(playable)
+            .filter(|&at| !state.blocked.blocks(&tracks[at]))
+            .collect();
+        if starts.is_empty() {
+            starts = (0..tracks.len()).filter(playable).collect();
+        }
+        let start = match shuffle {
+            true => fastrand::choice(&starts),
+            false => starts.first(),
+        };
+        let Some(&start) = start else {
             return;
         };
-        self.inner.load(&mut state, &track, Duration::ZERO, false);
-        drop(state);
-        self.inner.changed();
+        state.order.set_shuffle(shuffle);
+        self.inner.begin(state, tracks, start, from);
     }
 
     /// Queues `songs`, right after the current one with `next` and after the others queued by hand
@@ -425,6 +452,48 @@ impl Core {
         } else {
             drop(state);
         }
+        self.inner.keep();
+    }
+
+    /// Plays songs at `percent` of their own speed, with their pitch kept, until it is changed
+    /// again or the app closes.
+    pub fn set_speed(&self, percent: u32) {
+        let mut state = self.inner.state();
+        let position = state.live_position();
+        state.speed = Speed::of(u16::try_from(percent).unwrap_or(u16::MAX));
+        let tuning = state.tuning();
+        if let Some(player) = &state.player {
+            player.retune(tuning);
+        }
+        drop(state);
+        // what is queued plays at the old speed, so the song goes on afresh from where it is heard
+        self.seek(position.as_millis() as u64);
+    }
+
+    /// The songs and artists the app never picks by itself.
+    pub fn blocked(&self) -> Blocked {
+        Blocked::from(&self.inner.state().blocked)
+    }
+
+    /// Keeps `song` out of what the app picks by itself, and moves on when it is playing.
+    pub fn block_song(&self, song: Song) {
+        let track = Track::from(song);
+        self.inner.block(|blocked| blocked.block_song(&track));
+    }
+
+    pub fn allow_song(&self, id: String) {
+        let id = TrackId::Provider(id);
+        self.inner.state().blocked.allow_song(&id);
+        self.inner.keep();
+    }
+
+    /// Keeps everything by the artist called `name` out, as [`Self::block_song`] does one song.
+    pub fn block_artist(&self, name: String) {
+        self.inner.block(|blocked| blocked.set_artist(&name, true));
+    }
+
+    pub fn allow_artist(&self, name: String) {
+        self.inner.state().blocked.set_artist(&name, false);
         self.inner.keep();
     }
 
@@ -937,7 +1006,7 @@ impl State {
     fn live_position(&self) -> Duration {
         let length = self.order.current().map(|track| track.duration);
         let position = match self.phase {
-            Phase::Playing => self.position + self.heard_at.elapsed(),
+            Phase::Playing => self.position + self.heard_at.elapsed().mul_f64(self.speed.rate()),
             Phase::Idle | Phase::Loading | Phase::Paused => self.position,
         };
         match length {
@@ -967,7 +1036,30 @@ impl State {
             has_next: self.order.has_next() || self.repeat == Repeat::All,
             has_previous: track.is_some(),
             last: self.last,
+            speed: self.speed.hundredths().into(),
             from: self.order.origin().filter(|from| !from.is_empty()).cloned(),
+        }
+    }
+
+    /// Takes what is blocked out of what comes next.
+    fn sift(&mut self) {
+        if self.blocked.is_empty() {
+            return;
+        }
+        let gone: Vec<String> = self
+            .order
+            .places()
+            .filter(|(_, track, kind, _)| self.blocked.drops(track, *kind, false))
+            .map(|(uid, ..)| uid.to_owned())
+            .collect();
+        if gone.is_empty() {
+            return;
+        }
+        self.order.remove_places(&gone);
+        if self.lined_up.take().is_some()
+            && let Some(player) = &self.player
+        {
+            player.unline();
         }
     }
 
@@ -985,6 +1077,7 @@ impl State {
                 ..Ask::default()
             },
             crossfade: Duration::from_secs(self.settings.crossfade_seconds.into()),
+            speed: self.speed,
         }
     }
 
@@ -1016,9 +1109,7 @@ impl State {
             Repeat::One => None,
             Repeat::All if self.order.ahead() == 0 => self
                 .order
-                .past()
-                .chain(self.order.current())
-                .find(|track| track.playable),
+                .first_again(|track, kind, _| self.blocked.drops(track, kind, false)),
             Repeat::Off | Repeat::All => self.order.upcoming().find(|track| track.playable),
         }
     }
@@ -1184,7 +1275,10 @@ impl Inner {
         let next = match state.repeat {
             Repeat::One if ended => state.order.current().cloned(),
             Repeat::All if state.order.ahead() == 0 && !state.order.next_is_suggested() => {
-                state.order.rewind()
+                let blocked = state.blocked.clone();
+                state
+                    .order
+                    .rewind(|track, kind, _| blocked.drops(track, kind, false))
             }
             Repeat::Off | Repeat::All | Repeat::One => loop {
                 match state.order.advance() {
@@ -1245,8 +1339,54 @@ impl Inner {
         self.changed();
     }
 
+    /// Starts `tracks` at `index`. Where every one of them is blocked they were opened on purpose,
+    /// as an artist's own page is, and all of them play.
+    fn begin(
+        self: &Arc<Self>,
+        mut state: MutexGuard<'_, State>,
+        tracks: Vec<Track>,
+        index: usize,
+        from: Option<String>,
+    ) {
+        let theirs = tracks.iter().all(|track| state.blocked.blocks(track));
+        state.radio = None;
+        state.failures = 0;
+        let Some(track) = state.order.start(tracks, index, from) else {
+            return;
+        };
+        if theirs {
+            state.order.choose_all();
+        }
+        self.load(&mut state, &track, Duration::ZERO, false);
+        drop(state);
+        self.changed();
+    }
+
+    /// Adds to what is blocked, and moves on when that takes in the current song.
+    /// A paused song stays, since blocking is no reason to start the music.
+    fn block(self: &Arc<Self>, add: impl Fn(&mut Blocklist) -> bool) {
+        let mut state = self.state();
+        if !add(&mut state.blocked) {
+            return;
+        }
+        let mut only = Blocklist::default();
+        add(&mut only);
+        state.sift();
+        let playing = state
+            .order
+            .current()
+            .is_some_and(|track| only.blocks(track));
+        if playing && state.wanted {
+            state.failures = 0;
+            self.advance(&mut state, false);
+        }
+        drop(state);
+        self.changed();
+    }
+
     /// What follows every change of song or queue.
     fn changed(self: &Arc<Self>) {
+        self.state().sift();
         self.announce();
         self.listener.on_queue();
         self.suggest();
@@ -1259,6 +1399,7 @@ impl Inner {
         state.kept_at = Instant::now();
         let kept = Kept {
             settings: state.settings,
+            blocked: state.blocked.clone(),
             shuffle: state.order.shuffle(),
             repeat: state.repeat,
             queue: state.order.record(PROVIDER).map(|queue| Resume {
@@ -1322,6 +1463,7 @@ impl Inner {
             match answer {
                 Ok((mut tracks, next)) => {
                     station::unheard(&mut tracks, &state.order.ids());
+                    tracks.retain(|track| !state.blocked.blocks(track));
                     let fresh = !tracks.is_empty();
                     // the listener may have turned it off while the songs were on their way
                     if fresh && state.settings.autoplay {
@@ -1369,8 +1511,14 @@ impl Inner {
             }
             PlaybackEvent::Seeked { at, .. } => state.settle(at),
             PlaybackEvent::Position { at, .. } => {
+                // the clock runs by itself, so it is put right only once it has strayed
+                let strayed = at.abs_diff(state.live_position()) > STRAY;
+                if strayed {
+                    state.settle(at);
+                }
                 let fade = Duration::from_secs(state.settings.crossfade_seconds.into());
-                let lead = PRELOAD_BEFORE_END + fade * 2;
+                // at a higher speed the end comes that much sooner
+                let lead = (PRELOAD_BEFORE_END + fade * 2).mul_f64(state.speed.rate().max(1.));
                 let length = state.order.current().map(|track| track.duration);
                 if let Some(length) = length
                     && !length.is_zero()
@@ -1378,9 +1526,13 @@ impl Inner {
                 {
                     self.line_up(&mut state, true);
                 }
-                if state.kept_at.elapsed() >= KEEP_EVERY {
-                    drop(state);
+                let due = state.kept_at.elapsed() >= KEEP_EVERY;
+                drop(state);
+                if due {
                     self.keep();
+                }
+                if strayed {
+                    self.announce();
                 }
                 return;
             }

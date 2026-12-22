@@ -607,10 +607,7 @@ fun NewPlaylist(onClose: () -> Unit, onSpotify: (() -> Unit)? = null, onMade: (S
 private fun PlayRow(songs: List<Song>, from: String, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.padding(horizontal = EDGE, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
         Button(
-            {
-                Fuka.core.setShuffle(false)
-                Fuka.play(songs, songs.indexOfFirst(Song::playable).coerceAtLeast(0), from)
-            },
+            { Fuka.open(songs, false, from) },
             Modifier.weight(1f).height(48.dp),
         ) {
             Glyph(R.drawable.ic_play_filled, null)
@@ -618,10 +615,7 @@ private fun PlayRow(songs: List<Song>, from: String, trailing: @Composable () ->
             Text(stringResource(R.string.play))
         }
         FilledTonalButton(
-            {
-                Fuka.core.setShuffle(true)
-                Fuka.play(songs, songs.indices.filter { songs[it].playable }.randomOrNull() ?: 0, from)
-            },
+            { Fuka.open(songs, true, from) },
             Modifier.weight(1f).height(48.dp),
         ) {
             Glyph(R.drawable.ic_shuffle, null)

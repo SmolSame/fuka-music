@@ -70,6 +70,7 @@ sealed interface Place {
     data object Library : Place
     data object Settings : Place
     data object Themes : Place
+    data object Blocked : Place
     data class Album(val id: String) : Place
     data class Playlist(val id: String) : Place
     data class Artist(val id: String) : Place
@@ -81,6 +82,7 @@ sealed interface Place {
         Library -> "library"
         Settings -> "settings"
         Themes -> "themes"
+        Blocked -> "blocked"
         is Album -> "album:$id"
         is Playlist -> "playlist:$id"
         is Artist -> "artist:$id"
@@ -94,6 +96,7 @@ sealed interface Place {
                 "library" -> Library
                 "settings" -> Settings
                 "themes" -> Themes
+                "blocked" -> Blocked
                 "album" -> Album(id)
                 "playlist" -> Playlist(id)
                 "artist" -> Artist(id)
@@ -263,6 +266,7 @@ private fun Draw(place: Place, padding: PaddingValues) = when (place) {
     Place.Library -> LibraryPage(padding)
     Place.Settings -> SettingsPage(padding)
     Place.Themes -> ThemesPage(padding)
+    Place.Blocked -> BlockedPage(padding)
     is Place.Album -> CollectionPage(place.id, false, padding)
     is Place.Playlist -> CollectionPage(place.id, true, padding)
     is Place.Artist -> ArtistPage(place.id, padding)

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +38,9 @@ import io.github.smolsame.fuka.Session
 import kotlinx.coroutines.launch
 import uniffi.fuka_mobile.DownloadState
 import uniffi.fuka_mobile.Song
+
+/** How many of a song's artists the menu offers to block, which a long list of guests would fill. */
+private const val BLOCKABLE = 2
 
 /** What can be done with a song. `playlist` is the listener's own one it was opened from. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,62 +89,78 @@ fun SongMenu(song: Song, playlist: String?, onClose: () -> Unit) {
             }
             return@ModalBottomSheet
         }
-        Choice(R.drawable.ic_list_start, stringResource(R.string.play_next)) {
-            Fuka.core.enqueue(listOf(song), true)
-            actions.say(queued)
-            onClose()
-        }
-        Choice(R.drawable.ic_list_end, stringResource(R.string.add_to_queue)) {
-            Fuka.core.enqueue(listOf(song), false)
-            actions.say(queued)
-            onClose()
-        }
-        if (id != null) {
-            if (download != null && download != DownloadState.FAILED) {
-                Choice(R.drawable.ic_trash_2, stringResource(R.string.remove_download)) {
-                    onClose()
-                    Fuka.core.removeDownload(id)
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Choice(R.drawable.ic_list_start, stringResource(R.string.play_next)) {
+                Fuka.core.enqueue(listOf(song), true)
+                actions.say(queued)
+                onClose()
+            }
+            Choice(R.drawable.ic_list_end, stringResource(R.string.add_to_queue)) {
+                Fuka.core.enqueue(listOf(song), false)
+                actions.say(queued)
+                onClose()
+            }
+            if (id != null) {
+                if (download != null && download != DownloadState.FAILED) {
+                    Choice(R.drawable.ic_trash_2, stringResource(R.string.remove_download)) {
+                        onClose()
+                        Fuka.core.removeDownload(id)
+                    }
+                } else {
+                    val label = if (download == null) R.string.download else R.string.download_again
+                    Choice(R.drawable.ic_download, stringResource(label)) {
+                        onClose()
+                        Fuka.download(listOf(song))
+                        actions.say(downloading)
+                    }
                 }
-            } else {
-                val label = if (download == null) R.string.download else R.string.download_again
-                Choice(R.drawable.ic_download, stringResource(label)) {
+            }
+            if (!guest) {
+                Choice(R.drawable.ic_list_plus, stringResource(R.string.add_to_playlist)) { choosing = true }
+            }
+            if (playlist != null && id != null) {
+                Choice(R.drawable.ic_trash_2, stringResource(R.string.remove_from_playlist)) {
                     onClose()
-                    Fuka.download(listOf(song))
-                    actions.say(downloading)
+                    Fuka.scope.launch { Fuka.asking({ actions.say(failed) }) { removeFromPlaylist(playlist, id) } }
                 }
             }
-        }
-        if (!guest) {
-            Choice(R.drawable.ic_list_plus, stringResource(R.string.add_to_playlist)) { choosing = true }
-        }
-        if (playlist != null && id != null) {
-            Choice(R.drawable.ic_trash_2, stringResource(R.string.remove_from_playlist)) {
-                onClose()
-                Fuka.scope.launch { Fuka.asking({ actions.say(failed) }) { removeFromPlaylist(playlist, id) } }
+            song.albumId?.let { album ->
+                Choice(R.drawable.ic_disc_3, stringResource(R.string.go_to_album)) {
+                    onClose()
+                    actions.go(Place.Album(album))
+                }
             }
-        }
-        song.albumId?.let { album ->
-            Choice(R.drawable.ic_disc_3, stringResource(R.string.go_to_album)) {
-                onClose()
-                actions.go(Place.Album(album))
+            song.artistId?.let { artist ->
+                Choice(R.drawable.ic_user_round, stringResource(R.string.go_to_artist)) {
+                    onClose()
+                    actions.go(Place.Artist(artist))
+                }
             }
-        }
-        song.artistId?.let { artist ->
-            Choice(R.drawable.ic_user_round, stringResource(R.string.go_to_artist)) {
-                onClose()
-                actions.go(Place.Artist(artist))
+            if (id != null) {
+                Choice(R.drawable.ic_send, stringResource(R.string.share)) {
+                    onClose()
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=$id")
+                    context.startActivity(Intent.createChooser(send, null))
+                }
             }
-        }
-        if (id != null) {
-            Choice(R.drawable.ic_send, stringResource(R.string.share)) {
-                onClose()
-                val send = Intent(Intent.ACTION_SEND)
-                    .setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=$id")
-                context.startActivity(Intent.createChooser(send, null))
+            if (id != null) {
+                Choice(R.drawable.ic_ban, stringResource(R.string.block_song)) {
+                    onClose()
+                    Fuka.core.blockSong(song)
+                    actions.say(resources.getString(R.string.blocked_now, song.title))
+                }
             }
+            song.credits.filter(String::isNotBlank).take(BLOCKABLE).forEach { artist ->
+                Choice(R.drawable.ic_ban, stringResource(R.string.block_artist, artist)) {
+                    onClose()
+                    Fuka.core.blockArtist(artist)
+                    actions.say(resources.getString(R.string.blocked_now, artist))
+                }
+            }
+            Spacer(Modifier.padding(bottom = 16.dp))
         }
-        Spacer(Modifier.padding(bottom = 16.dp))
     }
 }
 

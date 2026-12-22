@@ -4759,6 +4759,7 @@ version = "1.2.1"
 dependencies = [
  "android_logger",
  "anyhow",
+ "fastrand",
  "jni",
  "log",
  "logic",

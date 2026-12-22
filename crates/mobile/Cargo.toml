@@ -10,6 +10,7 @@ name = "fuka_mobile"
 
 [dependencies]
 anyhow.workspace = true
+fastrand.workspace = true
 log.workspace = true
 logic.workspace = true
 lyric-sources.workspace = true

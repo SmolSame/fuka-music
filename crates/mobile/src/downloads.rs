@@ -668,6 +668,7 @@ mod tests {
             duration_ms: 1000,
             playable: true,
             explicit: false,
+            credits: Vec::new(),
         }
     }
 

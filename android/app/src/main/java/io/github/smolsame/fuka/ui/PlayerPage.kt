@@ -77,6 +77,7 @@ import uniffi.fuka_mobile.Phase
 import uniffi.fuka_mobile.Repeat
 import uniffi.fuka_mobile.Song
 import kotlin.math.roundToInt
+import java.text.NumberFormat
 
 private enum class Panel { Cover, Queue, Lyrics }
 
@@ -148,6 +149,7 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            SpeedButton(playing.now.speed.toInt())
             LikeButton(song, playing.now.liked)
         }
         WaveSeek(
@@ -211,6 +213,41 @@ private fun SleepSheet(playing: Playing, onClose: () -> Unit) {
         }
         Choice(R.drawable.ic_music, stringResource(R.string.sleep_song)) { pick(SleepTimer::afterThisSong) }
         if (on) Choice(R.drawable.ic_x, stringResource(R.string.sleep_off)) { pick(SleepTimer::cancel) }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** The speeds on offer, in percent, the same as on the desktop. */
+private val SPEEDS = listOf(50, 75, 100, 125, 150, 175, 200)
+
+private fun speedName(percent: Int) = "${NumberFormat.getInstance().format(percent / 100.0)}×"
+
+/** Opens the speeds to pick from. It is lit while songs play at any but their own. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SpeedButton(speed: Int) {
+    var picking by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val title = stringResource(R.string.speed)
+    GlyphButton(
+        R.drawable.ic_gauge,
+        "$title, ${speedName(speed)}",
+        tint = if (speed == 100) colors.onSurface else colors.primary,
+    ) { picking = true }
+    if (!picking) return
+    ModalBottomSheet({ picking = false }, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+        Text(
+            title,
+            Modifier.padding(horizontal = EDGE).padding(bottom = 12.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        SPEEDS.forEach { percent ->
+            val name = if (percent == 100) stringResource(R.string.speed_normal) else speedName(percent)
+            Choice(if (percent == speed) R.drawable.ic_check else R.drawable.ic_gauge, name) {
+                Fuka.core.setSpeed(percent.toUInt())
+                picking = false
+            }
+        }
         Spacer(Modifier.height(16.dp))
     }
 }

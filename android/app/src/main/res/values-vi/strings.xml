@@ -63,6 +63,9 @@
     <string name="go_to_album">Đến album</string>
     <string name="go_to_artist">Đến nghệ sĩ</string>
     <string name="share">Chia sẻ</string>
+    <string name="block_song">Đừng phát bài này</string>
+    <string name="block_artist">Đừng phát %s</string>
+    <string name="blocked_now">Sẽ không tự phát %s nữa</string>
     <string name="added_to_queue">Đã thêm vào hàng đợi</string>
     <string name="added_to_playlist">Đã thêm vào %1$s</string>
     <string name="needs_account">Hãy đăng nhập để dùng</string>
@@ -79,6 +82,12 @@
     <string name="playback">Phát nhạc</string>
     <string name="autoplay">Phát bài tương tự khi hết hàng đợi</string>
     <string name="autoplay_detail">Nhạc tiếp tục khi đã hết bài bạn chọn</string>
+    <string name="blocked">Bài hát và nghệ sĩ đã chặn</string>
+    <string name="blocked_detail">Radio, tự phát, xáo trộn và playlist sẽ bỏ qua những mục này</string>
+    <string name="blocked_empty">Chưa chặn gì. Muốn bỏ qua một bài hát hoặc nghệ sĩ, hãy mở menu của bài hát.</string>
+    <string name="blocked_songs">Bài hát</string>
+    <string name="blocked_artists">Nghệ sĩ</string>
+    <string name="blocked_allow">Cho phát lại %s</string>
     <string name="normalisation">Cân bằng âm lượng</string>
     <string name="normalisation_detail">Phát bài nhỏ và bài to ở cùng một mức</string>
     <string name="crossfade">Crossfade</string>
@@ -123,6 +132,8 @@
     <string name="sleep_song">Khi hết bài này</string>
     <string name="sleep_off">Tắt hẹn giờ</string>
     <string name="sleep_song_short">Bài cuối</string>
+    <string name="speed">Tốc độ phát</string>
+    <string name="speed_normal">Bình thường</string>
 
     <string name="quality">Chất lượng âm thanh</string>
     <string name="quality_wifi">Khi dùng Wi-Fi</string>

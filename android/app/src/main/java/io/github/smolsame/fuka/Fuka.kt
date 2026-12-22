@@ -65,7 +65,7 @@ data class Playing(val now: Now, val at: Long = SystemClock.elapsedRealtime()) {
     fun position(): Long {
         val known = now.positionMs.toLong()
         val length = now.durationMs.toLong()
-        val position = if (sounding) known + SystemClock.elapsedRealtime() - at else known
+        val position = if (sounding) known + (SystemClock.elapsedRealtime() - at) * now.speed.toLong() / 100 else known
         return if (length > 0) position.coerceIn(0, length) else position
     }
 }
@@ -221,6 +221,11 @@ object Fuka {
         core.signOut()
         _home.value = emptyList()
         _session.value = Session.Out()
+    }
+
+    /** Plays a whole collection, from the top or shuffled. */
+    fun open(songs: List<Song>, shuffle: Boolean, from: String) {
+        if (audio.acquire()) core.open(songs, shuffle, from)
     }
 
     fun play(songs: List<Song>, index: Int, from: String? = null) {

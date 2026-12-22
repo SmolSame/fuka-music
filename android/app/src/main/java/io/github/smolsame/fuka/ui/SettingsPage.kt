@@ -112,6 +112,9 @@ fun SettingsPage(padding: PaddingValues) {
         Toggle(R.string.normalisation, R.string.normalisation_detail, settings.normalisation) {
             change(settings.copy(normalisation = it))
         }
+        Line(stringResource(R.string.blocked), stringResource(R.string.blocked_detail)) {
+            actions.go(Place.Blocked)
+        }
         Fade(settings.crossfadeSeconds.toInt()) { change(settings.copy(crossfadeSeconds = it.toUInt())) }
         if (limited) {
             Line(stringResource(R.string.battery), stringResource(R.string.battery_detail)) {

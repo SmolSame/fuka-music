@@ -66,6 +66,9 @@
     <string name="go_to_album">Go to album</string>
     <string name="go_to_artist">Go to artist</string>
     <string name="share">Share</string>
+    <string name="block_song">Don\'t play this song</string>
+    <string name="block_artist">Don\'t play %s</string>
+    <string name="blocked_now">%s will no longer be picked for you</string>
     <string name="added_to_queue">Added to the queue</string>
     <string name="added_to_playlist">Added to %1$s</string>
     <string name="needs_account">Sign in to do this</string>
@@ -82,6 +85,12 @@
     <string name="playback">Playback</string>
     <string name="autoplay">Similar songs after the queue</string>
     <string name="autoplay_detail">Keeps playing once your songs run out</string>
+    <string name="blocked">Blocked songs and artists</string>
+    <string name="blocked_detail">What radio, autoplay, shuffle and playlists skip</string>
+    <string name="blocked_empty">Nothing is blocked. To skip a song or an artist, open the menu of a song.</string>
+    <string name="blocked_songs">Songs</string>
+    <string name="blocked_artists">Artists</string>
+    <string name="blocked_allow">Play %s again</string>
     <string name="normalisation">Even loudness</string>
     <string name="normalisation_detail">Plays quiet and loud songs at the same level</string>
     <string name="crossfade">Crossfade</string>
@@ -128,6 +137,8 @@
     <string name="sleep_song">When this song ends</string>
     <string name="sleep_off">Turn the timer off</string>
     <string name="sleep_song_short">Last song</string>
+    <string name="speed">Playback speed</string>
+    <string name="speed_normal">Normal</string>
 
     <string name="quality">Sound quality</string>
     <string name="quality_wifi">On Wi-Fi</string>

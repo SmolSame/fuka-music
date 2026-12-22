@@ -1,8 +1,8 @@
 //! What the Android side is handed: flat copies of the core's models, with ids as plain text.
 
-use std::sync::Arc;
 use std::time::Duration;
 
+use logic::blocklist::Blocklist;
 use logic::queue::QueueKind;
 use music::{
     Album, ArtistRef, GenreItem, GenreSection, ItemId, Lyrics, Playlist, SavedArtist, Track,
@@ -23,6 +23,9 @@ pub struct Song {
     pub duration_ms: u64,
     pub playable: bool,
     pub explicit: bool,
+    /// Each artist by itself, for what goes by one name rather than the line of all of them.
+    #[serde(default)]
+    pub credits: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
@@ -134,8 +137,41 @@ pub struct Now {
     pub has_previous: bool,
     /// Whether playback stops once this song ends.
     pub last: bool,
+    /// How fast it plays, in percent of its own speed.
+    pub speed: u32,
     /// What the song was played from, such as the name of its playlist.
     pub from: Option<String>,
+}
+
+/// The songs and artists the app never picks by itself.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct Blocked {
+    pub artists: Vec<String>,
+    pub songs: Vec<BlockedSong>,
+}
+
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct BlockedSong {
+    pub id: String,
+    pub title: String,
+    pub artists: String,
+}
+
+impl From<&Blocklist> for Blocked {
+    fn from(list: &Blocklist) -> Self {
+        Self {
+            artists: list.artists().to_vec(),
+            songs: list
+                .songs()
+                .iter()
+                .map(|song| BlockedSong {
+                    id: song.id.to_string(),
+                    title: song.name.clone(),
+                    artists: song.artists.clone(),
+                })
+                .collect(),
+        }
+    }
 }
 
 /// One upcoming song. `uid` names this place in the queue, so a song queued twice has two.
@@ -334,6 +370,11 @@ impl From<&Track> for Song {
             duration_ms: track.duration.as_millis() as u64,
             playable: track.playable && track.id.is_some(),
             explicit: track.explicit,
+            credits: track
+                .artist_refs
+                .iter()
+                .map(|artist| artist.name.clone())
+                .collect(),
         }
     }
 }
@@ -341,15 +382,24 @@ impl From<&Track> for Song {
 /// A song handed back from the screen, as the queue keeps it.
 impl From<Song> for Track {
     fn from(song: Song) -> Self {
+        let names = match song.credits.is_empty() {
+            true => vec![song.artists.clone()],
+            false => song.credits,
+        };
+        let mut page = song.artist_id.map(ItemId::provider);
+        let refs = names
+            .into_iter()
+            .map(|name| ArtistRef {
+                name,
+                id: page.take(),
+                ..ArtistRef::default()
+            })
+            .collect();
         Self {
             id: song.id.map(TrackId::from),
             name: song.title,
             playable: song.playable,
-            artist_refs: Arc::from([ArtistRef {
-                name: song.artists.clone(),
-                id: song.artist_id.map(ItemId::provider),
-                ..ArtistRef::default()
-            }]),
+            artist_refs: refs,
             artists: song.artists.into(),
             album: song.album.into(),
             album_id: song.album_id.map(ItemId::provider),
@@ -508,4 +558,32 @@ fn joined(parts: [Option<String>; 2]) -> String {
         .filter(|part| !part.is_empty())
         .collect();
     parts.join(" · ")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    #[test]
+    fn a_song_keeps_each_artist_across_the_screen() {
+        let mut list = Blocklist::default();
+        list.set_artist("Second", true);
+        let artist = |name: &str, id: Option<&str>| ArtistRef {
+            name: name.to_owned(),
+            id: id.map(ItemId::provider),
+            ..ArtistRef::default()
+        };
+        let track = Track {
+            artists: "First, Second".into(),
+            artist_refs: Arc::from([artist("First", Some("one")), artist("Second", None)]),
+            ..Track::default()
+        };
+
+        let back = Track::from(Song::from(&track));
+
+        assert_eq!(back.artist_refs, track.artist_refs);
+        assert!(list.blocks(&back));
+    }
 }
