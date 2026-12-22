@@ -35,7 +35,7 @@ Free and open source · no ads · no account needed for YouTube Music
   account. Spotify plays with a Premium account, and your own files play too.
 - **Bring your Spotify playlists.** Paste a public link, or pick Spotify's data export or a CSV
   from Exportify. Fuka finds every song on the service you use and makes the playlist there, no
-  Spotify account needed.
+  Spotify account needed. Tick a box, and songs added on Spotify come over once a day.
 - **Songs flow into each other.** Crossfade of 1 to 10 seconds, at the end of a song and when you
   pick another one.
 - **A seek bar that swims.** It is a line of water with a shark's fin riding the song. The fin
@@ -44,6 +44,11 @@ Free and open source · no ads · no account needed for YouTube Music
   window takes its colours, and the queue, lyrics and comments sit beside it.
 - **A night sea while you listen.** Leave Fuka alone and it turns into a calm sea with the moon, a
   large handwritten clock and the song. Add ducks, a whale, dolphins or pictures of your own.
+- **Liquid glass**, if you like it: a clear player bar that floats over the page, catches the light
+  along its edges and takes the cover's colour.
+- **Never hear that one again.** Block a song or an artist, and radio, Autoplay and shuffle pass
+  over it.
+- **Your pace.** Play from 0.5× to 2× with the pitch kept.
 - **Lyrics that follow the song**, synced word by word where the song has them.
 - **New releases** from the artists you follow on YouTube Music.
 - **A mini player** that stays over every other window. Press `M`.
@@ -55,9 +60,9 @@ Free and open source · no ads · no account needed for YouTube Music
 
 ### On Android
 
-The same water seek bar and crossfade, ten themes, a player in the colours of the cover, downloads
-that play offline, a sleep timer, a home screen widget, and a sound quality for Wi-Fi and another
-for mobile data. Updates install from inside the app.
+The same water seek bar and crossfade, blocking and playback speed, ten themes, a player in the
+colours of the cover, downloads that play offline, a sleep timer, a home screen widget, and a sound
+quality for Wi-Fi and another for mobile data. Updates install from inside the app.
 
 ## Based on Sonora
 
@@ -133,27 +138,27 @@ cargo build --release --locked --package sonora
 
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1725/1725 | 100% |
-| Deutsch (`de`) | 1425/1725 | 83% |
-| Español (`es`) | 1671/1725 | 97% |
-| Català (`ca`) | 1432/1725 | 83% |
-| Français (`fr`) | 1399/1725 | 81% |
-| Italiano (`it`) | 1399/1725 | 81% |
-| Bahasa Indonesia (`id`) | 1685/1725 | 98% |
-| 日本語 (`ja`) | 1399/1725 | 81% |
-| 한국어 (`ko`) | 1688/1725 | 98% |
-| Русский (`ru`) | 1473/1725 | 85% |
-| Українська (`uk`) | 1418/1725 | 82% |
-| Polski (`pl`) | 1399/1725 | 81% |
-| Čeština (`cs`) | 1500/1725 | 87% |
-| Português (Brasil) (`pt-BR`) | 1399/1725 | 81% |
-| Português (Portugal) (`pt-PT`) | 1399/1725 | 81% |
-| 简体中文 (`zh-CN`) | 1399/1725 | 81% |
-| 繁體中文 (`zh-TW`) | 1670/1725 | 97% |
-| Türkçe (`tr`) | 1649/1725 | 96% |
-| Shqip (`sq`) | 1399/1725 | 81% |
-| Tiếng Việt (`vi`) | 1725/1725 | 100% |
-| فارسی (`fa`) | 1685/1725 | 98% |
+| English (`en-US`) | 1884/1884 | 100% |
+| Deutsch (`de`) | 1420/1884 | 75% |
+| Español (`es`) | 1665/1884 | 88% |
+| Català (`ca`) | 1427/1884 | 76% |
+| Français (`fr`) | 1394/1884 | 74% |
+| Italiano (`it`) | 1394/1884 | 74% |
+| Bahasa Indonesia (`id`) | 1679/1884 | 89% |
+| 日本語 (`ja`) | 1394/1884 | 74% |
+| 한국어 (`ko`) | 1682/1884 | 89% |
+| Русский (`ru`) | 1468/1884 | 78% |
+| Українська (`uk`) | 1413/1884 | 75% |
+| Polski (`pl`) | 1394/1884 | 74% |
+| Čeština (`cs`) | 1494/1884 | 79% |
+| Português (Brasil) (`pt-BR`) | 1394/1884 | 74% |
+| Português (Portugal) (`pt-PT`) | 1394/1884 | 74% |
+| 简体中文 (`zh-CN`) | 1394/1884 | 74% |
+| 繁體中文 (`zh-TW`) | 1664/1884 | 88% |
+| Türkçe (`tr`) | 1643/1884 | 87% |
+| Shqip (`sq`) | 1394/1884 | 74% |
+| Tiếng Việt (`vi`) | 1884/1884 | 100% |
+| فارسی (`fa`) | 1679/1884 | 89% |
 
 <!-- i18n:end -->
 
