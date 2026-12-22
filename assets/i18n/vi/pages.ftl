@@ -272,3 +272,23 @@ song-fans-first = Đầu tiên
 song-fans-top-caption = Nghe bài này nhiều nhất
 song-fans-first-caption = Nghe nhiều nhất trong { $days } ngày đầu
 song-fan-plays = { $shown } lượt nghe
+
+# có gì mới, hiện một lần sau khi cập nhật
+whats-new-title = Có gì mới trong Fuka { $version }
+whats-new-done = Đã hiểu
+whats-new-glass = Liquid glass
+whats-new-glass-detail = Kính trong khắp app, loang màu ảnh bìa đang phát. Đang tắt, bật ở Cài đặt → Diện mạo
+whats-new-speed = Tốc độ phát
+whats-new-speed-detail = Từ 0,5× đến 2×, giọng hát vẫn giữ cao độ. Nút nằm ở thanh phát
+whats-new-block = Chặn bài hát hoặc nghệ sĩ
+whats-new-block-detail = Bấm chuột phải vào bài hát rồi chọn Đừng phát. Radio, phát ngẫu nhiên và playlist sẽ tự bỏ qua
+whats-new-follow = Theo dõi playlist Spotify
+whats-new-follow-detail = Tích vào ô khi nhập playlist bằng link. Bài mới được thêm vào mỗi ngày một lần
+whats-new-paste = Dán link ở bất cứ đâu
+whats-new-paste-detail = Nhấn Ctrl+V với link bài hát, album hoặc playlist là mở ngay
+whats-new-unplug = Rút tai nghe thì dừng nhạc
+whats-new-unplug-detail = Rút dây hoặc mất kết nối Bluetooth thì nhạc tạm dừng chờ bạn
+whats-new-search = Trang tìm kiếm gọn hơn
+whats-new-search-detail = Kết quả đúng nhất đứng đầu, playlist có tab riêng, tách khỏi album
+whats-new-lighter = Nhẹ RAM hơn
+whats-new-lighter-detail = Fuka trả lại phần RAM không cần đến ngay trong lúc phát nhạc

@@ -18,7 +18,7 @@ use crate::chrome::{Chrome, PlayerBar};
 use crate::screensaver::Screensaver;
 use crate::shared::artist_links::ArtistLinks as _;
 use crate::shared::menus::ItemMenu;
-use crate::shared::now_playing::title_page;
+use crate::shared::now_playing::{quiet_ink, title_page};
 use crate::shared::transport::LikeButton;
 
 /// The most the cover measures, and the least before the page lets go of its edges instead.
@@ -40,6 +40,9 @@ const BACKDROP: Pixels = px(64.);
 /// words read on any cover.
 const VEIL_DARK: f32 = 0.66;
 const VEIL_LIGHT: f32 = 0.7;
+/// The same with liquid glass on, whose cover colors run on through the window around the page.
+const CLEAR_DARK: f32 = 0.48;
+const CLEAR_LIGHT: f32 = 0.68;
 
 pub(crate) struct NowPlayingView {
     playback: Entity<Playback>,
@@ -169,7 +172,7 @@ impl NowPlayingView {
                             "now-playing-artists",
                             &track.artist_refs,
                             track.artists.clone(),
-                            theme.muted_foreground,
+                            quiet_ink(cx),
                         )
                         .text_size(theme.text(Text::Heading))
                         .truncate(),
@@ -199,9 +202,11 @@ impl NowPlayingView {
     /// The cover behind the page, softened, with enough of the theme over it for the words.
     fn backdrop(track: &Track, size: gpui::Size<Pixels>, cx: &Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
-        let veil = match theme.background.l < 0.5 {
-            true => VEIL_DARK,
-            false => VEIL_LIGHT,
+        let veil = match (theme.background.l < 0.5, ui::liquid(cx)) {
+            (true, false) => VEIL_DARK,
+            (false, false) => VEIL_LIGHT,
+            (true, true) => CLEAR_DARK,
+            (false, true) => CLEAR_LIGHT,
         };
         let corners = Chrome::sheet_corners(cx);
         let cover = track.cover.as_ref().map(|url| url.to_string());
@@ -226,7 +231,7 @@ impl NowPlayingView {
                     .inset_0()
                     .rounded_tl(corners.top_left)
                     .rounded_tr(corners.top_right)
-                    .bg(theme.background.opacity(veil)),
+                    .bg(theme.ground().opacity(veil)),
             )
     }
 }

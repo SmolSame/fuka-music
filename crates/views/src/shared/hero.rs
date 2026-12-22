@@ -688,8 +688,7 @@ impl RenderOnce for PageHero {
         let cover_click: Option<Rc<CoverHandler>> = self.cover_click.map(Rc::from);
         let shadow = (self.shadowed && ui::effects() && shade > 0.).then(|| {
             TEXT_SHADOW.map(|blur| {
-                TextShadow::new(theme.background.opacity(TEXT_SHADOW_STRENGTH * shade))
-                    .blur(px(blur))
+                TextShadow::new(theme.ground().opacity(TEXT_SHADOW_STRENGTH * shade)).blur(px(blur))
             })
         });
 

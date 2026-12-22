@@ -1,7 +1,8 @@
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    App, Context, Entity, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Window, div,
+    App, Context, Entity, Hsla, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Window,
+    div,
 };
 use i18n::t;
 use music::features::TrackOpensDetails;
@@ -13,6 +14,19 @@ use crate::shared::ahead::LinkAhead as _;
 use crate::shared::artist_links::ArtistLinks as _;
 use crate::shared::pins::Pinned as _;
 use crate::shared::transport::LikeButton;
+
+/// How much of the title's ink the artists keep on clear glass.
+const ON_GLASS: f32 = 0.82;
+
+/// The ink of the artists beside a title. Grey drowns in clear glass with a bright cover behind
+/// it, so there they keep most of the title's.
+pub(crate) fn quiet_ink(cx: &App) -> Hsla {
+    let theme = cx.theme();
+    match ui::liquid(cx) {
+        true => theme.foreground.opacity(ON_GLASS),
+        false => theme.muted_foreground,
+    }
+}
 
 /// Opens the track menu of the view that draws the details at the pointer's window position.
 type OpenMenu<V> = fn(&mut V, Point<Pixels>, &mut Window, &mut Context<V>);
@@ -31,7 +45,7 @@ pub(crate) fn track_details<V: 'static>(
     cx: &mut Context<V>,
 ) -> gpui::Div {
     let theme = cx.theme();
-    let muted = theme.muted_foreground;
+    let muted = quiet_ink(cx);
     let artists = theme.text(ui::Text::Small);
     let explicit = track.is_some_and(|track| track.explicit);
     let recommended = track.is_some()

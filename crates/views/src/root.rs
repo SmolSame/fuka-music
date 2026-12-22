@@ -35,6 +35,7 @@ use crate::screens::settings::SettingsHeader;
 use crate::screensaver::{self, Screensaver};
 use crate::shared::ambient::{self, Ambient};
 use crate::shared::confirm::Confirm;
+use crate::shared::cover_wash::CoverWash;
 use crate::shared::menus::CardMenu;
 use crate::shared::overlay::Overlays;
 use crate::shared::playlist_editor::PlaylistEditor;
@@ -46,6 +47,7 @@ use crate::shared::soloist::SoloistSetup;
 use crate::shared::station_editor::StationEditor;
 use crate::shared::tag_editor::TagEditor;
 use crate::shared::tracks::{LIBRARY_COLUMNS, album_columns};
+use crate::shared::whats_new::WhatsNew;
 use crate::shared::widevine::WidevinePrompt;
 use crate::shells::Shell;
 use crate::shells::workspace::Workspace;
@@ -137,6 +139,7 @@ struct Dialogs {
     jam_code: Entity<JamCode>,
     session_join: Entity<SessionJoin>,
     session_code: Entity<SessionCode>,
+    whats_new: Entity<WhatsNew>,
 }
 
 impl Dialogs {
@@ -153,6 +156,7 @@ impl Dialogs {
             jam_code: cx.new(JamCode::new),
             session_join: cx.new(SessionJoin::new),
             session_code: cx.new(SessionCode::new),
+            whats_new: WhatsNew::entity(cx),
         }
     }
 
@@ -170,6 +174,7 @@ impl Dialogs {
             overlays.mount(&self.jam_code, window, cx),
             overlays.mount(&self.session_join, window, cx),
             overlays.mount(&self.session_code, window, cx),
+            overlays.mount(&self.whats_new, window, cx),
         ]
         .into_iter()
         .flatten()
@@ -218,6 +223,7 @@ pub struct Root {
     login: Entity<LoginView>,
     title_bar: Entity<TitleBar>,
     ambient: Entity<Ambient>,
+    cover_wash: Entity<CoverWash>,
     /// The question before a Jam link is joined, drawn over whichever shell is up so a link
     /// opened in fullscreen is answered there.
     jam_invite: Entity<JamInvite>,
@@ -402,6 +408,7 @@ impl Root {
         });
         let fullscreen = cx.new(|cx| FullscreenView::new(playback.clone(), queue.clone(), cx));
         let ambient = cx.new(Ambient::new);
+        let cover_wash = cx.new(CoverWash::new);
 
         let title_bar = cx.new(|cx| TitleBar::new(search.clone(), cx));
         cx.subscribe(&title_bar, |this, _, event, cx| match event {
@@ -553,6 +560,7 @@ impl Root {
             _visibility: visibility,
             _idle: Self::wait(cx),
             ambient,
+            cover_wash,
             jam_invite: cx.new(JamInvite::new),
             theme_invite: cx.new(ThemeInvite::new),
             powerbar,
@@ -1655,8 +1663,12 @@ impl Render for Root {
         // An image behind the window covers it whole, so the desktop never shows through and
         // the window is opaque to it however thin its fills are.
         let backed = self.wallpaper.follow(window, cx);
-        ui::Backed::set(backed, cx);
-        let appearance = ui::backdrop(theme.blur_window, theme.transparent && !backed);
+        // Liquid glass has the cover's colours behind it instead, which hide the desktop as well.
+        let washed = !backed && Sonora::global(cx).settings.read(cx).washed();
+        self.cover_wash.update(cx, |wash, cx| wash.turn(washed, cx));
+        let covered = backed || washed;
+        ui::Backed::set(covered, cx);
+        let appearance = ui::backdrop(theme.blur_window, theme.transparent && !covered);
         if self.background != Some(appearance) {
             self.background = Some(appearance);
             window.set_background_appearance(appearance);
@@ -2063,6 +2075,21 @@ impl Render for Root {
                     this.show_side(SideTab::Comments, cx)
                 }),
             )
+            .when(washed, |this| {
+                let rounded = |this: gpui::Div| match radius {
+                    Some(radius) => this.rounded(radius),
+                    None => this,
+                };
+                let ground = gpui::Hsla {
+                    a: 1.,
+                    ..theme.background
+                };
+                this.child(rounded(div().absolute().inset_0().bg(ground)))
+                    .child(self.cover_wash.clone())
+                    .when(paged, |this| {
+                        this.child(rounded(div().absolute().inset_0().bg(theme.background)))
+                    })
+            })
             // The ambient background sits behind everything, title bar included.
             .when(ambient && !opening && !hushed, |this| {
                 this.child(self.ambient.clone())

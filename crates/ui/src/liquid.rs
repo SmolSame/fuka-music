@@ -53,6 +53,8 @@ impl LiquidGlow {
 pub struct Liquid {
     radius: Pixels,
     edged: bool,
+    /// Whether the light follows the pointer.
+    follows: bool,
 }
 
 impl Liquid {
@@ -61,6 +63,16 @@ impl Liquid {
         Self {
             radius,
             edged: true,
+            follows: true,
+        }
+    }
+
+    /// The light on a small pane, a button or a row of tabs. It stands still, since a page has
+    /// many of them and each would draw the page again as the pointer moves.
+    pub fn still(radius: Pixels) -> Self {
+        Self {
+            follows: false,
+            ..Self::new(radius)
         }
     }
 
@@ -69,17 +81,22 @@ impl Liquid {
         Self {
             radius: Pixels::ZERO,
             edged: false,
+            follows: true,
         }
     }
 }
 
 impl RenderOnce for Liquid {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let Self { radius, edged } = self;
+        let Self {
+            radius,
+            edged,
+            follows,
+        } = self;
         canvas(
             |_, _, _| {},
             move |bounds, _, window, cx| {
-                let follows = animates(cx);
+                let follows = follows && animates(cx);
                 let pointer = window.mouse_position();
                 let near = match follows {
                     true => nearness(bounds, pointer),

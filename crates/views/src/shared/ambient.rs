@@ -350,7 +350,7 @@ impl Render for Ambient {
         // The field reaches into the corners the chrome rounds, so it takes that radius itself.
         // A framed field leaves its corners to the frame.
         let radius = match self.framed {
-            None => window_radius(window, cx),
+            None => super::window_radius(window, cx),
             Some(_) => None,
         };
 
@@ -430,17 +430,6 @@ fn playing(cx: &App) -> bool {
 /// glass on its controls as well, which only has the field to blur.
 pub(crate) fn shown(cx: &App) -> bool {
     Sonora::global(cx).settings.read(cx).ambient()
-}
-
-/// The radius of the window's own corners, where the chrome rounds them.
-#[cfg(any(target_os = "linux", target_os = "freebsd"))]
-fn window_radius(window: &Window, cx: &App) -> Option<Pixels> {
-    crate::chrome::window_radius(Sonora::global(cx).settings.read(cx), cx, window)
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
-fn window_radius(_window: &Window, _cx: &App) -> Option<Pixels> {
-    None
 }
 
 /// The colours in the order the field lays them down, the runner-up last. Each pool covers the

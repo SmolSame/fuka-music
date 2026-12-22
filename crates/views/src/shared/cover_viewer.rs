@@ -692,7 +692,7 @@ impl Render for CoverViewer {
             .child(match closing {
                 false => veil(
                     Shield::new("cover-viewer-backdrop"),
-                    theme.background,
+                    theme.ground(),
                     shown,
                     cx,
                 )
@@ -705,7 +705,7 @@ impl Render for CoverViewer {
                     }),
                 )
                 .into_any_element(),
-                true => veil(div(), theme.background, shown, cx).into_any_element(),
+                true => veil(div(), theme.ground(), shown, cx).into_any_element(),
             })
             .child(
                 div()

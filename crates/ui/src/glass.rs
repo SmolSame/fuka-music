@@ -23,10 +23,28 @@ const BAR_SATURATION: f32 = 1.8;
 
 /// The same for liquid glass, which is clearer and so blurs harder, or what is behind would tangle
 /// with the words on it.
-const LIQUID_POPOVER_FILL: f32 = 0.58;
-const LIQUID_BLUR: Pixels = px(20.);
-const LIQUID_BAR_FILL: f32 = 0.5;
-const LIQUID_BAR_BLUR: Pixels = px(24.);
+const LIQUID_POPOVER_FILL: f32 = 0.4;
+const LIQUID_BLUR: Pixels = px(12.);
+const LIQUID_PANEL_FILL: f32 = 0.6;
+const LIQUID_BAR_FILL: f32 = 0.3;
+const LIQUID_BAR_BLUR: Pixels = px(6.);
+/// How see-through the window's own fills are over the cover's colours.
+pub const WASH_TRANSPARENCY: f32 = 0.5;
+/// How wide the bent edge of liquid glass is, in the blurs of its pane.
+#[cfg(target_os = "linux")]
+const BAR_BEND: f32 = 3.;
+/// What the renderer in `patched/` reads a bend in. The saturation of a backdrop is a small number,
+/// so the bend rides in its tens. A renderer that does not know of it must not be asked.
+#[cfg(target_os = "linux")]
+const BEND_UNIT: f32 = 10.;
+
+/// `saturation` with the bent edge of liquid glass, where the renderer draws one.
+fn bent(saturation: f32) -> f32 {
+    #[cfg(target_os = "linux")]
+    return saturation + BAR_BEND * BEND_UNIT;
+    #[cfg(not(target_os = "linux"))]
+    saturation
+}
 
 /// Whether a surface that only frosts for the look of it should frost at all. A backdrop blur
 /// is the priciest thing the renderer does per frame, so the setting turns those off and each
@@ -43,6 +61,15 @@ pub fn popover_fill(cx: &App) -> Hsla {
     match blurring(cx) {
         true if liquid(cx) => theme.popover.opacity(LIQUID_POPOVER_FILL),
         true => theme.popover.opacity(POPOVER_FILL),
+        false => theme.popover,
+    }
+}
+
+/// The fill of a surface that holds more words than a menu, solid but for liquid glass.
+pub(crate) fn panel_fill(cx: &App) -> Hsla {
+    let theme = cx.theme();
+    match liquid(cx) {
+        true => theme.popover.opacity(LIQUID_PANEL_FILL),
         false => theme.popover,
     }
 }
@@ -70,6 +97,16 @@ pub trait Glass: Styled + Sized {
         }
     }
 
+    /// Gives a dialog, a notice or a tooltip its fill: the solid popover colour, or liquid glass
+    /// while that look is on.
+    fn panel_surface(self, cx: &App) -> Self {
+        let element = self.bg(panel_fill(cx));
+        match liquid(cx) {
+            true => element.backdrop_blur(LIQUID_BLUR),
+            false => element,
+        }
+    }
+
     /// Styles chrome that stays over scrolling content, the player bar and a table's head: a
     /// wide, saturated blur mixed most of the way to the popover colour at the window's own
     /// opacity. On a see-through window the bar then hides most of what scrolls under it, and
@@ -93,6 +130,10 @@ pub trait Glass: Styled + Sized {
                 (theme.popover, fill, 1. + (BAR_SATURATION - 1.) * kept)
             }
             false => (theme.popover.opacity(theme.opacity), solid, BAR_SATURATION),
+        };
+        let saturation = match liquid(cx) {
+            true => bent(saturation),
+            false => saturation,
         };
         self.backdrop_blur(blur)
             .backdrop_saturate(saturation)
@@ -144,6 +185,17 @@ pub trait Glass: Styled + Sized {
     {
         match liquid(cx) {
             true => self.child(Liquid::new(radius)),
+            false => self,
+        }
+    }
+
+    /// The same light standing still, for the small panes a page has many of.
+    fn edge_lit(self, radius: Pixels, cx: &App) -> Self
+    where
+        Self: ParentElement,
+    {
+        match liquid(cx) {
+            true => self.child(Liquid::still(radius)),
             false => self,
         }
     }

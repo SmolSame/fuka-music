@@ -817,7 +817,7 @@ impl FullscreenView {
         // meta is still fading and every frame already carries the most layers.
         let shadowed = shared::effects() && ShellSwap::global(cx).phase == Phase::Settled;
         let shadow = TEXT_SHADOW.map(|blur| {
-            TextShadow::new(theme.background.opacity(TEXT_SHADOW_STRENGTH)).blur(px(blur))
+            TextShadow::new(theme.ground().opacity(TEXT_SHADOW_STRENGTH)).blur(px(blur))
         });
         let trailing = |track: Option<&music::Track>| {
             div()

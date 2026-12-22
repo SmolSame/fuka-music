@@ -151,6 +151,9 @@ pub(crate) fn foot_fade(
     }
     let last = edges.len() - 2;
     let haze = |at: Pixels| ground.opacity(FOOT_HAZE * VeilRamp::Gentle.at(at / band));
+    // Over the desktop the haze would stand as a darker band. Clear glass needs it over the
+    // cover's colours, or white covers passing behind the bar drown its words.
+    let hazed = !theme.transparent || (ui::liquid(cx) && ui::Backed::get(cx));
     div()
         .absolute()
         .left_0()
@@ -166,7 +169,7 @@ pub(crate) fn foot_fade(
             corners,
             window,
         ))
-        .when(!theme.transparent, |this| {
+        .when(hazed, |this| {
             this.child(div().absolute().inset_0().flex().flex_col().children(
                 edges.windows(2).enumerate().map(|(piece, span)| {
                     div()

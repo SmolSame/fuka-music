@@ -113,6 +113,7 @@ impl SettingsView {
                     });
                 })),
         )
+        .cost(t!("settings-player-bar-wave-motion-cost"))
         .into_any_element()
     }
 

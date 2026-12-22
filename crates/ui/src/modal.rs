@@ -12,8 +12,10 @@ use gpui::{
 
 use crate::button::Button;
 use crate::form::{FORM_CONTEXT, Submit};
+use crate::glass::{Glass as _, panel_fill};
 use crate::input::FocusAfterFrame as _;
 use crate::linger::Linger;
+use crate::liquid::liquid;
 use crate::menu::{ESCAPE_KEY, menu_open};
 use crate::metrics::{Rounding, Text, snapped};
 use crate::motion::Rising as _;
@@ -342,6 +344,9 @@ impl RenderOnce for Modal {
         // panel centres in the room under the bar.
         let chrome = snapped(theme.metrics.title_bar, window);
         let viewport = window.viewport_size();
+        let ceiling = viewport.height - chrome - theme.metrics.inset * 2.;
+        let glassy = liquid(cx);
+        let fill = panel_fill(cx);
         let frame = div()
             .w(viewport.width)
             .h(viewport.height)
@@ -380,13 +385,14 @@ impl RenderOnce for Modal {
                     .occlude()
                     .w(theme.metrics.cover * WIDTH)
                     .max_w_full()
-                    .max_h_full()
+                    .max_h(ceiling)
                     .flex()
                     .flex_col()
                     .rounded(corners(theme.radius))
                     .border_1()
                     .border_color(theme.border)
-                    .bg(theme.popover)
+                    .bg(fill)
+                    .lit(corners(theme.radius), cx)
                     .shadow_lg()
                     .overflow_hidden()
                     .child(
@@ -503,7 +509,22 @@ impl RenderOnce for Modal {
                         )
                     });
                 panel.style().refine(&overrides);
-                Linger::new(leaving, panel.rising("modal-rise"))
+                let rising = panel.rising("modal-rise");
+                // the blur lies under the panel, since the panel rises in a filtered layer
+                Linger::new(
+                    leaving,
+                    match glassy {
+                        true => div()
+                            .relative()
+                            .flex()
+                            .flex_col()
+                            .max_w_full()
+                            .frost_under(corners(theme.radius), "modal-frost", cx)
+                            .child(rising)
+                            .into_any_element(),
+                        false => rising.into_any_element(),
+                    },
+                )
             });
 
         let popup = deferred(

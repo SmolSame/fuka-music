@@ -946,6 +946,11 @@ impl Theme {
         self.title_bar_border = mix(self.title_bar_border, film, FILM);
     }
 
+    /// The page's color without the see-through look, for what has to cover what is behind it.
+    pub fn ground(&self) -> Hsla {
+        self.background.alpha(1.)
+    }
+
     pub fn text(&self, step: Text) -> Pixels {
         px((self.font_size / px(1.) * step.ratio()).round())
     }

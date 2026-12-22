@@ -4,7 +4,7 @@ use gpui::accesskit::{Role, Toggled};
 use gpui::prelude::*;
 use gpui::{
     AnyElement, App, Div, ElementId, Hsla, PathBuilder, Pixels, Rems, SharedString, Window, canvas,
-    div, point, px, rems,
+    div, point, px, rems, svg,
 };
 use i18n::t;
 use ui::{ActiveTheme as _, Button, Label, OptionCard, Picker, Room, SpokenLabel, Switch, TabBar};
@@ -54,6 +54,7 @@ pub(super) fn told_by(key: &str, detail: &str) -> Titled {
 pub(crate) struct Row {
     title: SharedString,
     detail: Option<SharedString>,
+    cost: Option<SharedString>,
     warning: Option<SharedString>,
     status: Option<SharedString>,
     control: AnyElement,
@@ -67,6 +68,7 @@ impl Row {
         Self {
             title,
             detail,
+            cost: None,
             warning: None,
             status: None,
             control: control.into_any_element(),
@@ -111,6 +113,13 @@ impl Row {
         self
     }
 
+    /// Says in a line of its own how much harder the computer works with the setting on. Only for
+    /// one whose cost was measured and is worth knowing.
+    pub(crate) fn cost(mut self, cost: SharedString) -> Self {
+        self.cost = Some(cost);
+        self
+    }
+
     /// Puts a warning about the setting behind a red mark before the control, for a setting
     /// something else takes out of use.
     pub(crate) fn warning(mut self, warning: SharedString) -> Self {
@@ -148,6 +157,7 @@ impl RenderOnce for Row {
         let Self {
             title,
             detail,
+            cost,
             warning,
             status,
             control,
@@ -207,6 +217,26 @@ impl RenderOnce for Row {
                         ),
                     )
                     .children(detail.map(|detail| words("detail", detail)))
+                    .children(cost.map(|cost| {
+                        div()
+                            .flex()
+                            .items_start()
+                            .gap_1p5()
+                            .child(
+                                svg()
+                                    .path(icons::path("icons/gauge.svg"))
+                                    .flex_none()
+                                    .mt(px(3.))
+                                    .size(theme.text(ui::Text::Small))
+                                    .text_color(theme.status_warning),
+                            )
+                            .child(
+                                words("cost", cost)
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_color(theme.foreground),
+                            )
+                    }))
                     .children(status.map(|status| words("status", status))),
             )
             .child(

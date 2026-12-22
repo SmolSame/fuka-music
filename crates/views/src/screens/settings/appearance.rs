@@ -379,6 +379,7 @@ impl SettingsView {
             true => t!("settings-liquid-detail"),
             false => t!("settings-liquid-needs-blur"),
         })
+        .cost(t!("settings-liquid-cost"))
         .into_any_element()
     }
 
@@ -532,7 +533,9 @@ impl SettingsView {
             })
             .child(choose);
 
-        Row::new(told("settings-background-image"), control).into_any_element()
+        Row::new(told("settings-background-image"), control)
+            .cost(t!("settings-background-image-cost"))
+            .into_any_element()
     }
 
     /// Asks for an image file and lays it behind the window once it decodes. A file that does

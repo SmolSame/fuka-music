@@ -330,3 +330,23 @@ song-fan-plays = { $count ->
     [one] { $shown } play
    *[other] { $shown } plays
 }
+
+# what's new, shown once after an update
+whats-new-title = What's new in Fuka { $version }
+whats-new-done = Got it
+whats-new-glass = Liquid glass
+whats-new-glass-detail = Clear glass over the whole app, washed in the colours of the cover. Off until you turn it on: Settings → Appearance
+whats-new-speed = Playback speed
+whats-new-speed-detail = 0.5× to 2×, and voices keep their pitch. The button is in the player bar
+whats-new-block = Block a song or an artist
+whats-new-block-detail = Right-click a song and choose Don't play. Radio, shuffle and playlists skip it from then on
+whats-new-follow = Follow a Spotify playlist
+whats-new-follow-detail = Tick the box when you bring one over with its link. New songs are added once a day
+whats-new-paste = Paste a link anywhere
+whats-new-paste-detail = Press Ctrl+V with a link to a song, an album or a playlist, and it opens
+whats-new-unplug = Pauses when headphones come off
+whats-new-unplug-detail = Pull them out or lose the Bluetooth connection, and the music waits for you
+whats-new-search = Tidier search
+whats-new-search-detail = The best match stands first, and playlists have their own tab apart from albums
+whats-new-lighter = Lighter on memory
+whats-new-lighter-detail = Fuka gives back the memory it does not need while it plays

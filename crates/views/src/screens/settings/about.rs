@@ -13,6 +13,7 @@ use super::{Beside, Group, SettingsView, Slot};
 use crate::shared::confirm::Confirm;
 use crate::shared::format::relative_stamp;
 use crate::shared::row_button::RowButton as _;
+use crate::shared::whats_new::WhatsNew;
 
 /// How large the app icon stands, in covers.
 const MARK_TILE: f32 = 0.5;
@@ -84,7 +85,12 @@ impl SettingsView {
         vec![
             Group::new("settings-group-updates")
                 .rows([Slot::Version, Slot::Updates].into_iter().chain(itself)),
-            Group::new("settings-group-project").rows([Slot::Log, Slot::License, Slot::Source]),
+            Group::new("settings-group-project").rows([
+                Slot::News,
+                Slot::Log,
+                Slot::License,
+                Slot::Source,
+            ]),
         ]
     }
 
@@ -208,6 +214,14 @@ impl SettingsView {
         .flex_none();
 
         Row::tabs(told("settings-update-channel"), choices).into_any_element()
+    }
+
+    /// The row that shows again what the running version brought.
+    pub(super) fn news_row(&self) -> AnyElement {
+        Button::new("open-whats-new")
+            .label(t!("settings-whats-new-open"))
+            .on_click(|_, _, cx| WhatsNew::open(cx))
+            .into_any_element()
     }
 
     /// The row that opens a copy of the current log file in whatever the system reads text

@@ -736,6 +736,14 @@ impl RenderOnce for Button {
         let tracked = interactive && !hoverless && glow_color.is_some();
         let pressed = state_style(active, pressed, frosting);
         let overrides = std::mem::take(base.style());
+        // Under liquid glass a button with a body of its own catches the light along its edge.
+        let paned = interactive
+            && !backgroundless
+            && (palette.background.is_some() || palette.border.is_some());
+        let rim = overrides
+            .corner_radii
+            .top_left
+            .map_or(radius, |radius| radius.to_pixels(window.rem_size()));
         let natural = label.as_ref().filter(|_| fits).map(|label| {
             let mut text = TextStyleRefinement::default();
             if small {
@@ -897,6 +905,7 @@ impl RenderOnce for Button {
             .when_some(palette.border, |this, border| {
                 this.border_1().border_color(border)
             })
+            .when(paned, |this| this.edge_lit(rim, cx))
             .when(interactive, |this| this.cursor_pointer())
             .when_some(
                 tooltip.filter(|_| interactive && expanded != Some(true)),

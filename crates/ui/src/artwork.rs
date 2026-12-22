@@ -1159,6 +1159,15 @@ pub(crate) fn sample_palette(url: SharedString, cx: &mut App) -> Task<CoverPalet
     })
 }
 
+/// The cover at `url` decoded to fit `edge`, for a caller that makes something else of it. The
+/// cache neither answers nor keeps it.
+pub(crate) fn sample(url: SharedString, edge: u32, cx: &mut App) -> Task<Option<Arc<RenderImage>>> {
+    let resource = resource(url);
+    let load = ArtworkAssetLoader::load(ArtworkSource { resource, edge }, cx);
+
+    cx.background_spawn(async move { load.await.ok().map(|decoded| decoded.image) })
+}
+
 pub fn artwork_usage(cx: &App) -> Option<(usize, usize)> {
     let installed = cx.try_global::<Installed>()?;
     let cache = installed.0.read(cx);

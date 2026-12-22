@@ -701,7 +701,7 @@ impl Render for LoginView {
             .rounded(ui::corners(theme.radius))
             .border_1()
             .border_color(theme.border.opacity(0.7))
-            .bg(theme.background.opacity(0.62))
+            .bg(theme.ground().opacity(0.62))
             .backdrop_blur(FROST)
             .shadow_lg()
             .child(

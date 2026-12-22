@@ -13,6 +13,7 @@ pub(crate) mod confirm;
 pub(crate) mod countdown;
 pub(crate) mod cover_hue;
 pub(crate) mod cover_viewer;
+pub(crate) mod cover_wash;
 pub(crate) mod device_code;
 pub(crate) mod device_menu;
 pub(crate) mod equalizer;
@@ -58,6 +59,7 @@ pub(crate) mod unfold;
 pub(crate) mod visualizer;
 pub(crate) mod volume;
 pub(crate) mod wave;
+pub(crate) mod whats_new;
 pub(crate) mod widevine;
 
 pub(crate) use ui::effects;
@@ -87,4 +89,15 @@ pub(crate) fn quiet(theme: &ui::Theme) -> gpui::Hsla {
 pub(crate) fn copy_text(text: impl Into<String>, toast: &'static str, cx: &mut gpui::App) {
     cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.into()));
     state::Toasts::show(state::Outcome::Done, toast, cx);
+}
+
+/// The radius of the window's own corners, where the chrome rounds them.
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+pub(crate) fn window_radius(window: &gpui::Window, cx: &gpui::App) -> Option<gpui::Pixels> {
+    crate::chrome::window_radius(state::Sonora::global(cx).settings.read(cx), cx, window)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+pub(crate) fn window_radius(_: &gpui::Window, _: &gpui::App) -> Option<gpui::Pixels> {
+    None
 }

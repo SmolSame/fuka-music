@@ -13,7 +13,8 @@ use i18n::t;
 use music::SoundServer;
 use state::{AppSettings, Requirement, Requirements, Sonora, UpdateState, Updates};
 use ui::{
-    ActiveTheme as _, ArrowRing, Button, Linger, Springs, Sprung, Text, Unfold, corners, spring,
+    ActiveTheme as _, ArrowRing, Button, Glass as _, Linger, Springs, Sprung, Text, Unfold,
+    corners, spring,
 };
 
 const ICON: Pixels = px(18.);
@@ -506,7 +507,8 @@ fn card_element(card: Card, window: &mut Window, cx: &mut App) -> AnyElement {
         .border_1()
         .border_color(theme.border)
         .shadow_lg()
-        .bg(theme.popover)
+        .panel_surface(cx)
+        .lit(outer, cx)
         .text_size(theme.text(Text::Label))
         .text_color(theme.popover_foreground)
         .child(content)

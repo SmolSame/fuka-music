@@ -12,6 +12,7 @@ use gpui::{
     Window, canvas, div, point, px,
 };
 
+use crate::glass::Glass as _;
 use crate::metrics::Text;
 use crate::theme::ActiveTheme as _;
 
@@ -252,7 +253,8 @@ impl Render for Tooltip {
             .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
-            .bg(theme.popover)
+            .panel_surface(cx)
+            .edge_lit(theme.radius, cx)
             .text_size(theme.text(Text::Small))
             .text_color(theme.popover_foreground)
             .child(match self.raw {

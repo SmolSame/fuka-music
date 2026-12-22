@@ -246,7 +246,7 @@ impl Render for MiniPlayer {
                         .absolute()
                         .inset_0()
                         .rounded((radius - EDGE).max(Pixels::ZERO))
-                        .bg(theme.background.opacity(veil)),
+                        .bg(theme.ground().opacity(veil)),
                 )
         });
         let (open, turn, close) = (self.open, self.turn, self.close);
@@ -268,7 +268,7 @@ impl Render for MiniPlayer {
             .rounded(radius)
             .border(EDGE)
             .border_color(theme.border)
-            .bg(theme.background)
+            .bg(theme.ground())
             .text_color(theme.foreground)
             .overflow_hidden()
             .children(backdrop)

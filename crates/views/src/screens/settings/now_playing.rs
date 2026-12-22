@@ -89,6 +89,7 @@ impl SettingsView {
             told("settings-group-background"),
             div().flex().items_center().gap_2().children([field, drift]),
         )
+        .cost(t!("settings-ambient-motion-cost"))
         .into_any_element()
     }
 
@@ -113,7 +114,8 @@ impl SettingsView {
                     }))
             }));
 
-        let row = Row::picker(told("settings-visualizer"), picker);
+        let row =
+            Row::picker(told("settings-visualizer"), picker).cost(t!("settings-visualizer-cost"));
         match self.local_only(cx) {
             Some(note) => row.warning(note),
             None => row,

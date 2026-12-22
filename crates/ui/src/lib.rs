@@ -75,6 +75,7 @@ mod veil;
 mod view;
 mod visualizer;
 mod wallpaper;
+mod wash;
 mod waves;
 
 pub use arrow_ring::ArrowRing;
@@ -101,7 +102,9 @@ pub use fin_sea::{Drop as SeaDrop, FinSea, Surge};
 pub use fin_wave::FinWave;
 pub use flight::{Flight, Zoom};
 pub use form::{FORM_CONTEXT, Field, Form, NextField, PreviousField, Submit, step_focus};
-pub use glass::{BAR_FILL, GLASS_BLUR, GLASS_FILL, Glass, blurring, popover_fill};
+pub use glass::{
+    BAR_FILL, GLASS_BLUR, GLASS_FILL, Glass, WASH_TRANSPARENCY, blurring, popover_fill,
+};
 pub use glide::{Glide, ScrollPosition, scrolling};
 pub use hint::Hint;
 pub use hold::{Held, Hold, held};
@@ -185,4 +188,5 @@ pub use veil::{VeilEdge, VeilRamp, effects, veil};
 pub use view::Mode;
 pub use visualizer::{Levels, Visualizer, VisualizerStyle};
 pub use wallpaper::{Backed, WALLPAPER_TRANSPARENCY, cutout, cutout_file, wallpaper};
+pub use wash::wash;
 pub use waves::Waves;

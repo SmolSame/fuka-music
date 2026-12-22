@@ -672,7 +672,7 @@ impl Render for Powerbar {
             .id("powerbar-scrim")
             .absolute()
             .inset_0()
-            .bg(theme.background.opacity(SCRIM * fade))
+            .bg(theme.ground().opacity(SCRIM * fade))
             .when(frosted && SCRIM_BLUR * fade > BLUR_LEAST, |this| {
                 this.backdrop_blur(SCRIM_BLUR * fade)
             })

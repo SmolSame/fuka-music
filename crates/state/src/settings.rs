@@ -1293,6 +1293,8 @@ struct StateValues {
     /// Whether the tag editor puts back the dates of the files it rewrites, as the listener
     /// last left its checkbox.
     keep_tag_dates: bool,
+    /// The version that ran last. It is empty when that one was too old to say.
+    last_version: String,
 }
 
 impl Default for StateValues {
@@ -1329,6 +1331,7 @@ impl Default for StateValues {
             equalizer_advanced: false,
             equalizer_scratch: None,
             keep_tag_dates: false,
+            last_version: String::new(),
         }
     }
 }
@@ -1511,6 +1514,8 @@ pub struct AppSettings {
     /// Set once a save gives up after its retries, so the failure toast shows once until a
     /// save lands again.
     failing: bool,
+    /// Whether there was no state to read, which makes this the first launch.
+    fresh: bool,
 }
 
 /// Emitted after settings reload or the selected custom palette changes.
@@ -1529,9 +1534,13 @@ impl AppSettings {
     /// `settings.toml`, the `settings.json` an older Sonora kept beside it is moved over once,
     /// and without either a file holding only the header is made, so there is one to edit.
     fn load_from(path: PathBuf, store: StateStore) -> Self {
+        let mut fresh = false;
         let mut state = match store.load() {
             Ok(Some(saved)) => saved,
-            Ok(None) => StateValues::default(),
+            Ok(None) => {
+                fresh = true;
+                StateValues::default()
+            }
             Err(error) => {
                 log::warn!("settings: cannot load app state: {error:#}");
                 StateValues::default()
@@ -1637,6 +1646,7 @@ impl AppSettings {
             watcher: None,
             reload: None,
             failing: false,
+            fresh,
         }
     }
 
@@ -2320,8 +2330,11 @@ impl AppSettings {
             rounding: Rounding::from_id(self.rounding()),
             rows: self.row_size(),
             font: self.font_size(),
-            transparent: self.transparent(),
-            transparency: self.transparency(),
+            transparent: self.transparent() || self.washed(),
+            transparency: match self.washed() {
+                true => ui::WASH_TRANSPARENCY,
+                false => self.transparency(),
+            },
             blur: self.blur(),
             liquid: self.liquid(),
             blur_window: self.blur_window(),
@@ -2383,6 +2396,15 @@ impl AppSettings {
             Some(_) => self.transparency() > 0.,
             None => self.values.window.transparent,
         }
+    }
+
+    /// Whether the colours of the cover are washed over the whole window, which goes with liquid
+    /// glass. A window that shows the desktop or a picture already has something behind the glass.
+    pub fn washed(&self) -> bool {
+        self.liquid()
+            && self.blur()
+            && self.background_image().is_none()
+            && !self.values.window.transparent
     }
 
     /// How see-through the window is over the background image when there is one, and over
@@ -2574,6 +2596,29 @@ impl AppSettings {
     pub fn reset_panels(&mut self, cx: &mut Context<Self>) {
         self.values.panels = None;
         self.schedule_save(cx);
+    }
+
+    /// Notes that `running` is the version in use. Answers the version that ran before it when
+    /// that was another one, empty when it was too old to say, and `None` on the first launch.
+    pub fn arrive(&mut self, running: &str, cx: &mut Context<Self>) -> Option<String> {
+        if self.state.last_version == running {
+            return None;
+        }
+        let before = std::mem::replace(&mut self.state.last_version, running.to_owned());
+        self.save_state_quietly(cx);
+        (!self.fresh).then_some(before)
+    }
+
+    /// Puts an item a new version brought where it usually stands, for a listener who arranged
+    /// the bars before there was one. Bars left alone have it already.
+    pub fn introduce(&mut self, item: Item, cx: &mut Context<Self>) {
+        if self.values.panels.is_none() {
+            return;
+        }
+        let mut panels = self.panels();
+        if panels.show(item).is_some() {
+            self.set_panels(panels, cx);
+        }
     }
 
     pub fn set_sessions_official(&mut self, official: bool, cx: &mut Context<Self>) {
@@ -4556,6 +4601,31 @@ mod tests {
     fn settings_in(root: &tempfile::TempDir) -> AppSettings {
         let store = StateStore::new(Database::at(root.path().join("state.sqlite")));
         AppSettings::load_from(root.path().join("settings.toml"), store)
+    }
+
+    #[gpui::test]
+    fn a_new_version_is_noticed_once_and_brings_its_button(cx: &mut gpui::TestAppContext) {
+        let root = tempfile::tempdir().unwrap();
+        let first = cx.new(|_| settings_in(&root));
+        first.update(cx, |settings, cx| {
+            assert_eq!(settings.arrive("1.2.1", cx), None);
+            settings.introduce(Item::Speed, cx);
+            assert!(settings.values.panels.is_none());
+            let mut panels = settings.panels();
+            panels.hide(Item::Speed);
+            settings.set_panels(panels, cx);
+        });
+        cx.executor().advance_clock(SAVE_DELAY);
+        cx.run_until_parked();
+
+        let second = cx.new(|_| settings_in(&root));
+        second.update(cx, |settings, cx| {
+            assert_eq!(settings.arrive("1.3.0", cx).as_deref(), Some("1.2.1"));
+            assert_eq!(settings.arrive("1.3.0", cx), None);
+            assert!(!settings.panels().holds(Item::Speed));
+            settings.introduce(Item::Speed, cx);
+            assert!(settings.panels().holds(Item::Speed));
+        });
     }
 
     #[gpui::test]

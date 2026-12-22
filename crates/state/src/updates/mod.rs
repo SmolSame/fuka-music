@@ -785,6 +785,12 @@ fn keep(
     Ok((file.into_temp_path(), checksum))
 }
 
+/// Whether `version` came out before `other`. One that does not read as a version, such as the
+/// empty one of a build too old to say, came before all that do.
+pub fn before(version: &str, other: &str) -> bool {
+    ordered(version) < ordered(other)
+}
+
 /// Whether `offered` on `channel` should replace the running build. Within the running build's
 /// own channel only a newer build counts. From the other channel any build does, since choosing
 /// that channel asks to move to it.
