@@ -18,4 +18,5 @@ pub mod ranged;
 pub mod sink;
 pub mod spectrum;
 pub mod stream;
+pub mod stretch;
 pub mod trim;

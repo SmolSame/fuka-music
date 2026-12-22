@@ -29,7 +29,7 @@ use futures::future::BoxFuture;
 use music::vault::Shelf;
 use music::{
     Ask, Encoding, Fraction, Normalisation, PlaybackConfig, PlaybackEvent, PlaybackEvents,
-    PlaybackFactory, Player, TrackId, TrackSignal, Tuning,
+    PlaybackFactory, Player, Speed, TrackId, TrackSignal, Tuning,
 };
 use sound::audio::{Chain, Volume};
 use sound::decode::Decoded;
@@ -325,6 +325,8 @@ enum Job<F: Fetch> {
     Normalise(bool),
     /// How long one track fades into the next from now on, zero for not at all.
     Crossfade(Duration),
+    /// Plays what is decoded from here on at this speed.
+    Speed(Speed),
 }
 
 struct Handle {
@@ -585,6 +587,7 @@ async fn engine_loop<F: Fetch>(
     let interval = config.position_interval;
     let normalisation = config.tuning.normalisation;
     let fading = config.tuning.crossfade;
+    let paced_at = config.tuning.speed;
     let spawned = std::thread::Builder::new()
         .name(format!("{}-audio", fetch.name()))
         .spawn(move || {
@@ -600,6 +603,7 @@ async fn engine_loop<F: Fetch>(
                 interval,
                 normalisation,
                 fading,
+                paced_at,
                 heard_audio,
             )
         });
@@ -613,6 +617,7 @@ async fn engine_loop<F: Fetch>(
     let mut ask = config.tuning.ask;
     let mut normalise = config.tuning.normalisation;
     let mut crossfade = config.tuning.crossfade;
+    let mut speed = config.tuning.speed;
     // Whether the load being fetched fades in over the track still playing, which then plays on
     // until it arrives.
     let mut fade_in = false;
@@ -866,6 +871,10 @@ async fn engine_loop<F: Fetch>(
                         if tuning.crossfade != crossfade {
                             crossfade = tuning.crossfade;
                             jobs.send(Job::Crossfade(crossfade)).ok();
+                        }
+                        if tuning.speed != speed {
+                            speed = tuning.speed;
+                            jobs.send(Job::Speed(speed)).ok();
                         }
                         if tuning.normalisation != normalise {
                             normalise = tuning.normalisation;
@@ -1160,8 +1169,10 @@ fn queue_segue<F: Fetch>(
 /// starts as the new track's first audio is written, within a moment of this.
 fn retire_later(retired: &mut Option<AbortOnDrop>, crossfade: Duration) {
     if let Some(watch) = retired.take() {
+        // at the slowest speed a fade lasts that much longer
+        let fade = crossfade.div_f64(Speed::SLOWEST.rate());
         tokio::spawn(async move {
-            tokio::time::sleep(crossfade + RETIRE_GRACE).await;
+            tokio::time::sleep(fade + RETIRE_GRACE).await;
             drop(watch);
         });
     }
@@ -1387,6 +1398,7 @@ fn audio_loop<F: Fetch>(
     interval: Duration,
     mut normalise: bool,
     mut crossfade: Duration,
+    speed: Speed,
     heard: Heard,
 ) {
     let mut paced = match Paced::open(cue.clone(), chain, changed.clone()) {
@@ -1402,6 +1414,8 @@ fn audio_loop<F: Fetch>(
             return;
         }
     };
+
+    paced.set_speed(speed);
 
     let mut current: Option<Playing<F>> = None;
     let mut written = 0u64;
@@ -1548,7 +1562,12 @@ fn audio_loop<F: Fetch>(
                     let first = match (&mut opened, &mut fading) {
                         (Some(held), Some(mix)) => {
                             let mut first = Vec::new();
-                            for _ in 0..FADE_LEAD_CHUNKS {
+                            // a change of speed holds sound back too, before it gives any out
+                            let lead = match paced.speed() == Speed::NORMAL {
+                                true => FADE_LEAD_CHUNKS,
+                                false => FADE_LEAD_CHUNKS * 2,
+                            };
+                            for _ in 0..lead {
                                 let Some(samples) = held.take(CHUNK, Vec::new()) else {
                                     break;
                                 };
@@ -1757,6 +1776,7 @@ fn audio_loop<F: Fetch>(
                 }
                 Job::Gain(level) => paced.set_volume(level),
                 Job::Crossfade(length) => crossfade = length,
+                Job::Speed(speed) => paced.set_speed(speed),
                 Job::Normalise(on) => {
                     normalise = on;
                     if let Some(held) = &mut current {
@@ -1981,8 +2001,8 @@ struct Outgoing {
 }
 
 /// How much more of the old track is read than the fade takes, to cover it playing on while the
-/// new track opens and the tail is converted.
-const OUTGOING_SLACK: Duration = Duration::from_secs(1);
+/// new track opens and the tail is converted. It is a second at the fastest speed.
+const OUTGOING_SLACK: Duration = Duration::from_secs(2);
 
 impl Outgoing {
     /// The fade over this tail into a track in `channels` at `rate`, starting where the old

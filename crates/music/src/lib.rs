@@ -64,6 +64,7 @@ pub use sound::audio::Meter;
 pub use sound::equalizer::{self, Equalizer};
 pub use sound::output::{self, Server as SoundServer, missing_bridge};
 pub use sound::spectrum::{Analyzer, Level, Listening, Spectrum, Watch};
+pub use sound::stretch::Speed;
 
 pub const LOCAL_TRACK_PREFIX: &str = "local:";
 pub const LOCAL_ALBUM_PREFIX: &str = "local-album:";
@@ -665,6 +666,9 @@ pub struct Tuning {
     /// end of a track with the start of the one lined up behind it, and a track the listener
     /// picks with the one playing. Soloist plays through Spotify's own player and ignores it.
     pub crossfade: Duration,
+    /// How fast tracks play, with their pitch kept. Soloist ignores it, since the sound never
+    /// passes through here.
+    pub speed: Speed,
 }
 
 /// What a track is fetched at. The engine hands it to every fetch, so a change reaches the

@@ -149,6 +149,7 @@ enum Slot {
     SponsorBlock,
     SkipAiMusic,
     Blocked,
+    SpotifyFollows,
     KeepTracks,
     CacheSize,
     CacheUsage,
@@ -446,6 +447,9 @@ impl SettingsView {
         playback.update(cx, |playback, cx| playback.measure_storage(cx));
         let trail = router::trail(cx);
         cx.observe(&trail, |this, _, cx| this.poll_storage(cx))
+            .detach();
+        let follows = Sonora::global(cx).follows.clone();
+        cx.observe(&follows, |this, _, cx| this.remeasure(cx))
             .detach();
         cx.observe(&Sonora::global(cx).radio_stations.clone(), |this, _, cx| {
             this.remeasure(cx)
@@ -897,7 +901,7 @@ impl SettingsView {
     /// The groups a page shows, in order.
     fn groups(&self, page: SettingsPage, cx: &App) -> Vec<Group> {
         match page {
-            SettingsPage::Providers => self.accounts_groups(),
+            SettingsPage::Providers => self.accounts_groups(cx),
             SettingsPage::Appearance => self.appearance_groups(),
             SettingsPage::PlayerBar => self.player_bar_groups(),
             SettingsPage::NowPlaying => self.now_playing_groups(cx),
@@ -1257,6 +1261,10 @@ impl SettingsView {
                 t!("settings-skip-ai-music"),
                 t!("settings-skip-ai-music-detail"),
             ),
+            Slot::SpotifyFollows => (
+                t!("settings-spotify-follows"),
+                t!("settings-spotify-follows-detail"),
+            ),
             Slot::Blocked => (t!("settings-blocked"), t!("settings-blocked-detail")),
             Slot::KeepTracks => (
                 t!("settings-keep-tracks"),
@@ -1496,6 +1504,7 @@ impl SettingsView {
             Slot::Crossfade => self.crossfade_row(cx),
             Slot::SponsorBlock => self.sponsorblock_row(cx),
             Slot::SkipAiMusic => self.skip_ai_music_row(cx),
+            Slot::SpotifyFollows => self.spotify_follows_row(cx),
             Slot::Blocked => self.blocked_row(cx),
             Slot::KeepTracks => self.keep_tracks_row(cx),
             Slot::CacheSize => self.cache_size_row(cx),

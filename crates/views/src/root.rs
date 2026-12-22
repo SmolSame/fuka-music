@@ -2128,7 +2128,9 @@ fn paste_link(cx: &mut App) {
         .links
         .clone()
         .update(cx, |links, cx| links.open(&text, cx));
-    if !opened && music::link::address(&text).is_some() {
+    let page = music::link::address(&text)
+        .is_some_and(|url| matches!(url.scheme(), "http" | "https") && url.host().is_some());
+    if !opened && page {
         Toasts::show(Outcome::Failed, "toast-link-unreadable", cx);
     }
 }

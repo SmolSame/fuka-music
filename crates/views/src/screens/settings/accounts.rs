@@ -16,7 +16,8 @@ use ui::{
     MenuItem, Modal, Picker, Radio, Room, Skeleton, Text, Theme, mix,
 };
 
-use super::rows::DashedOutline;
+use super::Row;
+use super::rows::{DashedOutline, told};
 use super::{Group, SettingsView, Slot};
 use crate::shared::device_code::device_code;
 use crate::shared::local;
@@ -98,12 +99,62 @@ pub(super) struct Kept {
 }
 
 impl SettingsView {
-    pub(super) fn accounts_groups(&self) -> Vec<Group> {
-        vec![Group::new("settings-group-library").rows([
-            Slot::AccountsLink,
-            Slot::LocalFolder,
-            Slot::RadioLink,
-        ])]
+    pub(super) fn accounts_groups(&self, cx: &App) -> Vec<Group> {
+        let following = !Sonora::global(cx).follows.read(cx).shown(cx).is_empty();
+        vec![
+            Group::new("settings-group-library")
+                .rows([Slot::AccountsLink, Slot::LocalFolder, Slot::RadioLink])
+                .rows(following.then_some(Slot::SpotifyFollows)),
+        ]
+    }
+
+    /// The Spotify playlists kept up to date here, each as a button that stops that, with one
+    /// that brings all of them up to date at once.
+    pub(super) fn spotify_follows_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = *cx.theme();
+        let follows = Sonora::global(cx).follows.clone();
+        let state = follows.read(cx);
+        let checking = state.checking();
+        let check = Button::new("spotify-follows-check")
+            .label(match checking {
+                true => t!("settings-spotify-follows-checking"),
+                false => t!("settings-spotify-follows-check"),
+            })
+            .small()
+            .outline()
+            .disabled(checking)
+            .on_click({
+                let follows = follows.clone();
+                move |_, _, cx| follows.update(cx, |follows, cx| follows.check(true, cx))
+            });
+        let held = state.shown(cx).into_iter().map(|follow| {
+            let (follows, playlist) = (follows.clone(), follow.playlist.clone());
+            Button::new(SharedString::from(format!(
+                "spotify-follow-{}",
+                follow.playlist
+            )))
+            .label(follow.name.clone())
+            .icon("icons/x.svg")
+            .tooltip("settings-spotify-follows-stop")
+            .small()
+            .outline()
+            .max_w_full()
+            .when(follow.failed, |button| button.text_color(theme.danger))
+            .on_click(move |_, _, cx| follows.update(cx, |follows, cx| follows.end(&playlist, cx)))
+        });
+        let held = div()
+            .flex()
+            .flex_wrap()
+            .gap_2()
+            .pb(theme.metrics.pad)
+            .children(held);
+
+        div()
+            .flex()
+            .flex_col()
+            .child(Row::new(told("settings-spotify-follows"), check))
+            .child(held)
+            .into_any_element()
     }
 
     /// The streaming services page: a card per provider and guest mode, then the library

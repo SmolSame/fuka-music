@@ -75,6 +75,9 @@ pub struct Stub {
     /// Whether the provider mixed the song in as a recommendation, as smart shuffle does.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub recommended: bool,
+    /// Whether the listener put this very song in the queue.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub chosen: bool,
     /// When the track came out, which Apple Music's AI marks need to tell an older band from a
     /// newer AI project filed under the same name.
     #[serde(
@@ -119,6 +122,8 @@ struct Entry<O> {
     kind: QueueKind,
     /// Whether the provider mixed the song in as a recommendation, as smart shuffle does.
     recommended: bool,
+    /// Whether the listener put this very song here, which holds wherever it moves to.
+    chosen: bool,
 }
 
 /// Where fetched tracks go in the queue.
@@ -203,6 +208,16 @@ impl<O> Entry<O> {
             origin,
             kind,
             recommended: false,
+            chosen: kind == QueueKind::Queued,
+        }
+    }
+
+    /// Why the song is here for what must not take out a song the listener chose.
+    fn standing(&self) -> QueueKind {
+        match (self.chosen, self.kind) {
+            (true, _) => QueueKind::Queued,
+            (false, QueueKind::Suggested) => QueueKind::Suggested,
+            (false, _) => QueueKind::Context,
         }
     }
 
@@ -248,6 +263,7 @@ fn stub(track: &Track) -> Option<Stub> {
         from: None,
         kind: QueueKind::Context,
         recommended: false,
+        chosen: false,
         released: track.release_date,
         ai: track.meta.ai,
         isrc: track.meta.isrc.clone(),
@@ -291,6 +307,7 @@ fn record<'a, O: Clone + PartialEq + 'a>(
         let mut stub = stub(&entry.track)?;
         stub.kind = entry.kind;
         stub.recommended = entry.recommended;
+        stub.chosen = entry.chosen;
         stub.from = entry.origin.as_ref().map(|origin| {
             match origins.iter().position(|known| known == origin) {
                 Some(index) => index,
@@ -611,9 +628,11 @@ impl<O: Clone + PartialEq> Order<O> {
         let entry = |stub: Stub| {
             let kind = stub.kind;
             let recommended = stub.recommended;
+            let chosen = stub.chosen || kind == QueueKind::Queued;
             let origin = stub.from.and_then(|index| origins.get(index).cloned());
             Entry {
                 recommended,
+                chosen,
                 ..Entry::new(hydrate(stub), origin, kind)
             }
         };
@@ -623,6 +642,7 @@ impl<O: Clone + PartialEq> Order<O> {
         self.upcoming = resume.upcoming.into_iter().map(entry).collect();
         for entry in self.upcoming.iter_mut().take(resume.manual) {
             entry.kind = QueueKind::Queued;
+            entry.chosen = true;
         }
         self.suggested += 1;
         if let Some(origin) = resume.origin {
@@ -896,13 +916,13 @@ impl<O: Clone + PartialEq> Order<O> {
     }
 
     /// Everything still to come, with the uid of its place, why it is there and what it was queued
-    /// from.
+    /// from. A song the listener put there counts as queued by hand wherever it is by now.
     pub fn places(&self) -> impl Iterator<Item = (&str, &Track, QueueKind, Option<&O>)> {
         self.upcoming.iter().map(|entry| {
             (
                 entry.uid.as_str(),
                 &*entry.track,
-                entry.kind,
+                entry.standing(),
                 entry.origin.as_ref(),
             )
         })
@@ -1271,8 +1291,31 @@ impl<O: Clone + PartialEq> Order<O> {
                 (at, kind)
             }
         };
-        self.insert_entries(at, tagged(tracks, origin, kind));
+        let entries = tagged(tracks, origin, kind).map(|entry| Entry {
+            chosen: true,
+            ..entry
+        });
+        self.insert_entries(at, entries);
         self.changed();
+    }
+
+    /// Adds a station's songs where Add to queue puts one, though nobody chose them.
+    pub fn insert_station(&mut self, tracks: Vec<Track>, origin: O) {
+        let entries = tagged(tracks, Some(origin), QueueKind::Queued).map(|entry| Entry {
+            chosen: false,
+            ..entry
+        });
+        self.insert_entries(self.manual_end(), entries);
+        self.changed();
+    }
+
+    /// Marks everything in the queue as chosen, for a collection the listener opened for the very
+    /// songs that would otherwise be left out of it.
+    pub fn choose_all(&mut self) {
+        let entries = self.past.iter_mut().chain(&mut self.current);
+        for entry in entries.chain(&mut self.upcoming).chain(&mut self.source) {
+            entry.chosen = true;
+        }
     }
 
     /// The gap right after the hand-queued run, where Add to queue puts a song. Hand-queued
@@ -1344,6 +1387,7 @@ impl<O: Clone + PartialEq> Order<O> {
             // a hand-queued song is no longer the collection's, or a reshuffle would bring it
             // back from the collection a second time
             if entry.kind == QueueKind::Queued {
+                entry.chosen = true;
                 let uid = entry.uid.clone();
                 self.source.retain(|kept| kept.uid != uid);
             }
@@ -1414,6 +1458,7 @@ impl<O: Clone + PartialEq> Order<O> {
                 (false, kind) => kind,
             };
             if entry.kind == QueueKind::Queued {
+                entry.chosen = true;
                 unqueued.insert(entry.uid.clone());
             }
         }
@@ -1499,17 +1544,41 @@ impl<O: Clone + PartialEq> Order<O> {
     /// Starts the queue over from its first song, for repeat all. What was queued by hand joins
     /// the collection it played in, so the next loop has no stale hand-queued run. A song that
     /// shuffle lined up again after it played comes round once.
-    pub fn rewind(&mut self) -> Option<Track> {
+    ///
+    /// The songs `out` names are left out of the next round. With nothing else to play the queue
+    /// ends where it is.
+    pub fn rewind(&mut self, out: impl Fn(&Track, QueueKind, Option<&O>) -> bool) -> Option<Track> {
         self.drop_suggested();
         let mut entries = std::mem::take(&mut self.past);
         entries.extend(self.current.take());
         entries.extend(self.upcoming.drain(..));
         let mut seen = HashSet::new();
         entries.retain(|entry| seen.insert(entry.uid.clone()));
+        let stays = |entry: &Entry<O>| !out(&entry.track, entry.standing(), entry.origin.as_ref());
+        if !entries.iter().any(stays) {
+            self.past = entries;
+            self.changed();
+            return None;
+        }
+        entries.retain(stays);
         for entry in &mut entries {
             entry.kind = QueueKind::Context;
         }
         self.fill(entries, 0)
+    }
+
+    /// The song `rewind` starts over from, as far as it can be played.
+    pub fn first_again(
+        &self,
+        out: impl Fn(&Track, QueueKind, Option<&O>) -> bool,
+    ) -> Option<&Track> {
+        self.past
+            .iter()
+            .chain(self.current.as_ref())
+            .find(|entry| {
+                entry.track.playable && !out(&entry.track, entry.standing(), entry.origin.as_ref())
+            })
+            .map(|entry| &*entry.track)
     }
 
     pub fn previous(&mut self) -> Option<Track> {
@@ -1664,6 +1733,7 @@ mod tests {
             origin: None,
             kind: super::QueueKind::Context,
             recommended: false,
+            chosen: false,
         }
     }
 
@@ -1716,6 +1786,43 @@ mod tests {
         restore(&mut upcoming, &source, None);
 
         assert_eq!(ids(&upcoming), ["a", "b", "c", "queued-one", "queued-two"]);
+    }
+
+    #[test]
+    fn a_song_put_in_by_hand_stays_so_and_a_blocked_one_does_not_come_round_again() {
+        let mut order = super::Order::<()>::new(false);
+        order.start(vec![track("a"), track("b"), track("c")], 0, None);
+        order.insert([track("b")], None, super::QueuePlacement::Last);
+        order.set_shuffle(true);
+        let blocked = |track: &Track, kind: super::QueueKind| {
+            track.name == "b" && kind != super::QueueKind::Queued
+        };
+
+        let gone: Vec<String> = order
+            .places()
+            .filter(|(_, track, kind, _)| blocked(track, *kind))
+            .map(|(uid, ..)| uid.to_owned())
+            .collect();
+        assert_eq!(gone.len(), 1);
+        order.remove_places(&gone);
+        assert_eq!(
+            order.upcoming().filter(|track| track.name == "b").count(),
+            1
+        );
+
+        order.set_shuffle(false);
+        while order.advance().is_some() {}
+        let out = |track: &Track, _, _: Option<&()>| track.name == "a";
+        let again = order.first_again(out).cloned();
+        assert_eq!(order.rewind(out), again);
+        assert!(
+            order
+                .upcoming()
+                .chain(order.current())
+                .all(|track| track.name != "a")
+        );
+        assert_eq!(order.rewind(|_, _, _| true), None);
+        assert!(order.current().is_none());
     }
 
     #[test]
@@ -2232,7 +2339,7 @@ mod tests {
     fn repeat_all_plays_a_reshuffled_song_once() {
         let mut order = reshuffled_midway();
 
-        order.rewind();
+        order.rewind(|_, _, _| false);
 
         assert_eq!(held(&order), ["0", "1", "2", "3", "4", "5"]);
     }

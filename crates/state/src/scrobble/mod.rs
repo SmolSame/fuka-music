@@ -220,7 +220,8 @@ pub struct Scrobbling {
     /// nothing, so skipping ahead never earns a listen.
     listened: Duration,
     /// When the stretch playing right now began, `None` while paused or loading.
-    since: Option<Instant>,
+    /// When the running stretch began and how many seconds of the track pass in one second of it.
+    since: Option<(Instant, f64)>,
     /// Whether the current play has already gone to the provider it came from.
     reported: bool,
     /// Where the current track was last heard, for the report that says it stopped.
@@ -546,8 +547,10 @@ impl Scrobbling {
             }
         }
         self.play = played(&track, self.started, source(&track, self.session.read(cx)));
-        self.position = self.playback.read(cx).position();
-        self.listening(true);
+        let playback = self.playback.read(cx);
+        self.position = playback.position();
+        let pace = playback.pace_rate(cx);
+        self.listening(true, pace);
         self.report(Report::Playing, cx);
         self.show(cx);
     }
@@ -577,7 +580,8 @@ impl Scrobbling {
         }
         let playing = *playback.state() == PlaybackState::Playing;
         self.position = playback.position();
-        self.listening(playing);
+        let pace = playback.pace_rate(cx);
+        self.listening(playing, pace);
         match playing {
             true => {
                 self.report(Report::Playing, cx);
@@ -609,16 +613,16 @@ impl Scrobbling {
         }
     }
 
-    /// Opens or closes the stretch of listening as playback starts or stops moving.
-    fn listening(&mut self, playing: bool) {
-        match (playing, self.since) {
-            (true, None) => self.since = Some(Instant::now()),
-            (false, Some(since)) => {
-                self.listened += since.elapsed();
-                self.since = None;
-            }
-            _ => {}
+    /// Opens or closes the stretch of listening as playback starts or stops moving, and starts
+    /// another as its pace changes.
+    fn listening(&mut self, playing: bool, pace: f64) {
+        let running = self.since.map(|(_, pace)| pace);
+        let wanted = playing.then_some(pace);
+        if running == wanted {
+            return;
         }
+        self.listened = self.time_listened();
+        self.since = wanted.map(|pace| (Instant::now(), pace));
     }
 
     /// Hands the provider the current play as one finished stream. A play left within
@@ -649,9 +653,13 @@ impl Scrobbling {
         }))
     }
 
-    /// How long the current play has actually played, the running stretch included.
+    /// How much of the track the current play has played, the running stretch included. Twice the
+    /// speed plays twice as much of it.
     fn time_listened(&self) -> Duration {
-        self.listened + self.since.map_or(Duration::ZERO, |since| since.elapsed())
+        let running = self
+            .since
+            .map(|(since, pace)| since.elapsed().mul_f64(pace));
+        self.listened + running.unwrap_or_default()
     }
 
     /// Takes back every status still shown and hands the provider the play cut short, for the
@@ -698,7 +706,8 @@ impl Scrobbling {
         if current {
             self.position = playback.position();
         }
-        self.listening(playing);
+        let pace = playback.pace_rate(cx);
+        self.listening(playing, pace);
         if playing && self.told.elapsed() >= BEAT {
             self.report(Report::Progress, cx);
         }

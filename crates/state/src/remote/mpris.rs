@@ -6,7 +6,7 @@ use anyhow::Result;
 use futures::future;
 use gpui::{App, Task};
 use mpris_server::{LoopStatus, Metadata, PlaybackStatus, Player, Time, TrackId};
-use music::{MediaKind, Track};
+use music::{MediaKind, Speed, Track};
 use tokio::sync::mpsc;
 
 use super::{BUS_NAME, Command, DISPLAY_NAME};
@@ -23,6 +23,7 @@ enum Update {
     Volume(f64),
     Shuffle(bool),
     Loop(LoopStatus),
+    Rate(f64),
 }
 
 /// The MPRIS player on the session bus. It lives on the main thread because `mpris_server`
@@ -89,6 +90,10 @@ impl Controls {
         self.send(Update::Shuffle(on));
     }
 
+    pub fn set_rate(&mut self, rate: f64) {
+        self.send(Update::Rate(rate));
+    }
+
     pub fn set_repeat(&mut self, repeat: Repeat) {
         let status = match repeat {
             Repeat::Off => LoopStatus::None,
@@ -116,6 +121,8 @@ async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::
         .can_go_previous(true)
         .can_seek(true)
         .can_control(true)
+        .minimum_rate(Speed::SLOWEST.rate())
+        .maximum_rate(Speed::FASTEST.rate())
         .build()
         .await?;
 
@@ -172,6 +179,14 @@ async fn build(commands: mpsc::UnboundedSender<Command>) -> mpris_server::zbus::
         let send = send.clone();
         move |_, level| send(Command::Volume(level))
     });
+    // the spec has a rate of nothing mean a pause
+    player.connect_set_rate({
+        let send = send.clone();
+        move |_, rate| match rate > 0. {
+            true => send(Command::Speed(rate)),
+            false => send(Command::Pause),
+        }
+    });
     player.connect_set_shuffle({
         let send = send.clone();
         move |_, on| send(Command::Shuffle(on))
@@ -197,6 +212,7 @@ async fn apply(player: &Player, update: Update) -> mpris_server::zbus::Result<()
         Update::Volume(level) => player.set_volume(level).await,
         Update::Shuffle(on) => player.set_shuffle(on).await,
         Update::Loop(status) => player.set_loop_status(status).await,
+        Update::Rate(rate) => player.set_rate(rate).await,
     }
 }
 

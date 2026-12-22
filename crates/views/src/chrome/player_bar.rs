@@ -22,6 +22,7 @@ use ui::{
 use crate::chrome::Chrome;
 use crate::chrome::panels;
 use crate::chrome::sessions_button::SessionsButton;
+use crate::chrome::speed_button::SpeedButton;
 use crate::chrome::timeline::{Released, Timeline};
 use crate::chrome::{jam, members};
 use crate::shared::menus::ItemMenu;
@@ -125,6 +126,7 @@ pub(crate) struct PlayerBar {
     settings: Entity<AppSettings>,
     track_menu: ItemMenu,
     sessions: Entity<SessionsButton>,
+    speed: Entity<SpeedButton>,
     context_menu: Option<(music::Track, Point<Pixels>)>,
     /// The clocks and the seek bar, which follow the position without redrawing the bar.
     timeline: Entity<Timeline>,
@@ -194,6 +196,7 @@ impl PlayerBar {
         let me = cx.entity_id();
         let playlist_scrollbar = cx.new(|_| Scrollbar::inset().watching(me));
         let sessions = cx.new(SessionsButton::new);
+        let speed = cx.new(|cx| SpeedButton::new(playback.clone(), cx));
         let timeline = cx.new(|cx| Timeline::new(playback.clone(), cx));
         // Pointer hover is suspended during a drag, so where the pointer lets go is what says
         // whether it is still on the seek line.
@@ -208,6 +211,7 @@ impl PlayerBar {
             settings,
             track_menu: ItemMenu::new(playlist_scrollbar, cx),
             sessions,
+            speed,
             context_menu: None,
             timeline,
             volume: ScrubberState::new("volume"),
@@ -348,6 +352,7 @@ impl PlayerBar {
                 let element = match item {
                     Item::Sessions => panels::present(item, window, cx)
                         .then(|| self.sessions.clone().into_any_element()),
+                    Item::Speed => Some(self.speed.clone().into_any_element()),
                     item => panels::control(item, Slot::Player, Variant::Compact, window, cx),
                 };
                 (item, element)

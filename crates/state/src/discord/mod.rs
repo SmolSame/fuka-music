@@ -309,6 +309,7 @@ impl Discord {
             Some(_) => playback.shown_time(cx).0,
             None => playback.live_position(),
         };
+        let position = position.div_f64(playback.pace_rate(cx));
         let measured = unix_time().saturating_sub(position.as_secs() as i64);
         started_at.abs_diff(measured) > MAX_START_DRIFT_SECONDS
     }
@@ -417,6 +418,9 @@ impl Discord {
                 playback.live_position(),
             ),
         };
+        // Discord counts in real time, so the track is as long as it takes to play at its speed
+        let pace = playback.pace_rate(cx);
+        let position = position.div_f64(pace);
         let Some(track) = track.as_deref() else {
             self.timing.reset();
             return Shown::Off;
@@ -460,7 +464,7 @@ impl Discord {
         }
 
         let started_at = playing.then(|| self.timing.track_started_at(track, position));
-        let duration = track.duration.as_secs() as i64;
+        let duration = track.duration.div_f64(pace).as_secs() as i64;
         let public_art = provider.is_some_and(|provider| provider.public_art());
         let lookup =
             !track.id.as_ref().is_some_and(TrackId::is_local) || settings.artwork_for_local_files();

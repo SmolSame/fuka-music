@@ -6,6 +6,9 @@ use music::output::{self, DeviceInfo, DeviceOption, Failure, Opened, OutputId, S
 
 use crate::{AppSettings, Io, Outcome, Playback, Toasts, join};
 
+/// How long after the sound moved the list of outputs is read once more.
+const SECOND_LOOK: Duration = Duration::from_millis(700);
+
 /// How long a newly picked device holds the picker before it is let go, whether or not it has
 /// answered. CoreAudio takes about ten seconds to give up on a device that will not start.
 const SWITCH_TIMEOUT: Duration = Duration::from_secs(10);
@@ -174,6 +177,12 @@ impl Outputs {
     fn read_device(&mut self, cx: &mut Context<Self>) {
         self.active = output::active_device_info();
         let Some(active) = &self.active else {
+            // no stream opens at all, as where the output that went was the only one
+            if output::failing()
+                && let Some(left) = self.known.clone()
+            {
+                self.mind_unplugged(left, None, cx);
+            }
             return;
         };
         let left = self.known.take().filter(|known| {
@@ -188,7 +197,7 @@ impl Outputs {
             return;
         }
         if let Some(left) = left {
-            self.mind_unplugged(left, active, cx);
+            self.mind_unplugged(left, Some(active), cx);
         }
         if !moved {
             return;
@@ -202,10 +211,15 @@ impl Outputs {
         }
     }
 
-    /// Pauses when the sound moved from `left` to `now` because `left` is gone, as when headphones
+    /// Pauses when the sound moved from `left` to `now`, or to nothing, because `left` is gone, as when headphones
     /// are pulled out, so the music does not go on through the speakers. An output that is still
     /// there was left on purpose, by the listener or by plugging another one in.
-    fn mind_unplugged(&mut self, left: DeviceInfo, now: DeviceInfo, cx: &mut Context<Self>) {
+    fn mind_unplugged(
+        &mut self,
+        left: DeviceInfo,
+        now: Option<DeviceInfo>,
+        cx: &mut Context<Self>,
+    ) {
         if !self.settings.read(cx).pause_unplugged() {
             return;
         }
@@ -213,14 +227,20 @@ impl Outputs {
         if playback.steered(cx).is_some() || playback.control() != Some(true) {
             return;
         }
-        let listed = cx
-            .background_executor()
-            .spawn(async move { gone(&left, &now, output::devices) });
+        let clock = cx.background_executor().clone();
+        let listed = cx.background_executor().spawn(async move {
+            if gone(&left, now.as_ref(), output::devices) {
+                return true;
+            }
+            // the sound can move before the system takes the device off its list
+            clock.timer(SECOND_LOOK).await;
+            gone(&left, now.as_ref(), output::devices)
+        });
         self.unplugged = Some(cx.spawn(async move |this, cx| {
             let gone = listed.await;
             this.update(cx, |this, cx| {
                 this.unplugged = None;
-                if gone {
+                if gone && this.playback.read(cx).control() == Some(true) {
                     log::info!("playback: the output playing was unplugged, pausing");
                     this.playback.update(cx, |playback, cx| playback.pause(cx));
                     Toasts::show(Outcome::Info, "toast-output-unplugged", cx);
@@ -527,10 +547,14 @@ fn port_of(device: &DeviceInfo) -> Option<&output::Port> {
 
 /// Whether the output the sound left is no longer there: the port on a sound card has nothing
 /// plugged in any more, or the device itself is missing from what `devices` lists.
-fn gone(left: &DeviceInfo, now: &DeviceInfo, devices: impl FnOnce() -> Vec<DeviceOption>) -> bool {
-    if left.id != now.id {
+fn gone(
+    left: &DeviceInfo,
+    now: Option<&DeviceInfo>,
+    devices: impl FnOnce() -> Vec<DeviceOption>,
+) -> bool {
+    let Some(now) = now.filter(|now| now.id == left.id) else {
         return !devices().iter().any(|device| device.id == left.id);
-    }
+    };
     let (Some(port), Some(sink)) = (port_of(left), now.sink.as_ref()) else {
         return false;
     };
@@ -587,17 +611,17 @@ mod tests {
     fn headphones_pulled_out_of_a_card_are_gone_and_speakers_left_for_them_are_not() {
         let none = || unreachable!("the card is still there");
         let (on, off) = (device("card", 1, true), device("card", 0, false));
-        assert!(gone(&on, &off, none));
-        assert!(!gone(&off, &on, none));
+        assert!(gone(&on, Some(&off), none));
+        assert!(!gone(&off, Some(&on), none));
         // the listener picked the speakers with the headphones still in
-        assert!(!gone(&on, &device("card", 0, true), none));
+        assert!(!gone(&on, Some(&device("card", 0, true)), none));
     }
 
     #[test]
     fn a_device_is_gone_once_the_system_lists_it_no_more() {
         let (headset, card) = (device("headset", 0, true), device("card", 0, true));
-        assert!(gone(&headset, &card, || vec![option("card")]));
-        assert!(!gone(&card, &headset, || vec![
+        assert!(gone(&headset, Some(&card), || vec![option("card")]));
+        assert!(!gone(&card, Some(&headset), || vec![
             option("card"),
             option("headset")
         ]));

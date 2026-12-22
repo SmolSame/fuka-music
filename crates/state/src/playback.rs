@@ -16,7 +16,7 @@ use music::vault::Vault;
 use music::{
     Analyzer, Ask, Contributor, Features, ItemId, Meter, MusicApi, PlaybackConfig,
     PlaybackEvent as BackendEvent, PlaybackEvents, PlaybackFactory, Player, Quality, RadioSeed,
-    Spectrum, Track, TrackId, TrackSignal, Transcode, Tuning,
+    Spectrum, Speed, Track, TrackId, TrackSignal, Transcode, Tuning,
 };
 use ui::{Pin, PinKind};
 
@@ -187,6 +187,8 @@ struct LiveClock {
     correction: f64,
     /// Seconds over which the correction is folded in.
     settle: f64,
+    /// How many seconds of the track pass in one second.
+    pace: f64,
 }
 
 impl LiveClock {
@@ -196,7 +198,15 @@ impl LiveClock {
             since: None,
             correction: 0.,
             settle: CLOCK_SETTLE.as_secs_f64(),
+            pace: 1.,
         }
+    }
+
+    /// Goes on from where it is at another pace.
+    fn set_pace(&mut self, pace: f64) {
+        let running = self.since.is_some();
+        self.reset(self.now(), running);
+        self.pace = pace;
     }
 
     /// Puts the clock at `at`, running from now or parked there.
@@ -240,7 +250,7 @@ impl LiveClock {
         };
         let elapsed = now.saturating_duration_since(since).as_secs_f64();
         let blend = (elapsed / self.settle).clamp(0., 1.);
-        shifted(self.base, elapsed + self.correction * blend)
+        shifted(self.base, elapsed * self.pace + self.correction * blend)
     }
 }
 
@@ -710,6 +720,10 @@ pub struct Playback {
     /// The last position the engine reported, or the one asked of it.
     position: Duration,
     clock: LiveClock,
+    /// How fast the listener asked tracks to play, for as long as the app runs.
+    speed: Speed,
+    /// The speed the engines were last told.
+    paced: Speed,
     /// Notified on each position report, which notifies nothing else.
     ticks: Entity<PositionTick>,
     track: Option<Track>,
@@ -951,6 +965,8 @@ impl Playback {
             state: PlaybackState::Idle,
             position: Duration::ZERO,
             clock: LiveClock::new(),
+            speed: Speed::NORMAL,
+            paced: Speed::NORMAL,
             ticks: cx.new(|_| PositionTick),
             track: None,
             engine: None,
@@ -1458,6 +1474,7 @@ impl Playback {
 
         // a station tuned in again starts bare, rather than as the song it last named
         self.track = Some(self.on_air.reset(track));
+        self.follow_speed(cx);
         self.state = PlaybackState::Loading;
         self.position = at;
         self.clock.reset(at, false);
@@ -2429,12 +2446,42 @@ impl Playback {
         let start = self.burst();
         // Next on the last song of a repeating queue wraps like the end of the song does
         if self.repeat_in_effect() == Repeat::All && self.queue.read(cx).ahead() == 0 {
-            if let Some(track) = self.queue.update(cx, |queue, cx| queue.rewind(cx)) {
+            if let Some(track) = self.start_over(cx) {
                 self.follow_after(track, start, cx);
             }
             return;
         }
         self.follow_queue(start, cx);
+    }
+
+    /// Starts a queue that has played through over from the top, without what is blocked.
+    fn start_over(&mut self, cx: &mut Context<Self>) -> Option<Track> {
+        let list = self.settings.read(cx).blocklist().clone();
+        self.queue.update(cx, |queue, cx| queue.rewind(&list, cx))
+    }
+
+    /// Moves on from a track the listener just blocked, once the rest of what they blocked is out
+    /// of the queue. With nothing left to play it goes on to a station, or pauses with that off.
+    /// A paused track stays, since blocking is no reason to start the music.
+    pub(crate) fn leave_blocked(&mut self, cx: &mut Context<Self>) {
+        if self.control() != Some(true) {
+            return;
+        }
+        let queue = self.queue.read(cx);
+        let wraps = self.repeat_in_effect() == Repeat::All
+            && queue
+                .first_again(self.settings.read(cx).blocklist())
+                .is_some();
+        if queue.has_next() || wraps {
+            return self.next(cx);
+        }
+        let seed = self.track.clone().filter(|track| {
+            self.radio && track.id.as_ref().is_some_and(|id| self.stations(id, cx))
+        });
+        match seed {
+            Some(seed) => self.extend_radio(&seed, cx),
+            None => self.pause(cx),
+        }
     }
 
     /// Leaves `ids` out of what is still to come, keeping the current track and what already
@@ -2536,6 +2583,8 @@ impl Playback {
             fade if fade.is_zero() => PRELOAD_BEFORE_END,
             fade => PRELOAD_BEFORE_END + fade * 2,
         };
+        // at a higher speed the end comes that much sooner
+        let lead = lead.mul_f64(self.paced.rate().max(1.));
         if duration.is_zero()
             || self.state != PlaybackState::Playing
             || duration.saturating_sub(position) > lead
@@ -2555,10 +2604,9 @@ impl Playback {
             _ if self.sleep == Some(Sleep::EndOfTrack) => None,
             Repeat::One => None,
             // the end of the queue wraps to its first playable song, which `advance` rewinds to
-            Repeat::All if queue.ahead() == 0 => queue
-                .past()
-                .chain(queue.current())
-                .find(|track| track.playable),
+            Repeat::All if queue.ahead() == 0 => {
+                queue.first_again(self.settings.read(cx).blocklist())
+            }
             _ => queue.upcoming().next(),
         };
         let Some(next) = next else {
@@ -2863,7 +2911,7 @@ impl Playback {
             },
             Repeat::All if self.queue.read(cx).ahead() == 0 => {
                 self.fetch = None;
-                if let Some(track) = self.queue.update(cx, |queue, cx| queue.rewind(cx)) {
+                if let Some(track) = self.start_over(cx) {
                     self.follow_after(track, Start::Segue, cx);
                 }
             }
@@ -2937,9 +2985,8 @@ impl Playback {
             },
             move |this, loaded, cx| match loaded {
                 Ok(tracks) if !tracks.is_empty() => {
-                    this.queue.update(cx, |queue, cx| {
-                        queue.insert(tracks, Some(origin), QueuePlacement::End, cx)
-                    });
+                    this.queue
+                        .update(cx, |queue, cx| queue.insert_station(tracks, origin, cx));
                     this.leave_station();
                     this.follow_queue(Start::Segue, cx);
                 }
@@ -3170,7 +3217,7 @@ impl Playback {
             return;
         }
         if self.can_restart_queue(cx) {
-            if let Some(track) = self.queue.update(cx, |queue, cx| queue.rewind(cx)) {
+            if let Some(track) = self.start_over(cx) {
                 self.follow_after(track, Start::Pick, cx);
             }
             return;
@@ -4002,6 +4049,7 @@ impl Playback {
             return;
         }
         self.crossfade_held = held;
+        self.change_speed(cx);
         self.retune(false, cx);
     }
 
@@ -4099,7 +4147,83 @@ impl Playback {
                 transcode: self.transcode,
             },
             crossfade: self.crossfade_length(),
+            speed: self.paced,
         }
+    }
+
+    /// The speed the listener asked for, whether or not what plays now can follow it.
+    pub fn speed(&self) -> Speed {
+        self.speed
+    }
+
+    /// Whether what plays now can play faster or slower. A broadcast cannot, nor a Session that
+    /// keeps everyone together, nor sound that comes from another device, nor a song of a service
+    /// that shows its other devices how far it is, since they take it to play at its own speed.
+    pub fn speed_fits(&self, cx: &App) -> bool {
+        !self.crossfade_held
+            && !self.listen_mode().live()
+            && self.steered(cx).is_none()
+            && (self.local_active() || !self.shares_place(cx))
+    }
+
+    fn shares_place(&self, cx: &App) -> bool {
+        Sonora::global(cx)
+            .session
+            .read(cx)
+            .client()
+            .is_some_and(|client| client.connect().is_some())
+    }
+
+    /// Plays everything from here on at `speed`, until it is changed again or the app closes.
+    pub fn set_speed(&mut self, speed: Speed, cx: &mut Context<Self>) {
+        if self.speed == speed {
+            return;
+        }
+        self.speed = speed;
+        self.change_speed(cx);
+        cx.notify();
+    }
+
+    /// The speed what is loaded now plays at.
+    fn pace(&self, cx: &App) -> Speed {
+        match self.speed_fits(cx) {
+            true => self.speed,
+            false => Speed::NORMAL,
+        }
+    }
+
+    /// How many seconds of the track pass in one second right now.
+    pub(crate) fn pace_rate(&self, cx: &App) -> f64 {
+        self.pace(cx).rate()
+    }
+
+    /// Follows the speed in the middle of a track. What is queued already plays at the old one, so
+    /// the track goes on from where it is heard, or the new speed would come seconds late with the
+    /// clock long ahead of it.
+    fn change_speed(&mut self, cx: &mut Context<Self>) {
+        let at = self.live_position();
+        if self.follow_speed(cx)
+            && self.steered(cx).is_none()
+            && matches!(self.state, PlaybackState::Playing | PlaybackState::Paused)
+        {
+            self.seek(at, cx);
+        }
+    }
+
+    /// Tells the engines and the clock when the speed to play at is another one. An engine that
+    /// cannot change it is left as it is. Returns whether it was another one.
+    fn follow_speed(&mut self, cx: &App) -> bool {
+        let speed = self.pace(cx);
+        if speed == self.paced {
+            return false;
+        }
+        self.paced = speed;
+        self.clock.set_pace(speed.rate());
+        let tuning = self.tuning();
+        for engine in [&self.engine, &self.local_engine].into_iter().flatten() {
+            engine.retune(tuning);
+        }
+        true
     }
 
     /// Rebuilds the streaming engine, resuming where it was unless a local track is playing.
@@ -4201,7 +4325,8 @@ impl Playback {
         // a play the engine has yet to confirm, as when the output it woke had to reopen,
         // still plays on the new one
         let playing = match self.state {
-            PlaybackState::Playing => Some(true),
+            // a pause the engine has yet to confirm holds as well
+            PlaybackState::Playing => Some(self.intent != Intent::Pause),
             PlaybackState::Loading | PlaybackState::Paused => Some(self.intent == Intent::Play),
             PlaybackState::Idle => Some(false),
             PlaybackState::Failed(_) => None,
@@ -5148,6 +5273,7 @@ mod tests {
             since: Some(began),
             correction: 0.,
             settle: 1.,
+            pace: 1.,
         };
         let corrected = began + Duration::from_millis(500);
         let before = clock.at(corrected);
@@ -5155,6 +5281,22 @@ mod tests {
         clock.correct_at(Duration::from_secs(10), corrected);
 
         assert_eq!(clock.at(corrected), before);
+    }
+
+    #[test]
+    fn live_clock_runs_at_the_speed_of_the_track() {
+        let began = Instant::now();
+        let clock = LiveClock {
+            base: Duration::from_secs(10),
+            since: Some(began),
+            correction: 0.,
+            settle: 1.,
+            pace: 1.5,
+        };
+        assert_eq!(
+            clock.at(began + Duration::from_secs(4)),
+            Duration::from_secs(16)
+        );
     }
 
     #[test]
@@ -5166,6 +5308,7 @@ mod tests {
             since: Some(began),
             correction: 0.,
             settle: 1.,
+            pace: 1.,
         };
         clock.correct_at(Duration::from_secs(9), corrected);
 

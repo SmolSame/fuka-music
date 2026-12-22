@@ -15,6 +15,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::audio::{Chain, PublishedFormat};
 use crate::output::{self, Output};
+use crate::stretch::{Speed, Stretch, Stretched};
 
 /// How many packets stay queued before a write blocks. This is what paces the decoder to real
 /// time; deeper rides out network hiccups, but the decoder's position runs this far ahead of
@@ -214,7 +215,12 @@ struct Chunk {
     born: u32,
     generation: Arc<AtomicU32>,
     played: Arc<AtomicU64>,
-    /// Samples handed out and not yet added to `played`.
+    /// How many samples of the track the chunk plays, which is not how many it holds when it plays
+    /// faster or slower. The position counts these.
+    covers: usize,
+    /// Samples of `covers` added to `played` so far.
+    counted: usize,
+    /// Samples handed out since `played` was last added to.
     unreported: u32,
     live: Arc<AtomicUsize>,
     /// Whether the chunk still counts in `live`.
@@ -223,9 +229,11 @@ struct Chunk {
 }
 
 impl Chunk {
-    /// A chunk of `packet` for cue generation `born`, which a clear since retires.
+    /// A chunk of `packet`, which plays `covers` samples of its track, for cue generation `born`,
+    /// which a clear since retires.
     fn new(
         packet: Packet,
+        covers: usize,
         born: u32,
         format: &PublishedFormat,
         cue: &Cue,
@@ -242,6 +250,8 @@ impl Chunk {
             born,
             generation: cue.generation.clone(),
             played: cue.played.clone(),
+            covers,
+            counted: 0,
             unreported: 0,
             live: live.clone(),
             queued: true,
@@ -254,14 +264,26 @@ impl Chunk {
     fn end(&mut self) {
         let unreported = std::mem::take(&mut self.unreported);
         if unreported > 0 && self.generation.load(Ordering::Relaxed) == self.born {
-            self.played
-                .fetch_add(u64::from(unreported), Ordering::Relaxed);
+            self.report();
         }
         if std::mem::replace(&mut self.queued, false)
             && self.live.fetch_sub(1, Ordering::Relaxed) == 1
         {
             self.format.clear();
         }
+    }
+}
+
+impl Chunk {
+    /// Adds what was handed out since the last time to `played`, as samples of the track.
+    fn report(&mut self) {
+        let due = match self.covers == self.samples.len() {
+            true => self.at,
+            false => (self.at as u64 * self.covers as u64 / self.samples.len() as u64) as usize,
+        };
+        self.played
+            .fetch_add((due - self.counted) as u64, Ordering::Relaxed);
+        self.counted = due;
     }
 }
 
@@ -284,8 +306,7 @@ impl Iterator for Chunk {
         self.unreported += 1;
         if self.unreported == REPORT_EVERY {
             self.unreported = 0;
-            self.played
-                .fetch_add(u64::from(REPORT_EVERY), Ordering::Relaxed);
+            self.report();
         }
         Some(sample)
     }
@@ -354,7 +375,9 @@ struct Queue {
     spares: Spares,
     /// ardftsrc at its good preset, for every packet that is not at the device's rate.
     resampler: RealtimeResampler,
-    /// The cue generation the audio the resampler holds belongs to.
+    /// Changes the speed of what the resampler let through, and does nothing at normal speed.
+    stretch: Stretch,
+    /// The cue generation the audio the resampler and the stretch hold belongs to.
     generation: u32,
     /// Whether the player runs while the output is paused, only to let retired chunks out.
     draining: bool,
@@ -409,6 +432,15 @@ impl Paced {
         self.output.set_volume(gain);
     }
 
+    /// Plays what is written from here on at `speed`. What is queued already plays as it was.
+    pub fn set_speed(&mut self, speed: Speed) {
+        self.queue.stretch.set_speed(speed);
+    }
+
+    pub fn speed(&self) -> Speed {
+        self.queue.stretch.speed()
+    }
+
     /// An empty sample buffer with room for `wanted` samples, for the next packet. It is one
     /// that has played out when there is one, so filling the queue in step with the output
     /// allocates nothing.
@@ -420,9 +452,9 @@ impl Paced {
     /// retired makes no sound while it winds down. This never blocks: a caller with nothing
     /// else to do waits through `drain`, one with commands to answer waits through `full`.
     ///
-    /// Returns how many samples, at the device's rate, it added to the queue. Resampling holds
-    /// some audio back until more is written or `flush` lets it out, so that is not always the
-    /// packet's length.
+    /// Returns how many samples of the track, at the device's rate, it added to the queue.
+    /// Resampling and a change of speed hold some audio back until more is written or `flush` lets
+    /// it out, so that is not always the packet's length.
     pub fn write(&mut self, packet: Packet) -> Result<usize, Gone> {
         if self.output.failed() {
             return Err(self.disconnected());
@@ -441,14 +473,14 @@ impl Paced {
         self.queue.live.load(Ordering::Relaxed) < QUEUED_CHUNKS / 2
     }
 
-    /// Flush the resampler. This ends the stream, so it is for when nothing follows: the end of
-    /// the queue, or a writer that stops.
+    /// Lets out what resampling and a change of speed hold. This ends the stream, so it is for
+    /// when nothing follows: the end of the queue, or a writer that stops.
     pub fn flush(&mut self) -> usize {
         let born = self.queue.cue.generation();
         self.queue.flush(born)
     }
 
-    /// Samples already written that the resampler has yet to queue, at the device's rate. Added
+    /// Samples already written that have yet to be queued, at the device's rate. Added
     /// to what the writes returned, it is where the next write starts, to within a frame.
     pub fn held_back(&self) -> usize {
         self.queue.held_back()
@@ -499,6 +531,7 @@ impl Queue {
             live: Arc::default(),
             spares: Spares::new(),
             resampler,
+            stretch: Stretch::new(rate),
             generation,
             draining: false,
         }
@@ -524,7 +557,7 @@ impl Queue {
         if rate == device {
             // What the resampler holds of another rate goes first, as the span this packet
             // would have started lets it out, and then the packet itself, as it is.
-            let tail = self.flush(born);
+            let tail = self.flush_resampler(born);
             return tail + self.append(packet, born);
         }
         let resampler = &mut self.resampler;
@@ -554,6 +587,15 @@ impl Queue {
 
     /// `Paced::flush`, for audio written in cue generation `born`.
     fn flush(&mut self, born: u32) -> usize {
+        let queued = self.flush_resampler(born);
+        if self.cue.cleared() {
+            self.stretch.reset();
+            return queued;
+        }
+        queued + self.finish_stretch(born)
+    }
+
+    fn flush_resampler(&mut self, born: u32) -> usize {
         self.forget_cleared(born);
         let resampler = &mut self.resampler;
         if resampler.is_empty() {
@@ -572,7 +614,11 @@ impl Queue {
     }
 
     fn held_back(&self) -> usize {
-        self.resampler.samples_outstanding()
+        // what is held from before a clear is dropped at the next write, and never plays
+        if self.generation != self.cue.generation() {
+            return 0;
+        }
+        self.resampler.samples_outstanding() + self.stretch.held()
     }
 
     /// Queues what the resampler has ready in pieces of `frames` frames, as audio of cue
@@ -594,11 +640,56 @@ impl Queue {
         }
     }
 
-    /// Puts `packet` on the player as one chunk of cue generation `born`, and returns how many
-    /// samples it holds.
+    /// Puts `packet` on the player at the speed asked for, as audio of cue generation `born`, and
+    /// returns how many samples of the track that queued.
     fn append(&mut self, packet: Packet, born: u32) -> usize {
-        let queued = packet.samples.len();
-        if queued == 0 {
+        let covers = packet.samples.len();
+        if self.stretch.idle() {
+            return self.line_up(packet, covers, born);
+        }
+        let channels = packet.channels;
+        let mut queued = 0;
+        let normal = self.stretch.speed() == Speed::NORMAL;
+        if normal || self.stretch.channels() != usize::from(channels.get()) {
+            queued += self.finish_stretch(born);
+        }
+        if normal {
+            return queued + self.line_up(packet, covers, born);
+        }
+        let room = self.spares.take(packet.samples.len());
+        let ready = self
+            .stretch
+            .push(&packet.samples, usize::from(channels.get()), room);
+        self.spares.keep(packet.samples);
+        queued + self.line_up_stretched(ready, channels, born)
+    }
+
+    /// Queues the end of what the stretch holds.
+    fn finish_stretch(&mut self, born: u32) -> usize {
+        let channels = self.stretch.channels() as u16;
+        let Some(channels) = NonZero::new(channels) else {
+            return 0;
+        };
+        let rest = self.stretch.finish(self.spares.take(0));
+        self.line_up_stretched(rest, channels, born)
+    }
+
+    fn line_up_stretched(&mut self, ready: Stretched, channels: ChannelCount, born: u32) -> usize {
+        let Some(rate) = NonZero::new(self.rate) else {
+            return 0;
+        };
+        let packet = Packet {
+            samples: ready.samples,
+            channels,
+            rate,
+        };
+        self.line_up(packet, ready.covers, born)
+    }
+
+    /// Puts `packet` on the player as one chunk playing `covers` samples of its track, and returns
+    /// that count.
+    fn line_up(&mut self, packet: Packet, covers: usize, born: u32) -> usize {
+        if packet.samples.is_empty() {
             self.spares.keep(packet.samples);
             return 0;
         }
@@ -607,6 +698,7 @@ impl Queue {
         }
         let chunk = Chunk::new(
             packet,
+            covers,
             born,
             &self.format,
             &self.cue,
@@ -614,18 +706,20 @@ impl Queue {
             &self.spares,
         );
         self.player.append(chunk);
-        queued
+        covers
     }
 
-    /// Drops what the resampler holds once audio of another cue generation, `born`, is written,
-    /// since what it holds is then the old position, which is not heard. It goes by the write's
-    /// own generation, so a write a clear overtakes leaves its audio to the next one to drop.
+    /// Drops what the resampler and the stretch hold once audio of another cue generation, `born`,
+    /// is written, since what they hold is then the old position, which is not heard. It goes by
+    /// the write's own generation, so a write a clear overtakes leaves its audio to the next one
+    /// to drop.
     fn forget_cleared(&mut self, born: u32) {
         if born == self.generation {
             return;
         }
         self.generation = born;
         self.resampler.reset();
+        self.stretch.reset();
     }
 }
 
@@ -683,6 +777,7 @@ mod tests {
                 let packet = packet(samples.to_vec(), channels, 48_000).unwrap();
                 player.append(Chunk::new(
                     packet,
+                    samples.len(),
                     cue.generation(),
                     format,
                     &cue,
@@ -747,6 +842,44 @@ mod tests {
         );
         player.play();
         assert!(chain.take(256).any(|sample| sample != 0.));
+    }
+
+    /// At another speed the output runs dry sooner or later, but the count the position is read
+    /// from still ends on the track's own length, a change of speed halfway included.
+    #[test]
+    fn the_position_counts_the_track_at_any_speed() {
+        let (cue, _) = Cue::new();
+        let (player, mut chain, format) = open();
+        let player = Arc::new(player);
+        let mut queue = Queue::new(player.clone(), format, 48_000, cue.clone());
+        let tone: Vec<f32> = (0..24_000)
+            .flat_map(|i| [(i as f32 * 0.05).sin(); 2])
+            .collect();
+        let mut written = 0;
+        for speed in [100, 200, 75, 100] {
+            queue.stretch.set_speed(Speed::of(speed));
+            for samples in tone.chunks(2_048) {
+                written += queue.write(packet(samples.to_vec(), 2, 48_000).unwrap());
+            }
+            assert_eq!(written % 2, 0);
+        }
+        written += queue.flush(cue.generation());
+        assert_eq!(written, tone.len() * 4);
+        assert_eq!(queue.held_back(), 0);
+
+        player.play();
+        let mut drawn = 0;
+        while cue.played() < written as u64 {
+            chain.next();
+            drawn += 1;
+            assert!(drawn < tone.len() * 5, "{} of {written}", cue.played());
+        }
+        // once each at 1, 2, three quarters and 1 again
+        let wanted = tone.len() as f64 * (1. + 0.5 + 4. / 3. + 1.);
+        assert!(
+            (f64::from(drawn as u32) / wanted - 1.).abs() < 0.03,
+            "{drawn} for {wanted}"
+        );
     }
 
     /// A player and the chain its queue plays through, as an output opens them.

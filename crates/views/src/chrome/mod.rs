@@ -12,6 +12,7 @@ mod sessions_button;
 mod sheet;
 mod sidebar_left;
 mod sidebar_right;
+mod speed_button;
 mod swipe_cue;
 mod theme_invite;
 mod timeline;

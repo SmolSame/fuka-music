@@ -10,7 +10,8 @@ use state::{
     Addition, CoverEdit, Leaving, Outcome, Shelf, Sonora, SpotifySource, Toasts, cover_problem,
 };
 use ui::{
-    ActiveTheme as _, Artwork, Button, Field, Form, Input, Modal, ModalFocus, PinKind, TabBar,
+    ActiveTheme as _, Artwork, Button, Checkbox, Field, Form, Input, Modal, ModalFocus, PinKind,
+    TabBar,
 };
 
 use crate::shared::overlay::Overlay;
@@ -114,6 +115,8 @@ pub(crate) struct PlaylistEditor {
     name: Entity<Input>,
     /// What saving does to the cover, which the preview already shows.
     cover: CoverEdit,
+    /// Whether a playlist brought over from Spotify is kept up to date from then on.
+    follow: bool,
     picking: Option<Task<()>>,
     focus: ModalFocus,
 }
@@ -129,6 +132,7 @@ impl PlaylistEditor {
                 edit: None,
                 name: cx.new(|cx| Input::new("playlist-name-placeholder", cx)),
                 cover: CoverEdit::Keep,
+                follow: false,
                 picking: None,
                 focus: ModalFocus::new(cx),
             });
@@ -223,7 +227,7 @@ impl PlaylistEditor {
                 this.picking = None;
                 let library = Sonora::global(cx).library.clone();
                 library.update(cx, |library, cx| {
-                    library.import_spotify(SpotifySource::File(path), cx);
+                    library.import_spotify(SpotifySource::File(path), false, cx);
                 });
             })
             .ok();
@@ -306,7 +310,8 @@ impl PlaylistEditor {
             }
             Edit::Spotify if !name.is_empty() => match SpotifySource::link(&name) {
                 Some(source) => {
-                    library.update(cx, |library, cx| library.import_spotify(source, cx))
+                    let follow = self.follow;
+                    library.update(cx, |library, cx| library.import_spotify(source, follow, cx))
                 }
                 None => {
                     Toasts::show(Outcome::Failed, "spotify-import-not-a-list", cx);
@@ -375,7 +380,22 @@ impl PlaylistEditor {
                 t!("spotify-import-file"),
             )
             .on_click(cx.listener(|this, _, window, cx| this.choose_spotify_file(window, cx)));
-            return Some(div().flex().flex_wrap().gap_2().child(file));
+            let on = self.follow;
+            let follow = Checkbox::new("spotify-import-follow", on)
+                .label(t!("spotify-import-follow"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.follow = !on;
+                    cx.notify();
+                }));
+            return Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .gap_3()
+                    .child(follow)
+                    .child(file),
+            );
         }
         let Edit::Create { addition, shelf } = edit else {
             return None;

@@ -170,11 +170,29 @@ impl Queue {
     pub(crate) fn dropped(&self, list: &Blocklist) -> Vec<String> {
         self.order
             .places()
-            .filter(|(_, track, kind, origin)| {
-                list.drops(track, *kind, origin.is_some_and(Origin::by_one))
-            })
+            .filter(|(_, track, kind, origin)| keeps_out(list, track, *kind, *origin))
             .map(|(uid, ..)| uid.to_owned())
             .collect()
+    }
+
+    /// The places still to come that hold what `list` names, wherever they were queued from, for
+    /// what the listener blocks while it plays.
+    pub(crate) fn holding(&self, list: &Blocklist) -> Vec<String> {
+        self.order
+            .places()
+            .filter(|(_, track, kind, _)| list.drops(track, *kind, false))
+            .map(|(uid, ..)| uid.to_owned())
+            .collect()
+    }
+
+    /// Adds a station's songs where Add to queue puts one, though nobody chose them.
+    pub(crate) fn insert_station(
+        &mut self,
+        tracks: Vec<Track>,
+        origin: Origin,
+        cx: &mut Context<Self>,
+    ) {
+        self.edit(cx, |order| order.insert_station(tracks, origin));
     }
 
     pub(crate) fn remove_places(&mut self, uids: &[String], cx: &mut Context<Self>) {
@@ -356,8 +374,17 @@ impl Queue {
 
     /// Starts the queue over from its first song, for repeat all. What was queued by hand joins
     /// the collection it played in, so the next loop has no stale hand-queued run.
-    pub fn rewind(&mut self, cx: &mut Context<Self>) -> Option<Track> {
-        self.edit(cx, Order::rewind)
+    /// What `list` keeps out stays out of the next round.
+    pub fn rewind(&mut self, list: &Blocklist, cx: &mut Context<Self>) -> Option<Track> {
+        self.edit(cx, |order| {
+            order.rewind(|track, kind, origin| keeps_out(list, track, kind, origin))
+        })
+    }
+
+    /// The song the queue starts over from.
+    pub(crate) fn first_again(&self, list: &Blocklist) -> Option<&Track> {
+        self.order
+            .first_again(|track, kind, origin| keeps_out(list, track, kind, origin))
     }
 
     pub fn previous(&mut self, cx: &mut Context<Self>) -> Option<Track> {
@@ -369,4 +396,10 @@ impl Queue {
     pub fn select(&mut self, position: QueuePosition, cx: &mut Context<Self>) -> Option<Track> {
         self.edit(cx, |order| order.select(position))
     }
+}
+
+/// Whether `list` keeps `track` out of what plays by itself. The songs of a blocked artist stay in
+/// an album or an artist's songs, which play only once the listener opened them.
+fn keeps_out(list: &Blocklist, track: &Track, kind: QueueKind, origin: Option<&Origin>) -> bool {
+    list.drops(track, kind, origin.is_some_and(Origin::by_one))
 }

@@ -48,13 +48,13 @@ impl Blocks {
         let Some(id) = track.id.clone() else {
             return;
         };
-        let changed = update(cx, |list| list.block_song(track));
-        if changed {
-            let undone = id.clone();
+        if update(cx, |list| list.block_song(track)) {
             told("toast-song-blocked", &track.name, cx, move |cx| {
-                Self::allow_song(&undone, cx)
+                Self::allow_song(&id, cx)
             });
-            skip(cx, |playing| playing.id.as_ref() == Some(&id));
+            let mut only = Blocklist::default();
+            only.block_song(track);
+            leave(&only, cx);
         }
     }
 
@@ -70,8 +70,9 @@ impl Blocks {
             told("toast-artist-blocked", name, cx, move |cx| {
                 Self::allow_artist(&undone, cx)
             });
-            let list = Sonora::global(cx).settings.read(cx).blocklist().clone();
-            skip(cx, |playing| list.blocks(playing));
+            let mut only = Blocklist::default();
+            only.set_artist(name, true);
+            leave(&only, cx);
         }
     }
 
@@ -95,12 +96,21 @@ fn told(key: &'static str, name: &str, cx: &mut App, undo: impl Fn(&mut App) + '
     Toasts::post(toast, cx);
 }
 
-/// Leaves the song playing here when `unwanted` says so.
-fn skip(cx: &mut App, unwanted: impl FnOnce(&Track) -> bool) {
-    let playback = Sonora::global(cx).playback.clone();
+/// Takes what was just blocked, and nothing else, out of the queue here, even from an album of its
+/// own, and then moves on when it is what plays.
+fn leave(only: &Blocklist, cx: &mut App) {
+    let sonora = Sonora::global(cx);
+    let (playback, queue) = (sonora.playback.clone(), sonora.queue.clone());
     playback.update(cx, |playback, cx| {
-        if playback.steered(cx).is_none() && playback.track().is_some_and(unwanted) {
-            playback.next(cx);
+        if playback.steered(cx).is_some() {
+            return;
+        }
+        let gone = queue.read(cx).holding(only);
+        if !gone.is_empty() {
+            playback.leave_out_places(&gone, cx);
+        }
+        if playback.track().is_some_and(|playing| only.blocks(playing)) {
+            playback.leave_blocked(cx);
         }
     });
 }

@@ -60,6 +60,8 @@ enum Command {
     Shuffle(bool),
     #[cfg(any(target_os = "linux", target_os = "freebsd"))]
     Repeat(Repeat),
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    Speed(f64),
 }
 
 /// Publishes what plays to the system media controls and carries their requests back. The
@@ -106,6 +108,9 @@ pub struct Remote {
     at: Duration,
     /// When `at` was published, so the next position can be checked against steady playback.
     stamp: Instant,
+    /// How fast the track goes, as the widget was last told.
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    pace: f64,
     /// Set when a playing seek has landed, so the next publish hands the position over as a seek.
     landed: bool,
     volume: Option<f32>,
@@ -164,6 +169,8 @@ impl Remote {
             reported: None,
             at: Duration::ZERO,
             stamp: Instant::now(),
+            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+            pace: 1.,
             landed: false,
             volume: None,
             shuffle: None,
@@ -194,6 +201,10 @@ impl Remote {
                 Command::Repeat(repeat) => playback.set_repeat(repeat, cx),
                 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
                 Command::Shuffle(on) => playback.set_shuffle(on, cx),
+                #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+                Command::Speed(rate) => {
+                    playback.set_speed(music::Speed::of((rate * 100.).round() as u16), cx)
+                }
             });
     }
 
@@ -277,8 +288,21 @@ impl Remote {
             self.describe(track, art.as_deref(), cx);
         }
 
+        // macos cannot be told the pace, so its clock counts on as if there were none and is put
+        // right as it strays
+        let pace = match cfg!(target_os = "macos") {
+            true => 1.,
+            false => playback.pace_rate(cx),
+        };
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        if self.pace != pace {
+            self.pace = pace;
+            self.controls.set_rate(pace);
+        }
         let expected = match self.reported {
-            Some(PlaybackState::Playing) => self.at.saturating_add(self.stamp.elapsed()),
+            Some(PlaybackState::Playing) => {
+                self.at.saturating_add(self.stamp.elapsed().mul_f64(pace))
+            }
             _ => self.at,
         };
         let jumped = !moved && (landed || at.abs_diff(expected) > SEEK_SLACK);

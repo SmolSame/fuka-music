@@ -313,3 +313,10 @@ spotify-import-empty = There are no songs in it
 spotify-import-unreadable = This file is not a Spotify data export, JSON or CSV
 spotify-import-columns = This CSV has no column for song titles
 spotify-import-failed = The import from Spotify failed
+spotify-follow-added = Added { $count ->
+    [one] a new song
+   *[other] { $count } new songs
+} to { $name } from Spotify
+spotify-follow-current = { $name } has everything Spotify has
+spotify-follow-failed = Could not bring { $name } up to date. The playlist may be private or gone
+spotify-follow-slowed = Your music service asked Fuka to slow down. The rest follows at the next check

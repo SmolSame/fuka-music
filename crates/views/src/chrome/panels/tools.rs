@@ -105,6 +105,7 @@ pub(crate) fn tool(item: Item) -> &'static dyn Tool {
         Item::Comments => &Side(SideTab::Comments),
         Item::Sessions => &Sessions,
         Item::MiniPlayer => &MiniPlayer,
+        Item::Speed => &Speed,
         Item::QuickSearch => &QuickSearch,
         Item::Separator => &Separator,
     }
@@ -473,6 +474,23 @@ impl Tool for MiniPlayer {
 
     fn press(&self, window: &mut Window, cx: &mut App) {
         window.dispatch_action(Box::new(ToggleMiniPlayer), cx);
+    }
+}
+
+/// How fast tracks play. Its menu is the player bar's own.
+struct Speed;
+
+impl Tool for Speed {
+    fn label(&self) -> &'static str {
+        "player-speed"
+    }
+
+    fn icon(&self) -> &'static str {
+        "icons/gauge.svg"
+    }
+
+    fn pressable(&self) -> bool {
+        false
     }
 }
 

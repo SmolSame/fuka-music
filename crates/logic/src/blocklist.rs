@@ -109,12 +109,11 @@ impl Blocklist {
         if self.artists.is_empty() {
             return false;
         }
-        match track.artist_refs.is_empty() {
-            true => credits(&track.artists).any(|name| self.has_artist(name)),
-            false => track
-                .artist_refs
-                .iter()
-                .any(|artist| self.has_artist(&artist.name)),
+        match &*track.artist_refs {
+            [] => credits(&track.artists).any(|name| self.has_artist(name)),
+            // a lone name can be the whole line of credits
+            [artist] => credits(&artist.name).any(|name| self.has_artist(name)),
+            artists => artists.iter().any(|artist| self.has_artist(&artist.name)),
         }
     }
 }

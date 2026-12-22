@@ -20,7 +20,8 @@ use transfer::carry::{self, Done, Progress};
 use transfer::{List, Trouble};
 
 use super::{Library, Shelf};
-use crate::{Outcome, Target, Toast, Toasts};
+use crate::follows::Home;
+use crate::{Follows, Outcome, Target, Toast, Toasts};
 
 /// How often the toast catches up with the import.
 const TICK: Duration = Duration::from_millis(500);
@@ -59,7 +60,9 @@ impl Library {
     /// Reads the lists `source` holds, finds their songs on the streaming provider and writes
     /// each list there as a new playlist. One import runs at a time, and a guest or a signed-out
     /// session cannot write playlists, so those are turned down with a toast.
-    pub fn import_spotify(&mut self, source: SpotifySource, cx: &mut Context<Self>) {
+    ///
+    /// With `follow` a playlist from a link is kept up to date from then on, see [`Follows`].
+    pub fn import_spotify(&mut self, source: SpotifySource, follow: bool, cx: &mut Context<Self>) {
         if self.spotify.is_some() {
             Toasts::show(Outcome::Failed, "spotify-import-busy", cx);
             return;
@@ -72,6 +75,13 @@ impl Library {
             return;
         };
         let isrc = self.feature::<dyn IsrcLookup>(Shelf::Streaming, cx);
+        // the account is the one it starts on, whoever is signed in once it is done
+        let link = match &source {
+            SpotifySource::Link(link) if follow => {
+                Home::now(self.session.read(cx)).map(|home| (link.clone(), home))
+            }
+            _ => None,
+        };
         let liked = i18n::t!("spotify-import-liked").to_string();
         let stop = Arc::new(AtomicBool::new(false));
         let progress = Arc::new(Progress::default());
@@ -137,6 +147,9 @@ impl Library {
             let result = crate::join(work).await;
             this.update(cx, |this, cx| {
                 this.spotify = None;
+                if let (Some((link, home)), Ok(done)) = (link, &result) {
+                    Follows::begin(link, home, done, cx);
+                }
                 this.finish_spotify_import(toast, result, cx);
                 cx.notify();
             })

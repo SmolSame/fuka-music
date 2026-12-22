@@ -16,6 +16,7 @@ mod downloads;
 mod drm;
 mod equalizer;
 mod folder;
+mod follows;
 mod genre;
 mod history;
 mod home;
@@ -80,6 +81,7 @@ pub use downloads::{
 pub use drm::{CdmState, Drm};
 pub use equalizer::{DeviceRule, Equalizer, RuleDevice, Sound};
 pub use folder::FolderShuffle;
+pub use follows::{Follow, Follows};
 pub use genre::{BrowsePage, GenreDetails, Genres};
 pub use history::{History, HistoryState};
 pub use home::Home;
@@ -94,6 +96,7 @@ pub use listening::{
 pub use logging::log_file;
 pub use logic::live::ListenMode;
 pub use lyrics::{Lyrics, LyricsState};
+pub use music::Speed;
 pub use music::connect::{Elsewhere, Repeat};
 pub use network::{Network, Reconnected};
 pub use outline::{Filed, Folder, Outline};
@@ -331,6 +334,8 @@ pub struct Sonora {
     /// it keeps watching the queue.
     pub ai_filter: Entity<AiFilter>,
     pub blocks: Entity<Blocks>,
+    /// The Spotify playlists kept up to date on the provider signed in to.
+    pub follows: Entity<Follows>,
     /// The window that mints YouTube's proof-of-origin token. Nothing reads it; it is held so
     /// that it keeps ticking.
     pub potoken: Entity<potoken::PoToken>,
@@ -433,6 +438,8 @@ pub fn init(
         )
     });
     let blocks = cx.new(|cx| Blocks::new(playback.clone(), queue.clone(), settings.clone(), cx));
+    let follows =
+        cx.new(|cx| Follows::new(follows::standard(), session.clone(), library.clone(), cx));
     let downloads = cx.new(|cx| {
         Downloads::new(
             session.clone(),
@@ -562,6 +569,7 @@ pub fn init(
         sponsorblock,
         ai_filter,
         blocks,
+        follows,
         session,
         control,
         comments,

@@ -281,3 +281,7 @@ spotify-import-empty = Không có bài hát nào trong đó
 spotify-import-unreadable = Tệp này không phải tệp dữ liệu Spotify, JSON hoặc CSV
 spotify-import-columns = Tệp CSV này không có cột tên bài hát
 spotify-import-failed = Nhập từ Spotify thất bại
+spotify-follow-added = Đã thêm { $count } bài mới từ Spotify vào { $name }
+spotify-follow-current = { $name } đã có đủ bài như trên Spotify
+spotify-follow-failed = Không cập nhật được { $name }. Playlist có thể đã đặt riêng tư hoặc bị xóa
+spotify-follow-slowed = Dịch vụ nhạc yêu cầu Fuka chậm lại. Phần còn lại sẽ được thêm ở lần kiểm tra sau

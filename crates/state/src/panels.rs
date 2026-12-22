@@ -61,6 +61,8 @@ pub enum Item {
     Sessions,
     /// The small player that stays over every other window.
     MiniPlayer,
+    /// How fast tracks play.
+    Speed,
     /// The quick search over pages, songs and actions.
     QuickSearch,
     /// A thin rule between two items.
@@ -126,7 +128,7 @@ impl Slot {
 }
 
 impl Item {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Home,
         Self::Search,
         Self::Picks,
@@ -149,6 +151,7 @@ impl Item {
         Self::Comments,
         Self::Sessions,
         Self::MiniPlayer,
+        Self::Speed,
         Self::QuickSearch,
         Self::Separator,
     ];
@@ -179,6 +182,7 @@ impl Item {
             Self::Comments => "comments",
             Self::Sessions => "sessions",
             Self::MiniPlayer => "mini-player",
+            Self::Speed => "speed",
             Self::QuickSearch => "quick-search",
             Self::Separator => "separator",
         }
@@ -196,7 +200,7 @@ impl Item {
             Self::Refresh => matches!(slot, Slot::TitleStart | Slot::TitleCenter | Slot::TitleEnd),
             // The player bar keeps a fullscreen button of its own.
             Self::Fullscreen => slot != Slot::Player,
-            Self::Sessions => slot == Slot::Player,
+            Self::Sessions | Self::Speed => slot == Slot::Player,
             Self::Separator => slot != Slot::Player,
             _ => true,
         }
@@ -218,7 +222,7 @@ impl Default for Panels {
                 Vec::new(),
                 vec![Home, Search, Releases, History],
                 vec![Songs, Albums, Artists, Playlists, Radio],
-                vec![Sessions, Comments, Lyrics, Queue, MiniPlayer],
+                vec![Sessions, Comments, Lyrics, Queue, Speed, MiniPlayer],
             ],
         }
     }
