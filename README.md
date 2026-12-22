@@ -15,12 +15,12 @@ Free and open source · no ads · no account needed for YouTube Music
 </div>
 
 <div align="center">
-  <img src="./.github/screenshots/playlist.webp" alt="A playlist under liquid glass, with the colours of the playing cover washed over the window and a clear player bar" width="100%">
+  <img src="./.github/screenshots/playlist.webp" alt="An album under liquid glass: its cover runs up behind the clear sidebars, and the player bar floats over the songs" width="100%">
   <br>
   <img src="./.github/screenshots/now-playing.webp" alt="Now playing: a large cover, the queue beside it and a seek bar of water with a shark's fin" width="49.5%">
   <img src="./.github/screenshots/screensaver.webp" alt="The screensaver: a sea at night with the moon, a shark's fin and a handwritten clock" width="49.5%">
   <br>
-  <img src="./.github/screenshots/home.webp" alt="The home page in the light theme" width="49.5%">
+  <img src="./.github/screenshots/home.webp" alt="The home page in the light theme, with liquid glass" width="49.5%">
   <img src="./.github/screenshots/search.webp" alt="Search results: the best match, songs, albums and artists" width="49.5%">
 </div>
 
@@ -34,7 +34,7 @@ Free and open source · no ads · no account needed for YouTube Music
   the service you use. It can add new songs every day.
 - **Songs flow into each other.** Crossfade works at the end of a song and when you pick another.
 - **It looks like the music.** The seek bar is water with a shark's fin riding it. Turn on liquid
-  glass, and the colours of the cover wash over the whole window.
+  glass, and the whole app floats as clear panes over the cover.
 - **It goes with you.** The Android app has the same look and crossfade, and plays downloads
   offline.
 

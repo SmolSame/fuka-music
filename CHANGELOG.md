@@ -14,7 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Music pauses when the headphones it plays on are pulled out or lose their connection. Plugging them back in does not start it again. Settings → Playback has the switch.
 - Follow a Spotify playlist: tick the box when you bring one over with its public link, and Fuka looks once a day, while it is open, for songs that were added and adds them to your copy. It never takes a song out. Settings → Accounts lists what is followed.
 - Paste a link to a song, an album, an artist or a playlist anywhere in Fuka with `Ctrl+V` to open it.
-- Liquid glass, off until you turn it on under Settings → Appearance. The colours of the cover that plays wash over the whole window, and the player bar, menus, dialogs, notices, tabs and buttons are clear panes over them that catch the light along their edges. On Linux the player bar also bends what is behind its edge.
+- Liquid glass, off until you turn it on under Settings → Appearance. The sidebars, the player bar, menus, dialogs, tabs and buttons float as clear panes that catch the light along their edges, over the colours of the cover that plays. The picture of an album or an artist runs up to the top of the window and out behind the panes. A drop of glass glides to the tab you pick, menus spring out of what you pressed, and buttons and sliders swell while you hold them. On Linux the edges also bend what is behind them.
+- Settings → Appearance → Shape the glass has three levels, sliders for how clear, frosted, bent and bright the glass is, and its colour, over a pane that changes as you go.
+- Liquid glass on Android too, under Settings → Appearance and off until you turn it on. The cover runs up behind the player, and the player bar and the tabs float over the page. Phones before Android 13 have it without the bent edges, and phones before Android 12 with plain panes.
 - What's new, shown once after an update in the language of the app. Settings → About opens it again, on the desktop and on Android.
 - On Android, a song's menu blocks the song or its artists, and the player has the playback speed beside the heart.
 
@@ -23,6 +25,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Fuka holds less memory on Linux. It loads one graphics driver instead of two, two weights of the Chinese, Japanese and Korean font instead of all of them, and hands back what it has only read from disk once a minute.
 - Settings that make the computer work noticeably harder say so, and by how much.
 - The search page is laid out by kind: the best match large beside the first songs, then a row each of albums, playlists, artists and the rest, with Show all. Playlists have a tab of their own, apart from albums. The arrow keys walk all of it.
+- Search for an artist by name and the artist stands first, rather than a song someone else named after them.
 
 ## [1.2.1] - 2026-12-18
 
