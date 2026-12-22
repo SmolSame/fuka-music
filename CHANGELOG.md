@@ -12,16 +12,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Block a song or an artist from its menu, and radio, Autoplay, shuffle and playlists pass over it from then on. An artist is blocked on every service, a song on the one it is from. You can still play either yourself. Settings → Playback lists what is blocked and lets it back in.
 - Playback speed from 0.5× to 2×, with the pitch kept. The button is in the player bar. It goes back to 1× when Fuka starts again. Spotify, other devices, live radio and Sessions play at their own speed.
 - Music pauses when the headphones it plays on are pulled out or lose their connection. Plugging them back in does not start it again. Settings → Playback has the switch.
-- Follow a Spotify playlist: tick the box when you bring one over with its public link, and Fuka looks once a day, while it is open, for songs that were added and adds them to your copy. It never takes a song out. Settings → Accounts lists what is followed.
+- Follow a Spotify playlist: tick the box when you bring one over with its public link, and Fuka looks once a day, while it is open, for songs that were added and adds them to your copy. It never takes a song out. Settings → Music sources lists what is followed.
 - Paste a link to a song, an album, an artist or a playlist anywhere in Fuka with `Ctrl+V` to open it.
-- Liquid glass, off until you turn it on under Settings → Appearance. The sidebars, the player bar, menus, dialogs, tabs and buttons float as clear panes that catch the light along their edges, over the colours of the cover that plays. The picture of an album or an artist runs up to the top of the window and out behind the panes. A drop of glass glides to the tab you pick, menus spring out of what you pressed, and buttons and sliders swell while you hold them. On Linux the edges also bend what is behind them.
-- Settings → Appearance → Shape the glass has three levels, sliders for how clear, frosted, bent and bright the glass is, and its colour, over a pane that changes as you go.
+- Liquid glass, off until you turn it on under Settings → Liquid glass. The sidebars, the player bar, menus, dialogs, tabs and buttons float as clear panes that catch the light along their edges, over the colours of the cover that plays. The picture of an album or an artist runs up to the top of the window and out behind the panes. A drop of glass glides to the tab you pick, menus spring out of what you pressed, and buttons and sliders swell while you hold them. On Linux the edges also bend what is behind them.
+- Settings → Liquid glass has three levels, sliders for how clear, frosted, bent and bright the glass is, and its colour, over a pane that changes as you go.
 - Liquid glass on Android too, under Settings → Appearance and off until you turn it on. The cover runs up behind the player, and the player bar and the tabs float over the page. Phones before Android 13 have it without the bent edges, and phones before Android 12 with plain panes.
 - What's new, shown once after an update in the language of the app. Settings → About opens it again, on the desktop and on Android.
 - On Android, a song's menu blocks the song or its artists, and the player has the playback speed beside the heart.
 
 ### Changed
 
+- Settings have a list of their pages down the side, in four groups, and every page is about one thing. Liquid glass, the screensaver, sound and storage each have a page of their own, and what was split between Playback and Appearance stands together. A narrow window shows the list as a bar of icons. Nothing you chose has changed.
 - Fuka holds less memory on Linux. It loads one graphics driver instead of two, two weights of the Chinese, Japanese and Korean font instead of all of them, and hands back what it has only read from disk once a minute.
 - Settings that make the computer work noticeably harder say so, and by how much.
 - The search page is laid out by kind: the best match large beside the first songs, then a row each of albums, playlists, artists and the rest, with Show all. Playlists have a tab of their own, apart from albums. The arrow keys walk all of it.

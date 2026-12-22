@@ -1,7 +1,8 @@
+use gpui::accesskit::Role;
 use gpui::prelude::*;
-use gpui::{Context, Entity, Pixels, Render, Window, div, px};
-use router::{Destination, SettingsPage, SettingsTab, navigate};
-use ui::{ActiveTheme as _, Button, Room, TabBar, VeilEdge, VeilRamp, effects, veil};
+use gpui::{AnyElement, Context, Entity, Pixels, Render, Window, div, px};
+use router::{Destination, SETTINGS_INDEX, SettingsPage, SettingsTab, navigate};
+use ui::{ActiveTheme as _, Button, Droplet, Label, TabBar, VeilEdge, VeilRamp, effects, veil};
 
 use super::{Layout, SettingsView};
 use crate::chrome::Chrome;
@@ -11,8 +12,9 @@ use crate::screens::equalizer::EqualizerView;
 /// strip, so this is also the widest the haze gets.
 const BLUR: Pixels = px(1.);
 
-/// The search field, with its panel of suggested settings, and the pill bar of tabs that float
-/// over every settings page in the workspace. The workspace lays it over the content outside the
+/// The search field, with its panel of suggested settings, and the index of the tabs beside the
+/// page, or a pill bar of them under the field where the index has no room. They float over every
+/// settings page in the workspace. The workspace lays it over the content outside the
 /// page's transition, so a page change fades the rows and nothing else. It measures itself so the
 /// pages start below it.
 pub struct SettingsHeader {
@@ -41,6 +43,125 @@ impl SettingsHeader {
     }
 }
 
+impl SettingsHeader {
+    /// The button that opens `tab`, wherever it stands.
+    fn opener(
+        &self,
+        tab: SettingsTab,
+        chosen: Option<SettingsTab>,
+        cx: &mut Context<Self>,
+    ) -> Button {
+        Button::new(tab.id())
+            .icon(tab.icon())
+            .ghost()
+            .selected(chosen == Some(tab))
+            .when(self.calm == Some(tab), Button::hoverless)
+            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                if !hovered && this.calm == Some(tab) {
+                    this.calm = None;
+                    cx.notify();
+                }
+            }))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.calm = Some(tab);
+                this.view.update(cx, |view, cx| view.clear_search(cx));
+                navigate(Destination::Settings(tab.lead()), cx);
+            }))
+    }
+
+    /// The tabs in a bar of icons, of which only the chosen one has its name beside it.
+    fn bar(&self, chosen: Option<SettingsTab>, cx: &mut Context<Self>) -> TabBar {
+        let shown = SettingsTab::ALL.iter().position(|tab| Some(*tab) == chosen);
+        TabBar::new("settings-tabs")
+            .name(i18n::lookup("nav-settings", None))
+            .max_w_full()
+            .blurred()
+            .reveal(shown)
+            .items(SettingsTab::ALL.map(|tab| {
+                self.opener(tab, chosen, cx)
+                    .small()
+                    .map(|button| match chosen == Some(tab) {
+                        true => button.label(i18n::lookup(tab.key(), None)),
+                        false => button.tooltip(tab.key()),
+                    })
+            }))
+    }
+
+    /// The tabs in a column beside the page, in their groups. It stands still while the page
+    /// scrolls, and scrolls by itself only in a window too low for all of it.
+    fn index(
+        &self,
+        (start, width): (Pixels, Pixels),
+        chosen: Option<SettingsTab>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let metrics = cx.theme().metrics;
+        let muted = cx.theme().muted_foreground;
+        let foreground = cx.theme().foreground;
+        let droplet = Droplet::of("settings-index", window, cx);
+        let room = window.viewport_size().height - metrics.title_bar - Chrome::track_bottom(cx);
+        let count = SettingsTab::ALL.len();
+        let mut place = 0;
+        let mut rows = Vec::new();
+        for (at, (heading, tabs)) in SETTINGS_INDEX.into_iter().enumerate() {
+            rows.push(
+                div()
+                    .px(metrics.pad)
+                    .pb_1()
+                    .when(at > 0, |heading| heading.pt(metrics.pad * 1.5))
+                    .child(Label::new(i18n::lookup(heading, None)).eyebrow())
+                    .into_any_element(),
+            );
+            for tab in tabs {
+                let on = chosen == Some(*tab);
+                place += 1;
+                rows.push(
+                    self.opener(*tab, chosen, cx)
+                        .label(i18n::lookup(tab.key(), None))
+                        .tint(match on {
+                            true => foreground,
+                            false => muted,
+                        })
+                        .resting_on(droplet.as_ref(), on)
+                        .when(droplet.is_some(), |button| button.rounded_full())
+                        .tab()
+                        .aria_position_in_set(place)
+                        .aria_size_of_set(count)
+                        .flex_none()
+                        .w_full()
+                        .justify_start()
+                        .into_any_element(),
+                );
+            }
+        }
+
+        div()
+            .id("settings-index")
+            .absolute()
+            .top_0()
+            .left(start)
+            .w(width)
+            .max_h(room.max(Pixels::ZERO))
+            .overflow_y_scroll()
+            .block_mouse_except_scroll()
+            .child(
+                div()
+                    .id("settings-index-tabs")
+                    .role(Role::TabList)
+                    .aria_label(i18n::lookup("nav-settings", None))
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .gap_px()
+                    .py(metrics.inset)
+                    .children(droplet.map(|droplet| droplet.layer(Pixels::MAX)))
+                    .children(rows),
+            )
+            .into_any_element()
+    }
+}
+
 impl Render for SettingsHeader {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let layout = Layout::of(window, cx);
@@ -58,40 +179,10 @@ impl Render for SettingsHeader {
                 .settings_page()
                 .map(SettingsPage::tab),
         };
-        let calm = self.calm;
-        // a narrow column keeps the icons and leaves the names to the tooltips
-        let named = layout.room().fits(Room::Roomy);
-        let shown =
-            chosen.and_then(|chosen| SettingsTab::ALL.iter().position(|tab| *tab == chosen));
-
-        let tabs = TabBar::new("settings-tabs")
-            .name(i18n::lookup("nav-settings", None))
-            .max_w_full()
-            .blurred()
-            .reveal(shown)
-            .items(SettingsTab::ALL.map(|tab| {
-                Button::new(tab.id())
-                    .icon(tab.icon())
-                    .map(|button| match named {
-                        true => button.label(i18n::lookup(tab.key(), None)),
-                        false => button.tooltip(tab.key()),
-                    })
-                    .small()
-                    .ghost()
-                    .selected(chosen == Some(tab))
-                    .when(calm == Some(tab), Button::hoverless)
-                    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                        if !hovered && this.calm == Some(tab) {
-                            this.calm = None;
-                            cx.notify();
-                        }
-                    }))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.calm = Some(tab);
-                        this.view.update(cx, |view, cx| view.clear_search(cx));
-                        navigate(Destination::Settings(tab.lead()), cx);
-                    }))
-            }));
+        let index = layout
+            .index
+            .map(|place| self.index(place, chosen, window, cx));
+        let tabs = layout.index.is_none().then(|| self.bar(chosen, cx));
 
         let view = self.view.clone();
         let equalizer = self.equalizer.clone();
@@ -100,6 +191,9 @@ impl Render for SettingsHeader {
             .relative()
             .w_full()
             .flex()
+            // the column keeps its own height, or the header could never measure itself lower
+            // than the height it is cached at
+            .items_start()
             .justify_center()
             .px(layout.margin)
             // the veil is absolute and takes the header's own size, so the last child, the
@@ -128,6 +222,8 @@ impl Render for SettingsHeader {
                     window,
                 ))
             })
+            // out of the flow and before the column, which the header measures itself by
+            .children(index)
             .child(
                 div()
                     .relative()
@@ -147,7 +243,7 @@ impl Render for SettingsHeader {
                             .block_mouse_except_scroll()
                             .child(search),
                     )
-                    .child(
+                    .children(tabs.map(|tabs| {
                         div().flex().justify_center().w(layout.width).child(
                             div()
                                 .flex()
@@ -155,8 +251,8 @@ impl Render for SettingsHeader {
                                 .max_w_full()
                                 .block_mouse_except_scroll()
                                 .child(tabs),
-                        ),
-                    ),
+                        )
+                    })),
             )
     }
 }

@@ -1,7 +1,9 @@
 //! Where settings put things inside the workspace's content area. The header with the search
-//! field and the page tabs floats over the top of the area, and one content column is centred
-//! under it. The header measures itself and every page starts below what it measured, so the
-//! header, the pages and the equalizer all work the places out here from the same numbers.
+//! field floats over the top of the area, and one content column stands under it. Beside them
+//! stands the index of the tabs, and the three are centred together. An area too narrow for the
+//! index has the tabs in a bar under the search field instead. The header measures itself and
+//! every page starts below what it measured, so the header, the pages and the equalizer all work
+//! the places out here from the same numbers.
 
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Div, Entity, Global, Pixels, SharedString, Window, div, px};
@@ -12,6 +14,8 @@ use crate::chrome::Chrome;
 
 /// How wide the content column grows at most.
 const COLUMN: Pixels = px(640.);
+/// How wide the index beside the column is, in list rows, so it grows with the text.
+const INDEX: f32 = 3.6;
 /// How far past the header the rows keep dissolving, so the handoff under its blur has no hard
 /// edge where sharp content comes out of the haze.
 const FADE_TAIL: Pixels = px(48.);
@@ -26,6 +30,9 @@ pub(crate) struct Layout {
     /// How far right of the area's centre the header and the column stand, so on a wide window
     /// they line up with a player bar centred on the window rather than on the page.
     pub(crate) shift: Pixels,
+    /// Where the index beside the column starts, from the area's left edge, and how wide it is.
+    /// `None` where the area has no room for it.
+    pub(crate) index: Option<(Pixels, Pixels)>,
     /// How tall the header measured last, which is where a page's title starts.
     pub(crate) top: Pixels,
     /// Whether the header has measured itself yet. Until it has, `top` is a guess.
@@ -41,7 +48,8 @@ impl Global for HeaderHeight {}
 impl Layout {
     /// The places for the content area as the workspace last published it. The column is as
     /// wide as the area leaves after the margins, up to `COLUMN`, and shifts as `Chrome::shift`
-    /// moves it within the margins.
+    /// moves it within the margins. The index takes its room first, as long as the column beside
+    /// it still sets its groups' names beside them.
     pub(crate) fn of(window: &Window, cx: &App) -> Self {
         let metrics = cx.theme().metrics;
         let margin = match Chrome::room(window, cx) {
@@ -49,14 +57,25 @@ impl Layout {
             Room::Roomy | Room::Wide | Room::Vast | Room::Grand => metrics.inset,
         };
         let content = Chrome::content(window, cx);
-        let width = (content - margin * 2.).clamp(Pixels::ZERO, COLUMN);
+        let free = (content - margin * 2.).max(Pixels::ZERO);
+        let index = window.pixel_snap(metrics.list_row * INDEX);
+        let gap = metrics.inset * 1.5;
+        let beside = (free - index - gap).min(COLUMN);
+        let indexed = beside > Pixels::ZERO && Room::of(beside).fits(Room::Roomy);
+        let (width, aside) = match indexed {
+            true => (beside, index + gap),
+            false => (free.min(COLUMN), Pixels::ZERO),
+        };
+        let block = width + aside;
         let header = cx.try_global::<HeaderHeight>().and_then(|height| height.0);
-        let shift = Chrome::shift((content - width) / 2. - margin, window, cx);
+        let shift = Chrome::shift((content - block) / 2. - margin, window, cx);
+        let start = window.pixel_snap((content - block) / 2. + shift);
 
         Self {
             margin,
             width,
-            shift,
+            shift: shift + aside / 2.,
+            index: indexed.then_some((start, index)),
             top: header.unwrap_or(Pixels::ZERO),
             measured: header.is_some(),
         }

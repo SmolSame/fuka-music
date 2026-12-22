@@ -36,20 +36,27 @@ impl SettingsView {
     pub(super) fn playback_groups(&self, cx: &App) -> Vec<Group> {
         let session = self.session.read(cx);
         let features = session.features_of(Shelf::Streaming);
-        let mut playing = vec![Slot::Normalisation, Slot::Gapless, Slot::Crossfade];
+        let mut skipped = Vec::new();
         if features.has::<dyn SkipSegments>() {
-            playing.push(Slot::SponsorBlock);
+            skipped.push(Slot::SponsorBlock);
         }
         if features.has::<dyn AiMarks>() {
-            playing.push(Slot::SkipAiMusic);
+            skipped.push(Slot::SkipAiMusic);
         }
-        playing.extend([
-            Slot::Blocked,
-            Slot::PauseUnplugged,
-            Slot::Sleep,
-            Slot::StayAwake,
-        ]);
-        let mut groups = vec![Group::new("settings-group-playing").rows(playing)];
+        skipped.push(Slot::Blocked);
+        let mut groups = vec![
+            Group::new("settings-group-between").rows([
+                Slot::Crossfade,
+                Slot::Gapless,
+                Slot::Normalisation,
+            ]),
+            Group::new("settings-group-skipped").rows(skipped),
+            Group::new("settings-group-pausing").rows([
+                Slot::Sleep,
+                Slot::PauseUnplugged,
+                Slot::StayAwake,
+            ]),
+        ];
         // one level is nothing to choose between, so it is stated in a row rather than offered
         match session.qualities().len() {
             0 => {}
@@ -68,8 +75,14 @@ impl SettingsView {
         if self.soloist.read(cx).shown(cx) {
             groups.push(Group::new("settings-group-soloist").rows([Slot::Soloist]));
         }
+        groups
+    }
+
+    /// The Devices page: the other devices Fuka plays on or is played from, and listening
+    /// together.
+    pub(super) fn devices_groups(&self, cx: &App) -> Vec<Group> {
+        let mut groups = self.connect_groups(cx);
         groups.extend(self.sessions_groups(cx));
-        groups.extend(self.connect_groups(cx));
         groups
     }
 

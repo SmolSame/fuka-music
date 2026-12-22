@@ -172,7 +172,7 @@ impl Screen {
     }
 }
 
-/// One page of settings. The first thirteen are sections of the six tabs, each tab showing its sections
+/// One page of settings. The first sixteen are sections of the tabs, each tab showing its sections
 /// one after another on one scrolling page, and the rest are drill-ins that open from a row
 /// on their parent page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -188,19 +188,21 @@ pub enum SettingsPage {
     Storage,
     Discord,
     Scrobbling,
+    /// Playing on other devices, and listening together.
+    Devices,
     About,
     Keybinds,
+    Screensaver,
+    LiquidGlass,
     LyricsSources,
     MusicFolders,
     RadioStations,
     Accounts,
-    Screensaver,
-    LiquidGlass,
 }
 
 impl SettingsPage {
     /// Every page, the sections first and the drill-ins after them.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Providers,
         Self::General,
         Self::Appearance,
@@ -212,14 +214,15 @@ impl SettingsPage {
         Self::Storage,
         Self::Discord,
         Self::Scrobbling,
+        Self::Devices,
         Self::About,
         Self::Keybinds,
+        Self::Screensaver,
+        Self::LiquidGlass,
         Self::LyricsSources,
         Self::MusicFolders,
         Self::RadioStations,
         Self::Accounts,
-        Self::Screensaver,
-        Self::LiquidGlass,
     ];
 
     pub fn id(self) -> &'static str {
@@ -235,6 +238,7 @@ impl SettingsPage {
             Self::Storage => "storage",
             Self::Discord => "discord",
             Self::Scrobbling => "scrobbling",
+            Self::Devices => "devices",
             Self::About => "about",
             Self::Keybinds => "keybinds",
             Self::LyricsSources => "lyrics-sources",
@@ -260,6 +264,7 @@ impl SettingsPage {
             Self::Storage => "settings-page-storage",
             Self::Discord => "settings-page-discord",
             Self::Scrobbling => "settings-page-scrobbling",
+            Self::Devices => "settings-page-devices",
             Self::About => "settings-page-about",
             Self::Keybinds => "settings-page-keybinds",
             Self::LyricsSources => "settings-lyrics-sources",
@@ -275,8 +280,6 @@ impl SettingsPage {
     pub fn parent(self) -> Option<Self> {
         match self {
             Self::LyricsSources => Some(Self::Lyrics),
-            Self::Screensaver => Some(Self::NowPlaying),
-            Self::LiquidGlass => Some(Self::Appearance),
             Self::MusicFolders | Self::RadioStations | Self::Accounts => Some(Self::Providers),
             _ => None,
         }
@@ -289,56 +292,111 @@ impl SettingsPage {
     /// The tab the page shows in. A drill-in belongs to its parent's tab.
     pub fn tab(self) -> SettingsTab {
         match self {
-            Self::Providers
-            | Self::MusicFolders
-            | Self::RadioStations
-            | Self::Accounts
-            | Self::General
-            | Self::About => SettingsTab::General,
-            Self::Appearance
-            | Self::PlayerBar
-            | Self::NowPlaying
-            | Self::Screensaver
-            | Self::LiquidGlass => SettingsTab::Appearance,
+            Self::General => SettingsTab::General,
+            Self::Providers | Self::MusicFolders | Self::RadioStations | Self::Accounts => {
+                SettingsTab::Sources
+            }
+            Self::Storage => SettingsTab::Storage,
+            Self::Appearance => SettingsTab::Appearance,
+            Self::LiquidGlass => SettingsTab::LiquidGlass,
+            Self::PlayerBar | Self::NowPlaying => SettingsTab::Player,
+            Self::Screensaver => SettingsTab::Screensaver,
             Self::Lyrics | Self::LyricsSources => SettingsTab::Lyrics,
-            Self::Playback | Self::Sound | Self::Storage => SettingsTab::Playback,
-            Self::Discord | Self::Scrobbling => SettingsTab::Integrations,
+            Self::Playback => SettingsTab::Playback,
+            Self::Sound => SettingsTab::Sound,
+            Self::Discord | Self::Scrobbling | Self::Devices => SettingsTab::Integrations,
             Self::Keybinds => SettingsTab::Keybinds,
+            Self::About => SettingsTab::About,
         }
     }
 }
 
-/// One tab of the settings header. A tab is one scrolling page of its sections, each a former
-/// page under its own title.
+/// One tab of settings. A tab is one scrolling page of its sections, each under its own title.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsTab {
     General,
+    Sources,
+    Storage,
     Appearance,
+    LiquidGlass,
+    Player,
+    Screensaver,
     Lyrics,
     Playback,
+    Sound,
     Integrations,
     Keybinds,
+    About,
 }
 
+/// The tabs in the order they are listed, under the Fluent key of the heading each run stands
+/// under.
+pub const SETTINGS_INDEX: [(&str, &[SettingsTab]); 4] = [
+    (
+        "settings-index-app",
+        &[
+            SettingsTab::General,
+            SettingsTab::Sources,
+            SettingsTab::Storage,
+        ],
+    ),
+    (
+        "settings-index-look",
+        &[
+            SettingsTab::Appearance,
+            SettingsTab::LiquidGlass,
+            SettingsTab::Player,
+            SettingsTab::Screensaver,
+            SettingsTab::Lyrics,
+        ],
+    ),
+    (
+        "settings-index-listening",
+        &[SettingsTab::Playback, SettingsTab::Sound],
+    ),
+    (
+        "settings-index-more",
+        &[
+            SettingsTab::Integrations,
+            SettingsTab::Keybinds,
+            SettingsTab::About,
+        ],
+    ),
+];
+
 impl SettingsTab {
-    /// Every tab, in the order the header shows them.
-    pub const ALL: [Self; 6] = [
+    /// Every tab, in the order they are listed.
+    pub const ALL: [Self; 13] = [
         Self::General,
+        Self::Sources,
+        Self::Storage,
         Self::Appearance,
+        Self::LiquidGlass,
+        Self::Player,
+        Self::Screensaver,
         Self::Lyrics,
         Self::Playback,
+        Self::Sound,
         Self::Integrations,
         Self::Keybinds,
+        Self::About,
     ];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::General => "general",
+            Self::Sources => "sources",
+            Self::Storage => "storage",
             Self::Appearance => "appearance",
+            Self::LiquidGlass => "liquid-glass",
+            Self::Player => "player",
+            Self::Screensaver => "screensaver",
             Self::Lyrics => "lyrics",
             Self::Playback => "playback",
+            Self::Sound => "sound",
             Self::Integrations => "integrations",
             Self::Keybinds => "keybinds",
+            Self::About => "about",
         }
     }
 
@@ -346,47 +404,60 @@ impl SettingsTab {
     pub fn key(self) -> &'static str {
         match self {
             Self::General => "settings-page-general",
+            Self::Sources => "settings-page-providers",
+            Self::Storage => "settings-page-storage",
             Self::Appearance => "settings-page-appearance",
+            Self::LiquidGlass => "settings-liquid",
+            Self::Player => "settings-tab-player",
+            Self::Screensaver => "screensaver-title",
             Self::Lyrics => "settings-page-lyrics",
             Self::Playback => "settings-page-playback",
+            Self::Sound => "settings-page-sound",
             Self::Integrations => "settings-tab-integrations",
             Self::Keybinds => "settings-page-keybinds",
+            Self::About => "settings-page-about",
         }
     }
 
-    /// The icon before the tab's name in the header, and beside a search result found in it.
+    /// The icon before the tab's name, and beside a search result found in it.
     pub fn icon(self) -> &'static str {
         match self {
             Self::General => "icons/settings.svg",
+            Self::Sources => "icons/library-big.svg",
+            Self::Storage => "icons/download.svg",
             Self::Appearance => "icons/palette.svg",
+            Self::LiquidGlass => "icons/sparkles.svg",
+            Self::Player => "icons/disc-3.svg",
+            Self::Screensaver => "icons/moon.svg",
             Self::Lyrics => "icons/mic-vocal.svg",
             Self::Playback => "icons/play.svg",
+            Self::Sound => "icons/volume-2.svg",
             Self::Integrations => "icons/link.svg",
             Self::Keybinds => "icons/keyboard.svg",
+            Self::About => "icons/info.svg",
         }
     }
 
     /// The pages the tab shows, top to bottom. The first is the one the tab opens on.
     pub fn sections(self) -> &'static [SettingsPage] {
         match self {
-            Self::General => &[
-                SettingsPage::Providers,
-                SettingsPage::General,
-                SettingsPage::About,
-            ],
-            Self::Appearance => &[
-                SettingsPage::Appearance,
-                SettingsPage::PlayerBar,
-                SettingsPage::NowPlaying,
-            ],
+            Self::General => &[SettingsPage::General],
+            Self::Sources => &[SettingsPage::Providers],
+            Self::Storage => &[SettingsPage::Storage],
+            Self::Appearance => &[SettingsPage::Appearance],
+            Self::LiquidGlass => &[SettingsPage::LiquidGlass],
+            Self::Player => &[SettingsPage::PlayerBar, SettingsPage::NowPlaying],
+            Self::Screensaver => &[SettingsPage::Screensaver],
             Self::Lyrics => &[SettingsPage::Lyrics],
-            Self::Playback => &[
-                SettingsPage::Playback,
-                SettingsPage::Sound,
-                SettingsPage::Storage,
+            Self::Playback => &[SettingsPage::Playback],
+            Self::Sound => &[SettingsPage::Sound],
+            Self::Integrations => &[
+                SettingsPage::Discord,
+                SettingsPage::Scrobbling,
+                SettingsPage::Devices,
             ],
-            Self::Integrations => &[SettingsPage::Scrobbling, SettingsPage::Discord],
             Self::Keybinds => &[SettingsPage::Keybinds],
+            Self::About => &[SettingsPage::About],
         }
     }
 

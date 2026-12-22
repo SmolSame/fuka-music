@@ -108,8 +108,6 @@ enum Slot {
     /// The blur of the window over the desktop and of the menus over the app, as chips.
     Blur,
     Liquid,
-    /// The row that opens the page of what liquid glass is made of.
-    GlassLink,
     GlassLevel,
     GlassClear,
     GlassBlur,
@@ -133,8 +131,6 @@ enum Slot {
     PlayerBarTimeLeft,
     FullscreenControlsAutohide,
     OsFullscreen,
-    /// The row that opens the screensaver's page.
-    SaverLink,
     SaverIdle,
     SaverBackdrop,
     SaverPhoto,
@@ -633,13 +629,13 @@ impl SettingsView {
         this
     }
 
-    /// Starts measuring storage every [`STORAGE_POLL`] when the Playback tab comes on screen and
+    /// Starts measuring storage every [`STORAGE_POLL`] when the Storage tab comes on screen and
     /// stops when it leaves, so no other page wakes the app for it.
     fn poll_storage(&mut self, cx: &mut Context<Self>) {
         let shown = router::trail(cx).read(cx).current();
-        let playback =
-            matches!(shown, Destination::Settings(page) if page.tab() == SettingsTab::Playback);
-        if !playback {
+        let storage =
+            matches!(shown, Destination::Settings(page) if page.tab() == SettingsTab::Storage);
+        if !storage {
             self.storage = None;
             return;
         }
@@ -712,7 +708,7 @@ impl SettingsView {
         self.popovers.close();
         self.previews.shown(page.tab());
         // a device plugged in since the list was read is only found by asking again
-        if page.tab() == SettingsTab::Playback {
+        if page.tab() == SettingsTab::Sound {
             self.outputs.update(cx, |outputs, cx| outputs.refresh(cx));
         }
         if page.tab() == SettingsPage::Providers.tab() {
@@ -917,7 +913,7 @@ impl SettingsView {
     fn groups(&self, page: SettingsPage, cx: &App) -> Vec<Group> {
         match page {
             SettingsPage::Providers => self.accounts_groups(cx),
-            SettingsPage::Appearance => self.appearance_groups(cx),
+            SettingsPage::Appearance => self.appearance_groups(),
             SettingsPage::PlayerBar => self.player_bar_groups(),
             SettingsPage::NowPlaying => self.now_playing_groups(cx),
             SettingsPage::Lyrics => self.lyrics_groups(cx),
@@ -926,6 +922,7 @@ impl SettingsView {
             SettingsPage::Storage => self.storage_groups(cx),
             SettingsPage::Discord => self.discord_groups(cx),
             SettingsPage::Scrobbling => self.scrobbling_groups(cx),
+            SettingsPage::Devices => self.devices_groups(cx),
             SettingsPage::General => self.general_groups(),
             SettingsPage::About => self.about_groups(),
             SettingsPage::Keybinds => self.keybinds_groups(),
@@ -1192,7 +1189,6 @@ impl SettingsView {
             ),
             Slot::Opacity => (t!("settings-opacity"), t!("settings-opacity-detail")),
             Slot::Liquid => (t!("settings-liquid"), t!("settings-liquid-detail")),
-            Slot::GlassLink => (t!("glass-link"), t!("glass-link-detail")),
             Slot::GlassLevel => (t!("glass-level"), t!("glass-level-detail")),
             Slot::GlassClear => (t!("glass-clear"), t!("glass-clear-detail")),
             Slot::GlassBlur => (t!("glass-blur"), t!("glass-blur-detail")),
@@ -1224,7 +1220,6 @@ impl SettingsView {
                 t!("settings-os-fullscreen"),
                 t!("settings-os-fullscreen-detail"),
             ),
-            Slot::SaverLink => (t!("screensaver-title"), t!("screensaver-detail")),
             Slot::SaverIdle => (t!("screensaver-idle"), t!("screensaver-idle-detail")),
             Slot::SaverBackdrop => (t!("screensaver-backdrop"), SharedString::default()),
             Slot::SaverPhoto => (t!("screensaver-photo"), SharedString::default()),
@@ -1508,7 +1503,6 @@ impl SettingsView {
             Slot::Opacity => self.opacity_row(cx),
             Slot::Blur => self.blur_row(cx),
             Slot::Liquid => self.liquid_row(cx),
-            Slot::GlassLink => self.glass_link_row(cx),
             Slot::GlassLevel => self.glass_level_row(cx),
             Slot::GlassClear => self.glass_dial_row(glass::Dial::Clear, cx),
             Slot::GlassBlur => self.glass_dial_row(glass::Dial::Blur, cx),
@@ -1519,7 +1513,6 @@ impl SettingsView {
             Slot::GlassTint => self.glass_tint_row(cx),
             Slot::FullscreenControlsAutohide => self.fullscreen_controls_autohide_row(cx),
             Slot::OsFullscreen => self.os_fullscreen_row(cx),
-            Slot::SaverLink => self.screensaver_link_row(cx),
             Slot::SaverBackdrop | Slot::SaverClockFont => div().into_any_element(),
             Slot::SaverIdle => self.screensaver_idle_row(cx),
             Slot::SaverPhoto => self.screensaver_photo_row(cx),

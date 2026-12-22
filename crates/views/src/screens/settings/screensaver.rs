@@ -10,7 +10,6 @@ use gpui::{
     PathPromptOptions, Pixels, Point, SharedString, StyleRefinement, Task, Window, div, hsla, px,
 };
 use i18n::t;
-use router::{Destination, SettingsPage, navigate};
 use state::{
     APP_FONT, Animal, Backdrop, CLOCK_FONT, MOST_PICTURES, NATIVES, Outcome, Playback, Swell,
     Toasts, Tone, WAITS, pictures_dir,
@@ -24,7 +23,6 @@ use super::appearance::Faces;
 use super::rows::{Announced as _, grid, told};
 use super::{Group, Row, SettingsView, Slot};
 use crate::screensaver::{CLOCK_FONTS, Screensaver, SeaView, load_clock_font};
-use crate::shared::row_button::RowButton as _;
 
 /// The picker of how long the app is left alone before the screen comes.
 const WAITING: &str = "screensaver-wait";
@@ -170,20 +168,6 @@ impl SettingsView {
     }
 
     /// The row on the Now playing page that opens this one.
-    pub(super) fn screensaver_link_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        let saver = self.settings.read(cx).screensaver();
-        let value = match saver.enabled {
-            true => t!("screensaver-after", minutes = saver.minutes),
-            false => t!("screensaver-off"),
-        };
-        Button::new("screensaver-link")
-            .label(t!("screensaver-title"))
-            .detail(value)
-            .drill(cx)
-            .on_click(|_, _, cx| navigate(Destination::Settings(SettingsPage::Screensaver), cx))
-            .into_any_element()
-    }
-
     /// The sea as it will show, the buttons under it, who may swim there and how the one taken
     /// hold of is arranged.
     pub(super) fn screensaver_sea(

@@ -41,11 +41,7 @@ impl SettingsView {
                         .into_iter()
                         .flatten(),
                 ),
-            Group::untitled().rows([
-                Slot::FullscreenControlsAutohide,
-                Slot::OsFullscreen,
-                Slot::SaverLink,
-            ]),
+            Group::untitled().rows([Slot::FullscreenControlsAutohide, Slot::OsFullscreen]),
         ]
     }
 

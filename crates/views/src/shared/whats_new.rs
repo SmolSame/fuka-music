@@ -37,6 +37,11 @@ fn notes() -> Vec<Note> {
             t!("whats-new-glass-detail"),
         ),
         note(
+            "icons/settings.svg",
+            t!("whats-new-settings"),
+            t!("whats-new-settings-detail"),
+        ),
+        note(
             "icons/gauge.svg",
             t!("whats-new-speed"),
             t!("whats-new-speed-detail"),

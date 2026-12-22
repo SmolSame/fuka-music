@@ -21,7 +21,6 @@ impl SettingsView {
             Group::new("settings-group-startup").rows([
                 Slot::LaunchAtLogin,
                 Slot::Startup,
-                Slot::Provider,
                 Slot::Language,
             ]),
             Group::new("settings-group-window")

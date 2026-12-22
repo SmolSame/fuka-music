@@ -218,10 +218,13 @@ impl SettingsView {
 
     /// The row that shows again what the running version brought.
     pub(super) fn news_row(&self) -> AnyElement {
-        Button::new("open-whats-new")
+        let open = Button::new("open-whats-new")
             .label(t!("settings-whats-new-open"))
-            .on_click(|_, _, cx| WhatsNew::open(cx))
-            .into_any_element()
+            .small()
+            .outline()
+            .on_click(|_, _, cx| WhatsNew::open(cx));
+
+        Row::new(told("settings-whats-new"), open).into_any_element()
     }
 
     /// The row that opens a copy of the current log file in whatever the system reads text

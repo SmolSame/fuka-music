@@ -103,7 +103,12 @@ impl SettingsView {
         let following = !Sonora::global(cx).follows.read(cx).shown(cx).is_empty();
         vec![
             Group::new("settings-group-library")
-                .rows([Slot::AccountsLink, Slot::LocalFolder, Slot::RadioLink])
+                .rows([
+                    Slot::AccountsLink,
+                    Slot::Provider,
+                    Slot::LocalFolder,
+                    Slot::RadioLink,
+                ])
                 .rows(following.then_some(Slot::SpotifyFollows)),
         ]
     }

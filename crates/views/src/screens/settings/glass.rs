@@ -5,7 +5,6 @@ use gpui::accesskit::{Role, Toggled};
 use gpui::prelude::*;
 use gpui::{AnyElement, App, Context, Hsla, Pixels, SharedString, Window, div, px};
 use i18n::t;
-use router::{Destination, SettingsPage, navigate};
 use ui::{
     ActiveTheme as _, Artwork, BENDS, Button, Glass as _, GlassLook, GlassTint, Label, Liquid,
     Scrubber, ScrubberState, Switch, TabBar, Text, Theme,
@@ -15,7 +14,6 @@ use super::rows::told;
 use super::screensaver::{own_color, rainbow};
 use super::{Group, Row, SettingsView, Slot};
 use crate::shared::cover_hue::CoverHue;
-use crate::shared::row_button::RowButton as _;
 
 /// How tall the picture of the glass is.
 const SAMPLE: Pixels = px(210.);
@@ -166,7 +164,7 @@ impl SettingsView {
             return vec![Group::untitled().rows([Slot::Liquid])];
         }
         vec![
-            Group::untitled().rows([Slot::GlassLevel]),
+            Group::untitled().rows([Slot::Liquid, Slot::GlassLevel]),
             Group::new("glass-group-pane").rows(
                 [Slot::GlassClear, Slot::GlassBlur]
                     .into_iter()
@@ -193,15 +191,6 @@ impl SettingsView {
     }
 
     /// The row on the Appearance page that opens this one.
-    pub(super) fn glass_link_row(&self, cx: &mut Context<Self>) -> AnyElement {
-        Button::new("glass-link")
-            .label(t!("glass-link"))
-            .detail(Level::of(&self.glass_look(cx)).label())
-            .drill(cx)
-            .on_click(|_, _, cx| navigate(Destination::Settings(SettingsPage::LiquidGlass), cx))
-            .into_any_element()
-    }
-
     /// A pane of the glass over the cover that is playing, with a few buttons to press.
     pub(super) fn glass_sample(
         &mut self,

@@ -70,34 +70,25 @@ impl Faces {
 }
 
 impl SettingsView {
-    /// The Appearance page: the theme, the icons and corners as cards, then how the interface
-    /// reads and moves, and how the window looks on the desktop.
-    pub(super) fn appearance_groups(&self, cx: &App) -> Vec<Group> {
-        let liquid = self.settings.read(cx).liquid();
+    /// The Appearance page: the colours, what lies behind them, how text reads, the icons and
+    /// corners as cards, how things move, and the window itself.
+    pub(super) fn appearance_groups(&self) -> Vec<Group> {
         vec![
             Group::new("settings-theme")
                 .cards(Slot::Theme)
                 .rows([Slot::Adaptive, Slot::CommunityThemes]),
+            Group::new("settings-group-backdrop").rows([
+                Slot::BackgroundImage,
+                Slot::Opacity,
+                Slot::Blur,
+            ]),
+            Group::new("settings-group-text").rows([Slot::Font, Slot::RowSize]),
             Group::new("settings-icons").cards(Slot::Icons),
             Group::new("settings-corners").cards(Slot::Corners),
-            Group::new("settings-group-interface").rows([
-                Slot::Font,
-                Slot::RowSize,
-                Slot::Motion,
-                Slot::Pace,
-                Slot::Panels,
-            ]),
-            Group::new("settings-group-window").rows(
-                [
-                    Slot::BackgroundImage,
-                    Slot::Opacity,
-                    Slot::Blur,
-                    Slot::Liquid,
-                ]
-                .into_iter()
-                .chain(liquid.then_some(Slot::GlassLink))
-                .chain(Self::decoration_slots()),
-            ),
+            Group::new("settings-group-motion").rows([Slot::Motion, Slot::Pace]),
+            Group::new("settings-group-window")
+                .rows([Slot::Panels])
+                .rows(Self::decoration_slots()),
         ]
     }
 
