@@ -67,6 +67,15 @@ pub(crate) fn load_clock_font(name: &str, cx: &App) {
     LOADED.with_borrow_mut(|loaded| loaded.push(font.name));
 }
 
+/// The family the text system finds the font called `name` under. Windows reads a face's style out
+/// of its name, where "Cursive" is one more word for italic, and leaves that word off the family.
+pub(crate) fn clock_family(name: &str) -> SharedString {
+    match name {
+        "Cedarville Cursive" if cfg!(windows) => "Cedarville".into(),
+        name => name.to_owned().into(),
+    }
+}
+
 /// `hours` and `minutes` in `font`, `tall` high.
 pub(crate) fn clock(
     font: &str,
@@ -95,7 +104,7 @@ pub(crate) fn clock(
         .line_height(tall)
         .whitespace_nowrap()
         .when(font != APP_FONT, |this| {
-            this.font_family(SharedString::from(font.to_owned()))
+            this.font_family(clock_family(font))
         })
         .child(figures(hours))
         .child(div().mx(tall * around).child(":"))

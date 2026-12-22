@@ -22,7 +22,7 @@ use ui::{
 use super::appearance::Faces;
 use super::rows::{Announced as _, grid, told};
 use super::{Group, Row, SettingsView, Slot};
-use crate::screensaver::{CLOCK_FONTS, Screensaver, SeaView, load_clock_font};
+use crate::screensaver::{CLOCK_FONTS, Screensaver, SeaView, clock_family, load_clock_font};
 
 /// The picker of how long the app is left alone before the screen comes.
 const WAITING: &str = "screensaver-wait";
@@ -912,7 +912,7 @@ impl SettingsView {
                             .text_size(height * 0.5 * size)
                             .line_height(height)
                             .when(name != APP_FONT, |this| {
-                                this.font_family(SharedString::from(name))
+                                this.font_family(clock_family(name))
                             })
                             .child(SAMPLE),
                     )

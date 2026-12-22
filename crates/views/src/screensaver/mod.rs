@@ -9,7 +9,7 @@ use state::{Playback, Sonora};
 mod clock;
 mod sea;
 
-pub(crate) use clock::{CLOCK_FONTS, load_clock_font};
+pub(crate) use clock::{CLOCK_FONTS, clock_family, load_clock_font};
 pub(crate) use sea::SeaView;
 
 struct Installed(Entity<Screensaver>);
