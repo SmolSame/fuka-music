@@ -1,7 +1,8 @@
 # Opens Fuka on a Windows machine the way a person would, walks through the settings and changes one
 # over and over, and fails when the window stops answering, the app quits, or its memory keeps
 # growing. The build runs it on GitHub's machine, which has no sound device and no graphics card.
-param([Parameter(Mandatory)][string]$Exe, [string]$Seen = 'seen', [int]$Rounds = 100)
+# $More is another script to run in the open app afterwards, with everything here at its hand.
+param([Parameter(Mandatory)][string]$Exe, [string]$Seen = 'seen', [int]$Rounds = 100, [string]$More, [switch]$Told)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
@@ -27,7 +28,7 @@ function Shot($name) {
   $image.Save("$Seen\$name.png"); $image.Dispose()
 }
 function Find($name) {
-  $root = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+  $root = [System.Windows.Automation.AutomationElement]::FromHandle($window)
   $named = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), $name
   $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $named) |
     Where-Object { -not $_.Current.BoundingRectangle.IsEmpty }
@@ -35,6 +36,7 @@ function Find($name) {
 function Press($element) {
   $box = $element.Current.BoundingRectangle
   $x = [int]($box.X + $box.Width / 2); $y = [int]($box.Y + $box.Height / 2)
+  if ($Told) { Write-Host "press '$($element.Current.Name)' at $x,$y of $box" }
   # the pointer has to be seen moving for the window to know what it is over
   [Win]::SetCursorPos($x - 3, $y) | Out-Null; [Win]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60
   [Win]::SetCursorPos($x, $y) | Out-Null; [Win]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60
@@ -52,7 +54,7 @@ function Cost($when) {
   $own = $app.PrivateMemorySize64 / 1MB
   $line = '{0,-24} own {1,6:n1} MB  in RAM {2,6:n1} MB  handles {3,5}  threads {4,3}' -f $when, $own, ($app.WorkingSet64 / 1MB), $app.HandleCount, $app.Threads.Count
   Add-Content -Encoding utf8 "$Seen\cost.txt" $line; Write-Host $line
-  if ([Win]::IsHungAppWindow($app.MainWindowHandle)) { throw "the window stopped answering: $when" }
+  if ([Win]::IsHungAppWindow($window)) { throw "the window stopped answering: $when" }
   $own
 }
 
@@ -68,19 +70,38 @@ $out.Write((New-Object byte[] $length)); $out.Close()
 
 $app = Start-Process -PassThru (Resolve-Path $Exe).Path
 try {
-  Start-Sleep 20
-  Cost 'started' | Out-Null
-  [Win]::SetForegroundWindow($app.MainWindowHandle) | Out-Null
-  # the dialog does not always take the first answer, so it is asked for until the app is in
-  for ($try = 1; -not (Find 'Settings'); $try++) {
-    if ($try -gt 4) { throw 'the welcome screen does not go away' }
-    if (Find 'Cancel') { Keys '{ESC}'; Start-Sleep 2 }
-    Press (Need 'Continue offline'); Start-Sleep 5; Shot "dialog-$try"
-    Keys "$songs{ENTER}"; Start-Sleep 4; Shot "folder-$try"
-    # the folder is open in the dialog now, and its button takes it
-    $take = Find 'Select Folder' | Where-Object { $_.Current.BoundingRectangle.Height -lt 40 } | Select-Object -Last 1
-    if ($take) { Press $take }
-    Start-Sleep 8
+  # Windows' own folder dialog now and then never gets past listing its first folder on a machine
+  # that has just been made, and stays that way however often the app is started. The app is then
+  # told of the folder in its settings, and goes past the welcome screen by itself
+  for ($try = 1; ; $try++) {
+    Start-Sleep 20
+    $app.Refresh()
+    # kept, since a process has only one main window by Windows' account, and the mini player is another
+    $window = $app.MainWindowHandle
+    Cost 'started' | Out-Null
+    [Win]::SetForegroundWindow($window) | Out-Null
+    # the names are only there some time after they are first asked for
+    for ($wait = 0; $wait -lt 15 -and -not (Find 'Continue offline') -and -not (Find 'Settings'); $wait++) { Start-Sleep 1 }
+    # the dialog does not always take the first answer, so it is asked for until the app is in
+    for ($ask = 1; $ask -le 4 -and -not (Find 'Settings'); $ask++) {
+      if (Find 'Cancel') { Keys '{ESC}'; Start-Sleep 2 }
+      Press (Need 'Continue offline')
+      for ($wait = 0; $wait -lt 15 -and -not (Find 'Cancel'); $wait++) { Start-Sleep 1 }
+      Shot "dialog-$try-$ask"
+      if (-not (Find 'Cancel')) { break }
+      Start-Sleep 2; Keys "$songs{ENTER}"; Start-Sleep 4; Shot "folder-$try-$ask"
+      # the folder is open in the dialog now, and its button takes it
+      $take = Find 'Select Folder' | Where-Object { $_.Current.BoundingRectangle.Height -lt 40 } | Select-Object -Last 1
+      if ($take) { Press $take }
+      Start-Sleep 8
+    }
+    if (Find 'Settings') { break }
+    if ($try -eq 2) { throw 'the welcome screen does not go away' }
+    Write-Host 'the folder dialog of Windows did not open, going on without it'
+    $app.Kill(); $app.WaitForExit()
+    New-Item -ItemType Directory -Force "$env:APPDATA\fuka" | Out-Null
+    [IO.File]::WriteAllText("$env:APPDATA\fuka\settings.toml", "[general]`nprovider = 'local'`n[library]`nfolders = ['$songs']`n")
+    $app = Start-Process -PassThru (Resolve-Path $Exe).Path
   }
   Shot 'home'
   Keys '^,'; Start-Sleep 4
@@ -111,10 +132,13 @@ try {
   $was = Get-Content -Raw $file
   for ($round = 1; $round -le $Rounds; $round++) {
     Press (Find 'Show time left' | Select-Object -Last 1)
-    # long enough for every change to be written down
-    Start-Sleep -Milliseconds 700
-    $now = Get-Content -Raw $file
-    if ($now -ne $was) { $saved++ }
+    # the file is written a moment later, and a change that is late would hide the next one
+    Start-Sleep -Milliseconds 600
+    for ($wait = 0; $wait -lt 24; $wait++) {
+      Start-Sleep -Milliseconds 100
+      $now = Get-Content -Raw $file
+      if ($now -ne $was) { $saved++; break }
+    }
     $was = $now
     if ($round % 25 -eq 0) { $after = Cost "$round switches" }
   }
@@ -122,6 +146,7 @@ try {
   Write-Host "$saved of $Rounds switches reached the settings file"
   if ($saved -lt $Rounds * 0.9) { throw 'changes do not reach the settings file' }
   if ($after -gt $before + 40) { throw "the memory grew from $before to $after MB" }
+  if ($More) { . (Resolve-Path $More).Path }
   Start-Sleep 45
 } finally {
   Shot 'end'
