@@ -34,6 +34,7 @@ private const val READ = "read"
 private class Note(@param:DrawableRes val icon: Int, @param:StringRes val title: Int, @param:StringRes val detail: Int)
 
 private val NOTES = listOf(
+    Note(R.drawable.ic_palette, R.string.glass, R.string.news_glass),
     Note(R.drawable.ic_gauge, R.string.speed, R.string.news_speed),
     Note(R.drawable.ic_ban, R.string.news_block, R.string.news_block_detail),
 )

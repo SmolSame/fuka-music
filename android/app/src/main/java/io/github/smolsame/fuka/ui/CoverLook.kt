@@ -68,6 +68,9 @@ val LocalAccent = compositionLocalOf<Color?> { null }
  * follows the desktop's `palette.rs`, so both name the same hue.
  */
 class CoverLook private constructor(private val hue: FloatArray?, private val blur: IntArray) {
+    /** How light the cover is on the whole, as the eye takes it. */
+    val lightness = blur.map { Color(it).run { 0.2126f * red + 0.7152f * green + 0.0722f * blue } }.average().toFloat()
+
     /** The cover's hue, light or deep enough to stand out from the backdrop in [skin]. */
     fun accent(skin: Skin): Color? {
         val (angle, vivid) = hue ?: return null
@@ -261,6 +264,14 @@ fun CoverTheme(look: CoverLook?, content: @Composable () -> Unit) {
     MaterialTheme(colors, typography = MaterialTheme.typography) {
         CompositionLocalProvider(LocalAccent provides accent, content = content)
     }
+}
+
+/** The cover's colour for the glass around [content], which keeps the theme's own colours. */
+@Composable
+fun GlassAccent(look: CoverLook?, content: @Composable () -> Unit) {
+    val skin = LocalSkin.current
+    val accent = remember(look, skin) { look?.accent(skin) }
+    CompositionLocalProvider(LocalAccent provides accent, content = content)
 }
 
 /** The cover as a blur that fills [modifier], fading over when the song changes. */

@@ -1,6 +1,7 @@
 package io.github.smolsame.fuka.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,9 +29,9 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -44,18 +45,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.Session
@@ -603,6 +617,61 @@ fun NewPlaylist(onClose: () -> Unit, onSpotify: (() -> Unit)? = null, onMade: (S
     )
 }
 
+/** How tall the picture at the top of a page is, and how far down the page's own head starts. */
+private val BLEED = 380.dp
+private val HEADROOM = 112.dp
+
+/**
+ * The cover of a page run up under the clock and out to both sides. It starts to melt into the page
+ * at [melt] of its height and is mostly gone at [thin].
+ */
+@Composable
+fun BleedingArt(url: String?, tall: Dp, modifier: Modifier = Modifier, melt: Float = 0.42f, thin: Float = 0.72f) {
+    if (url == null) return
+    val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val edge = LocalWindowInfo.current.containerSize.width
+    AsyncImage(
+        remember(url, edge) { Fuka.core.coverAt(url, edge.toUInt()) },
+        null,
+        modifier
+            .size(wide, tall)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                drawRect(
+                    Brush.verticalGradient(melt to Color.Black, thin to Color.Black.copy(alpha = 0.34f), 1f to Color.Transparent),
+                    blendMode = BlendMode.DstIn,
+                )
+            },
+        contentScale = ContentScale.Crop,
+        alignment = BiasAlignment(0f, -0.28f),
+    )
+}
+
+/** The top of a page that has a picture: the picture itself where glass is drawn, and the way back. */
+@Composable
+private fun PageTop(cover: String?, padding: PaddingValues) {
+    if (LocalGlass.current == null || cover == null) return BackBar()
+    val above = padding.calculateTopPadding()
+    Box {
+        // it takes no room in the list, so the page's head lies over it
+        BleedingArt(
+            cover,
+            BLEED,
+            Modifier.layout { art, limits ->
+                val placed = art.measure(limits.copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = Constraints.Infinity))
+                layout(0, 0) { placed.place(0, -above.roundToPx()) }
+            },
+            melt = 0.24f,
+            thin = 0.58f,
+        )
+        Column {
+            BackBar()
+            Spacer(Modifier.height(HEADROOM))
+        }
+    }
+}
+
 @Composable
 private fun PlayRow(songs: List<Song>, from: String, trailing: @Composable () -> Unit = {}) {
     Row(Modifier.padding(horizontal = EDGE, vertical = 12.dp), Arrangement.spacedBy(12.dp)) {
@@ -630,7 +699,13 @@ private fun PlayRow(songs: List<Song>, from: String, trailing: @Composable () ->
 private fun BackBar() {
     val actions = LocalActions.current
     Row(Modifier.padding(horizontal = 8.dp)) {
-        GlyphButton(R.drawable.ic_chevron_left, stringResource(R.string.back), onClick = actions.back)
+        GlassButton(
+            R.drawable.ic_chevron_left,
+            stringResource(R.string.back),
+            42.dp,
+            if (LocalGlass.current == null) Modifier else Modifier.padding(start = 6.dp, top = 4.dp),
+            onClick = actions.back,
+        )
     }
 }
 
@@ -640,7 +715,7 @@ fun CollectionPage(id: String, playlist: Boolean, padding: PaddingValues) {
     val playing = playingId()
     val asked = ask(id, playlist) { if (playlist) playlist(id) else album(id) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-        item { BackBar() }
+        item { PageTop((asked.answer as? Answer.Got)?.value?.cover, padding) }
         when (val answer = asked.answer) {
             is Answer.Got -> {
                 val page = answer.value
@@ -689,7 +764,7 @@ fun ArtistPage(id: String, padding: PaddingValues) {
     val playing = playingId()
     val asked = ask(id) { artist(id) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-        item { BackBar() }
+        item { PageTop((asked.answer as? Answer.Got)?.value?.cover, padding) }
         when (val answer = asked.answer) {
             is Answer.Got -> {
                 val page = answer.value

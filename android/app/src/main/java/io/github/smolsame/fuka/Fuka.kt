@@ -6,6 +6,7 @@ import io.github.smolsame.fuka.core.Native
 import io.github.smolsame.fuka.core.TokenPage
 import io.github.smolsame.fuka.play.AudioGuard
 import io.github.smolsame.fuka.play.SleepTimer
+import io.github.smolsame.fuka.ui.Glasses
 import io.github.smolsame.fuka.ui.Skins
 import io.github.smolsame.fuka.widget.PlayerWidget
 import io.github.smolsame.fuka.work.Errand
@@ -120,6 +121,7 @@ object Fuka {
     fun start(context: Context) {
         app = context
         Skins.load(context)
+        Glasses.load(context)
         Native.attach(context)
         core = Core(context.filesDir.path, context.cacheDir.path, Ears)
         audio = AudioGuard(context)

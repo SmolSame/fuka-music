@@ -3,10 +3,13 @@ package io.github.smolsame.fuka.ui
 import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,16 +17,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -50,16 +60,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,13 +83,13 @@ import io.github.smolsame.fuka.Playing
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.Session
 import io.github.smolsame.fuka.play.SleepTimer
+import java.text.NumberFormat
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.fuka_mobile.Phase
 import uniffi.fuka_mobile.Repeat
 import uniffi.fuka_mobile.Song
-import kotlin.math.roundToInt
-import java.text.NumberFormat
 
 private enum class Panel { Cover, Queue, Lyrics }
 
@@ -88,7 +100,14 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
     var panel by rememberSaveable { mutableStateOf(Panel.Cover) }
     var timing by remember { mutableStateOf(false) }
     val close = with(LocalDensity.current) { 72.dp.toPx() }
-    CoverBackdrop(look, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    val glazed = LocalGlass.current != null
+    val backdrop = rememberBackdrop()
+    when (glazed) {
+        true -> PlayerGround(song, look, panel == Panel.Cover, backdrop)
+        false -> CoverBackdrop(look, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+    }
+    val behind = look?.lightness.takeIf { panel == Panel.Cover }
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalBehind provides behind) {
     Column(
         Modifier
             .fillMaxSize()
@@ -103,9 +122,17 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
             .systemBarsPadding()
             .padding(bottom = 12.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            GlyphButton(R.drawable.ic_chevron_down, stringResource(R.string.close), onClick = onClose)
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        val side = if (glazed) 14.dp else 8.dp
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = side, vertical = side - 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlassButton(R.drawable.ic_chevron_down, stringResource(R.string.close), 44.dp, floats = true, onClick = onClose)
+            val pill = when (glazed && playing.now.from != null) {
+                true -> Modifier.padding(horizontal = 12.dp).glass(24.dp).padding(horizontal = 14.dp, vertical = 5.dp)
+                false -> Modifier
+            }
+            Column(Modifier.weight(1f).then(pill), horizontalAlignment = Alignment.CenterHorizontally) {
                 playing.now.from?.let { from ->
                     Text(
                         stringResource(R.string.playing_from),
@@ -121,11 +148,12 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
                 }
             }
             val actions = LocalActions.current
-            GlyphButton(R.drawable.ic_ellipsis, stringResource(R.string.more)) { actions.menu(song, null) }
+            GlassButton(R.drawable.ic_ellipsis, stringResource(R.string.more), 44.dp, floats = true) { actions.menu(song, null) }
         }
         Crossfade(panel, Modifier.weight(1f).fillMaxWidth(), label = "panel") { shown ->
             when (shown) {
-                Panel.Cover -> BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = EDGE), Alignment.Center) {
+                // the picture behind the whole player is the cover here
+                Panel.Cover -> if (!glazed) BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = EDGE), Alignment.Center) {
                     val size: Dp = minOf(maxWidth, maxHeight - 16.dp, 420.dp)
                     val shape = RoundedCornerShape(26.dp)
                     val shade = LocalAccent.current.takeUnless { LocalSkin.current.dark } ?: Color.Black
@@ -135,10 +163,11 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
                 Panel.Lyrics -> LyricsPanel(song, playing)
             }
         }
-        Row(
-            Modifier.padding(start = EDGE, end = 8.dp, top = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        val card = when (glazed) {
+            true -> Modifier.padding(horizontal = 14.dp).glass(28.dp).padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
+            false -> Modifier.padding(start = EDGE, end = 8.dp, top = 20.dp)
+        }
+        Row(card, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(song.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -150,6 +179,7 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
                 )
             }
             SpeedButton(playing.now.speed.toInt())
+            if (glazed) Spacer(Modifier.width(8.dp))
             LikeButton(song, playing.now.liked)
         }
         WaveSeek(
@@ -158,7 +188,9 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
             Modifier.padding(start = EDGE, end = EDGE, top = 16.dp),
         )
         Controls(playing)
-        Row(Modifier.fillMaxWidth().padding(horizontal = EDGE), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        if (glazed) {
+            PanelTabs(panel, { panel = it }, playing) { timing = true }
+        } else Row(Modifier.fillMaxWidth().padding(horizontal = EDGE), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             PanelButton(R.drawable.ic_mic_vocal, R.string.lyrics, panel == Panel.Lyrics) {
                 panel = if (panel == Panel.Lyrics) Panel.Cover else Panel.Lyrics
             }
@@ -168,7 +200,91 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
             }
         }
     }
+    }
     if (timing) SleepSheet(playing) { timing = false }
+}
+
+/** How far down the screen the cover reaches behind the player, before it has melted away. */
+private const val ART = 0.64f
+
+/** The cover run out to the edges of the screen over its own blur, for the player's glass to stand on. */
+@Composable
+private fun PlayerGround(song: Song, look: CoverLook?, shown: Boolean, backdrop: Backdrop) {
+    Box(Modifier.fillMaxSize().behindGlass(backdrop).background(MaterialTheme.colorScheme.background)) {
+        CoverBackdrop(look, Modifier.fillMaxSize())
+        val tall = with(LocalDensity.current) { (LocalWindowInfo.current.containerSize.height * ART).toDp() }
+        val seen by animateFloatAsState(if (shown) 1f else 0f, tween(420), label = "art")
+        Crossfade(song.cover, Modifier.graphicsLayer { alpha = seen }, tween(500), label = "cover") { cover ->
+            BleedingArt(cover, tall)
+        }
+        val ground = MaterialTheme.colorScheme.background
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(Brush.verticalGradient(listOf(ground.copy(alpha = CLOCK), ground.copy(alpha = 0f)))),
+        )
+    }
+}
+
+/** What the middle of the player shows, as a capsule with a drop on the one that is open, and the
+ * sleep timer beside it. */
+@Composable
+private fun PanelTabs(panel: Panel, onPick: (Panel) -> Unit, playing: Playing, onSleep: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        Alignment.CenterVertically,
+    ) {
+        val tabs = listOf(
+            Triple(Panel.Cover, R.drawable.ic_disc_3, R.string.cover),
+            Triple(Panel.Lyrics, R.drawable.ic_mic_vocal, R.string.lyrics),
+            Triple(Panel.Queue, R.drawable.ic_list_music, R.string.up_next),
+        )
+        DropletRow(
+            tabs.indexOfFirst { it.first == panel },
+            24.dp,
+            Modifier.weight(1f, fill = false).glass(26.dp).padding(4.dp).selectableGroup(),
+        ) {
+            tabs.forEachIndexed { index, (tab, icon, label) ->
+                Row(
+                    Modifier
+                        .place(index)
+                        .clip(CircleShape)
+                        .selectable(tab == panel, role = Role.Tab) { onPick(tab) }
+                        .heightIn(min = 44.dp)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val ink = MaterialTheme.colorScheme.onSurface
+                    Icon(painterResource(icon), null, Modifier.size(18.dp), ink)
+                    Text(
+                        stringResource(label),
+                        Modifier.padding(start = 7.dp),
+                        ink,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        val on = sleeping(playing)
+        val label = sleepLabel(playing)
+        if (on) {
+            Row(
+                Modifier
+                    .glass(26.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onSleep)
+                    .heightIn(min = 52.dp)
+                    .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_moon), null, Modifier.size(18.dp), MaterialTheme.colorScheme.primary)
+                Text(label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            }
+        } else GlassButton(R.drawable.ic_moon, label, 52.dp, floats = true, onClick = onSleep)
+    }
 }
 
 @Composable
@@ -229,9 +345,10 @@ private fun SpeedButton(speed: Int) {
     var picking by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val title = stringResource(R.string.speed)
-    GlyphButton(
+    GlassButton(
         R.drawable.ic_gauge,
         "$title, ${speedName(speed)}",
+        42.dp,
         tint = if (speed == 100) colors.onSurface else colors.primary,
     ) { picking = true }
     if (!picking) return
@@ -289,13 +406,14 @@ fun LikeButton(song: Song, liked: Boolean) {
     val guest = (session as? Session.In)?.profile?.guest != false
     val needs = stringResource(R.string.needs_account)
     val failed = stringResource(R.string.failed)
-    GlyphButton(
+    GlassButton(
         if (liked) R.drawable.ic_heart_filled else R.drawable.ic_heart,
         stringResource(if (liked) R.string.unlike else R.string.like),
+        42.dp,
         tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
     ) {
-        val id = song.id ?: return@GlyphButton
-        if (guest) return@GlyphButton actions.say(needs)
+        val id = song.id ?: return@GlassButton
+        if (guest) return@GlassButton actions.say(needs)
         Fuka.scope.launch { Fuka.asking({ actions.say(failed) }) { setLiked(id, !liked) } }
     }
 }
@@ -305,6 +423,8 @@ private fun Controls(playing: Playing) {
     val now = playing.now
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val lit = MaterialTheme.colorScheme.primary
+    val glazed = LocalGlass.current != null
+    val side = if (glazed) 60.dp else 56.dp
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         Arrangement.SpaceBetween,
@@ -313,25 +433,23 @@ private fun Controls(playing: Playing) {
         GlyphButton(R.drawable.ic_shuffle, stringResource(R.string.shuffle), tint = if (now.shuffle) lit else quiet) {
             Fuka.core.setShuffle(!now.shuffle)
         }
-        GlyphButton(R.drawable.ic_skip_back, stringResource(R.string.previous), Modifier.size(56.dp)) {
+        GlassButton(R.drawable.ic_skip_back, stringResource(R.string.previous), 60.dp, Modifier.size(side), floats = true) {
             Fuka.core.previous()
         }
-        Box(
-            Modifier
-                .size(76.dp)
-                .clip(CircleShape)
-                .background(wavePaint())
-                .clickable(onClick = Fuka::toggle),
-            Alignment.Center,
-        ) {
-            val ink = MaterialTheme.colorScheme.background
+        val touch = remember { MutableInteractionSource() }
+        val body = when (glazed) {
+            true -> Modifier.swelling(touch).glass(38.dp).clickable(touch, null, role = Role.Button, onClick = Fuka::toggle)
+            false -> Modifier.clip(CircleShape).background(wavePaint()).clickable(onClick = Fuka::toggle)
+        }
+        Box(Modifier.size(76.dp).then(body), Alignment.Center) {
+            val ink = if (glazed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background
             when {
                 now.phase == Phase.LOADING -> CircularProgressIndicator(Modifier.size(28.dp), ink, 3.dp)
                 playing.active -> Icon(painterResource(R.drawable.ic_pause_filled), stringResource(R.string.pause), Modifier.size(30.dp), ink)
                 else -> Icon(painterResource(R.drawable.ic_play_filled), stringResource(R.string.play), Modifier.size(30.dp), ink)
             }
         }
-        GlyphButton(R.drawable.ic_skip_forward, stringResource(R.string.next), Modifier.size(56.dp), enabled = now.hasNext) {
+        GlassButton(R.drawable.ic_skip_forward, stringResource(R.string.next), 60.dp, Modifier.size(side), enabled = now.hasNext, floats = true) {
             Fuka.core.next()
         }
         val (icon, label) = when (now.repeat) {

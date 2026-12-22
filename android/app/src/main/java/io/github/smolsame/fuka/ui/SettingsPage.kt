@@ -104,6 +104,10 @@ fun SettingsPage(padding: PaddingValues) {
         Line(stringResource(R.string.theme), skin?.name ?: stringResource(R.string.theme_system)) {
             actions.go(Place.Themes)
         }
+        val glass by Glasses.look.collectAsStateWithLifecycle()
+        Line(stringResource(R.string.glass), stringResource(if (glass.on) R.string.glass_is_on else R.string.glass_is_off)) {
+            actions.go(Place.GlassLook)
+        }
 
         SectionTitle(stringResource(R.string.playback))
         Toggle(R.string.autoplay, R.string.autoplay_detail, settings.autoplay) {
@@ -247,7 +251,7 @@ private fun QualityLine(title: Int, quality: Quality, onChange: (Quality) -> Uni
 }
 
 @Composable
-private fun Toggle(title: Int, detail: Int, on: Boolean, onChange: (Boolean) -> Unit) {
+fun Toggle(title: Int, detail: Int, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

@@ -17,10 +17,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -46,10 +50,16 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,6 +80,7 @@ sealed interface Place {
     data object Library : Place
     data object Settings : Place
     data object Themes : Place
+    data object GlassLook : Place
     data object Blocked : Place
     data class Album(val id: String) : Place
     data class Playlist(val id: String) : Place
@@ -82,6 +93,7 @@ sealed interface Place {
         Library -> "library"
         Settings -> "settings"
         Themes -> "themes"
+        GlassLook -> "glass"
         Blocked -> "blocked"
         is Album -> "album:$id"
         is Playlist -> "playlist:$id"
@@ -96,6 +108,7 @@ sealed interface Place {
                 "library" -> Library
                 "settings" -> Settings
                 "themes" -> Themes
+                "glass" -> GlassLook
                 "blocked" -> Blocked
                 "album" -> Album(id)
                 "playlist" -> Playlist(id)
@@ -184,30 +197,29 @@ fun Shell() {
     }
 
     BackHandler(stack.size > 1) { actions.back() }
-    CompositionLocalProvider(LocalActions provides actions, LocalDownloads provides marks) {
+    val glass = Glasses.current()
+    val backdrop = rememberBackdrop()
+    CompositionLocalProvider(LocalActions provides actions, LocalDownloads provides marks, LocalGlass provides glass) {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    Column {
-                        playing?.takeIf { it.now.song != null }?.let {
-                            CoverTheme(look) { MiniPlayer(it, look, !full) { full = true } }
-                        }
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                        Column {
+                            playing?.takeIf { it.now.song != null }?.let {
+                                CoverTheme(look) { MiniPlayer(it, look, !full) { full = true } }
+                            }
                             val current = stack.last { place -> Tab.entries.any { it.place == place } }
-                            Tab.entries.forEach { tab ->
-                                NavigationBarItem(
-                                    selected = tab.place == current,
-                                    onClick = {
-                                        // home stays underneath, so Back leaves the app from there
-                                        stack.clear()
-                                        stack += Place.Home
-                                        if (tab.place != Place.Home) stack += tab.place
-                                    },
-                                    icon = { Glyph(tab.icon, null) },
-                                    label = { Text(stringResource(tab.label)) },
-                                )
+                            val open = { tab: Tab ->
+                                // home stays underneath, so Back leaves the app from there
+                                stack.clear()
+                                stack += Place.Home
+                                if (tab.place != Place.Home) stack += tab.place
+                            }
+                            when (glass) {
+                                null -> Tabs(current, open)
+                                else -> GlassAccent(look) { GlassTabs(current, open) }
                             }
                         }
                     }
@@ -215,15 +227,38 @@ fun Shell() {
             ) { padding ->
                 val pages = rememberSaveableStateHolder()
                 val place = stack.last()
-                pages.SaveableStateProvider("${stack.size}:${place.saved()}") { Draw(place, padding) }
+                Box(if (glass == null) Modifier.fillMaxSize() else Modifier.fillMaxSize().behindGlass(backdrop)) {
+                    if (glass != null) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                        CoverBackdrop(look, Modifier.fillMaxSize().alpha(glass.wash))
+                    }
+                    pages.SaveableStateProvider("${stack.size}:${place.saved()}") { Draw(place, padding) }
+                    // what passes under the floating bars sinks into the ground below them
+                    if (glass != null) {
+                        val under = MaterialTheme.colorScheme.background
+                        Box(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(padding.calculateBottomPadding() + 28.dp)
+                                .background(Brush.verticalGradient(listOf(under.copy(alpha = 0f), under.copy(alpha = FOOT)))),
+                        )
+                    }
+                }
             }
 
             // a page scrolls up to the clock, not under it
+            val ground = MaterialTheme.colorScheme.background
             Box(
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(MaterialTheme.colorScheme.background),
+                    .background(
+                        when (glass) {
+                            null -> SolidColor(ground)
+                            else -> Brush.verticalGradient(listOf(ground.copy(alpha = CLOCK), ground.copy(alpha = 0f)))
+                        },
+                    ),
             )
             AnimatedVisibility(
                 full && playing?.now?.song != null,
@@ -236,6 +271,62 @@ fun Shell() {
             menu?.let { (song, playlist) -> SongMenu(song, playlist) { menu = null } }
             ImportResult(actions)
             WhatsNewOnce()
+        }
+    }
+}
+
+/** How much of the ground lies behind the clock, where a page's picture runs up under it. */
+const val CLOCK = 0.7f
+
+/** How much of it lies at the very foot of a page, under the floating bars. */
+private const val FOOT = 0.94f
+
+@Composable
+private fun Tabs(current: Place, onOpen: (Tab) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Tab.entries.forEach { tab ->
+            NavigationBarItem(
+                selected = tab.place == current,
+                onClick = { onOpen(tab) },
+                icon = { Glyph(tab.icon, null) },
+                label = { Text(stringResource(tab.label)) },
+            )
+        }
+    }
+}
+
+/** The tabs as one floating capsule of glass, with a drop that glides to the one that is open. */
+@Composable
+private fun GlassTabs(current: Place, onOpen: (Tab) -> Unit) {
+    val round = 32.dp
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp), Alignment.Center) {
+        DropletRow(
+            Tab.entries.indexOfFirst { it.place == current },
+            round,
+            Modifier.shadow(12.dp, RoundedCornerShape(round), clip = false).glass(round).padding(5.dp).selectableGroup(),
+        ) {
+            Tab.entries.forEachIndexed { index, tab ->
+                val on = tab.place == current
+                Column(
+                    Modifier
+                        .place(index)
+                        .clip(RoundedCornerShape(round))
+                        .selectable(on, role = Role.Tab) { onOpen(tab) }
+                        .width(104.dp)
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val ink = MaterialTheme.colorScheme.onSurface
+                    Glyph(tab.icon, null, tint = ink)
+                    Text(
+                        stringResource(tab.label),
+                        color = ink,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -267,6 +358,7 @@ private fun Draw(place: Place, padding: PaddingValues) = when (place) {
     Place.Library -> LibraryPage(padding)
     Place.Settings -> SettingsPage(padding)
     Place.Themes -> ThemesPage(padding)
+    Place.GlassLook -> GlassPage(padding)
     Place.Blocked -> BlockedPage(padding)
     is Place.Album -> CollectionPage(place.id, false, padding)
     is Place.Playlist -> CollectionPage(place.id, true, padding)
@@ -277,16 +369,22 @@ private fun Draw(place: Place, padding: PaddingValues) = when (place) {
 @Composable
 private fun MiniPlayer(playing: Playing, look: CoverLook?, moving: Boolean, onOpen: () -> Unit) {
     val song = playing.now.song ?: return
+    val glazed = LocalGlass.current != null
+    val round = 22.dp
+    val ground = when (glazed) {
+        true -> Modifier.glass(round)
+        false -> Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    }
     Box(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp)
             .padding(bottom = 8.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clip(RoundedCornerShape(round))
+            .then(ground)
             .clickable(onClickLabel = stringResource(R.string.open_player), onClick = onOpen),
     ) {
-        CoverBackdrop(look, Modifier.matchParentSize())
+        if (!glazed) CoverBackdrop(look, Modifier.matchParentSize())
         Column {
             Row(
                 Modifier.padding(start = 8.dp, end = 4.dp, top = 7.dp),
@@ -305,7 +403,8 @@ private fun MiniPlayer(playing: Playing, look: CoverLook?, moving: Boolean, onOp
                     )
                 }
                 PlayButton(playing)
-                GlyphButton(R.drawable.ic_skip_forward, stringResource(R.string.next), enabled = playing.now.hasNext) {
+                if (glazed) Spacer(Modifier.width(8.dp))
+                GlassButton(R.drawable.ic_skip_forward, stringResource(R.string.next), 40.dp, enabled = playing.now.hasNext) {
                     Fuka.core.next()
                 }
             }
@@ -316,6 +415,6 @@ private fun MiniPlayer(playing: Playing, look: CoverLook?, moving: Boolean, onOp
 
 @Composable
 private fun PlayButton(playing: Playing) = when (playing.active) {
-    true -> GlyphButton(R.drawable.ic_pause_filled, stringResource(R.string.pause), onClick = Fuka::toggle)
-    false -> GlyphButton(R.drawable.ic_play_filled, stringResource(R.string.play), onClick = Fuka::toggle)
+    true -> GlassButton(R.drawable.ic_pause_filled, stringResource(R.string.pause), 40.dp, onClick = Fuka::toggle)
+    false -> GlassButton(R.drawable.ic_play_filled, stringResource(R.string.play), 40.dp, onClick = Fuka::toggle)
 }
