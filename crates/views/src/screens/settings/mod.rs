@@ -14,8 +14,8 @@ use input::{CHECKLIST_CONTEXT, SEARCH_CONTEXT};
 use music::SignInPrompt;
 use router::{Destination, SettingsPage, SettingsTab, navigate};
 use state::{
-    AppSettings, Contributors, Drm, Equalizer, Io, Outputs, Playback, Scan, Scrobbling, Session,
-    SessionState, Sleep, Soloist, Sonora, Updates,
+    AppSettings, Contributors, Drm, Equalizer, Io, Outputs, Playback, Preset, Scan, Scrobbling,
+    Session, SessionState, Sleep, Soloist, Sonora, Updates,
 };
 use ui::FocusAfterFrame as _;
 use ui::{
@@ -85,6 +85,7 @@ const STORAGE_POLL: Duration = Duration::from_secs(2);
 /// a search scores slots by their title and detail, and only visible groups build their rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Slot {
+    Preset,
     Accounts,
     AccountsLink,
     LocalFolder,
@@ -223,6 +224,9 @@ enum Slot {
     License,
     Source,
 }
+
+/// What a search found: a page, and the setting on it, or none for the page itself.
+type Hit = (SettingsPage, Option<Slot>);
 
 /// What a tab scrolls to once it is laid out.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -829,7 +833,7 @@ impl SettingsView {
     }
 
     /// The settings the panel under the search field suggests for what is typed, best first.
-    fn offers(&self, cx: &App) -> Vec<(SettingsPage, Slot)> {
+    fn offers(&self, cx: &App) -> Vec<Hit> {
         let mut offers = self.found(&self.typed, cx);
         offers.truncate(SUGGESTED);
         offers
@@ -1046,27 +1050,41 @@ impl SettingsView {
         )
     }
 
-    /// Every setting of every page that answers the query, best match first, with the page it
-    /// lives on. Ties keep the order of the pages. Only titles and details are read and no row
-    /// is built.
-    fn found(&self, query: &str, cx: &App) -> Vec<(SettingsPage, Slot)> {
-        let mut hits: Vec<(u32, SettingsPage, Slot)> = SettingsPage::ALL
-            .into_iter()
-            .flat_map(|page| {
-                self.groups(page, cx)
-                    .into_iter()
-                    .flat_map(|group| group.slots().collect::<Vec<_>>())
-                    .map(move |slot| (page, slot))
-            })
-            .filter_map(|(page, slot)| {
-                self.slot_score(slot, query, cx)
-                    .map(|score| (score, page, slot))
-            })
+    /// Every page and every setting that answers the query, best match first, with the page it
+    /// lives on. A hit with no slot is the page itself. Ties keep the order of the pages, each
+    /// page ahead of its settings. Only names and details are read and no row is built.
+    fn found(&self, query: &str, cx: &App) -> Vec<Hit> {
+        let mut hits: Vec<(u32, Hit)> = Vec::new();
+        for page in SettingsPage::ALL {
+            let slots: Vec<(u32, Hit)> = self
+                .groups(page, cx)
+                .into_iter()
+                .flat_map(|group| group.slots().collect::<Vec<_>>())
+                .filter_map(|slot| Some((self.slot_score(slot, query, cx)?, (page, Some(slot)))))
+                .collect();
+            // a drill-in is found by the row that opens it
+            if page.parent().is_none()
+                && let Some(score) = page_score(page, query)
+            {
+                hits.push((score, (page, None)));
+            }
+            hits.extend(slots);
+        }
+        hits.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+        let mut hits: Vec<Hit> = hits.into_iter().map(|(_, hit)| hit).collect();
+        // a setting that goes by its page's name is the page's own switch or link, and the page
+        // answers for both
+        let pages: Vec<SettingsPage> = hits
+            .iter()
+            .filter(|(_, slot)| slot.is_none())
+            .map(|(page, _)| *page)
             .collect();
-        hits.sort_by_key(|(score, ..)| std::cmp::Reverse(*score));
-        hits.into_iter()
-            .map(|(_, page, slot)| (page, slot))
-            .collect()
+        hits.retain(|(page, slot)| {
+            let Some(slot) = slot else { return true };
+            let title = self.slot_meta(*slot, cx).map(|(title, _)| title);
+            !pages.contains(page) || title != Some(i18n::lookup(page.key(), None))
+        });
+        hits
     }
 
     /// How well the slot answers `query`, or `None` when it does not. The query may span
@@ -1084,7 +1102,22 @@ impl SettingsView {
     /// of searches.
     fn slot_meta(&self, slot: Slot, cx: &App) -> Option<(SharedString, SharedString)> {
         let meta = match slot {
-            Slot::Folders | Slot::Stations | Slot::AccountsLink => return None,
+            // the cards of the clock's fonts are found by the row under them
+            Slot::Folders | Slot::Stations | Slot::AccountsLink | Slot::SaverClockFont => {
+                return None;
+            }
+            Slot::Preset => (
+                t!("settings-group-preset"),
+                Preset::ALL
+                    .into_iter()
+                    .map(|preset| {
+                        let detail = i18n::lookup(&format!("{}-detail", preset.key()), None);
+                        format!("{} {detail}", i18n::lookup(preset.key(), None))
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+                    .into(),
+            ),
             Slot::Startup => (t!("settings-startup"), t!("settings-startup-detail")),
             Slot::LaunchAtLogin => (
                 t!("settings-launch-at-login"),
@@ -1226,9 +1259,7 @@ impl SettingsView {
             Slot::SaverWater => (t!("screensaver-water"), t!("screensaver-water-detail")),
             Slot::SaverTone => (t!("screensaver-tone"), SharedString::default()),
             Slot::SaverSwell => (t!("screensaver-swell"), t!("screensaver-swell-detail")),
-            Slot::SaverClockFont | Slot::SaverClockFace => {
-                (t!("screensaver-font"), t!("screensaver-font-detail"))
-            }
+            Slot::SaverClockFace => (t!("screensaver-font"), t!("screensaver-font-detail")),
             Slot::SaverShows => (t!("screensaver-shows"), SharedString::default()),
             Slot::PanelLyricsSize => (
                 t!("settings-panel-lyrics-size"),
@@ -1484,7 +1515,7 @@ impl SettingsView {
             Slot::Folders => self.folders(cx),
             Slot::RadioLink => self.radio_link_row(cx),
             Slot::Stations => self.stations(cx),
-            Slot::Theme | Slot::Icons | Slot::Corners => div().into_any_element(),
+            Slot::Preset | Slot::Theme | Slot::Icons | Slot::Corners => div().into_any_element(),
             Slot::Adaptive => self.adaptive_row(cx),
             Slot::CommunityThemes => self.community_themes_row(cx),
             Slot::Ambient => self.ambient_row(cx),
@@ -1598,6 +1629,7 @@ impl SettingsView {
         match slot {
             Slot::Accounts => self.accounts_cards(window, cx),
             Slot::Scrobbles => self.scrobble_cards(window, cx),
+            Slot::Preset => self.preset_cards(window, cx),
             Slot::Theme => self.theme_cards(cx),
             Slot::Icons => self.icon_cards(window, cx),
             Slot::Corners => self.corner_cards(window, cx),
@@ -1971,15 +2003,19 @@ impl SettingsView {
         &self,
         (index, count): (usize, usize),
         page: SettingsPage,
-        slot: Slot,
+        slot: Option<Slot>,
         cx: &mut Context<Self>,
     ) -> Card {
-        let title = self
-            .slot_meta(slot, cx)
-            .map(|(title, _)| title)
-            .unwrap_or_default();
+        let title = match slot {
+            Some(slot) => self
+                .slot_meta(slot, cx)
+                .map(|(title, _)| title)
+                .unwrap_or_default(),
+            None => i18n::lookup(page.key(), None),
+        };
         let tab = page.tab();
         let place = match page.parent() {
+            None if slot.is_none() && tab.sections().len() == 1 => t!("settings-result-page"),
             Some(_) => t!(
                 "settings-result-place",
                 parent = i18n::lookup(tab.key(), None).to_string(),
@@ -2002,12 +2038,15 @@ impl SettingsView {
     fn open_result(
         &mut self,
         page: SettingsPage,
-        slot: Slot,
+        slot: Option<Slot>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.reveal = Some(Reveal::Slot(slot));
-        self.marked = Some((slot, Instant::now()));
+        self.reveal = match slot {
+            Some(slot) => Some(Reveal::Slot(slot)),
+            None => (page != page.tab().lead()).then_some(Reveal::Section(page)),
+        };
+        self.marked = slot.map(|slot| (slot, Instant::now()));
         self.close_panel(cx);
         if self.typing(window, cx) {
             window.focus(&self.focus, cx);
@@ -2208,8 +2247,19 @@ impl Render for SettingsView {
 
 /// What tells one search result from another, as its element id and across the panel's frames.
 /// Two settings of a page may share a title, so the key names the setting itself.
-fn result_key(page: SettingsPage, slot: Slot) -> String {
-    format!("settings-result-{}-{slot:?}", page.id())
+fn result_key(page: SettingsPage, slot: Option<Slot>) -> String {
+    match slot {
+        Some(slot) => format!("settings-result-{}-{slot:?}", page.id()),
+        None => format!("settings-result-{}", page.id()),
+    }
+}
+
+/// How well the page answers `query` by its name, or by the name of the tab it stands in. It
+/// counts as a hit in a setting's title does.
+fn page_score(page: SettingsPage, query: &str) -> Option<u32> {
+    let listed = text::fuzzy(&i18n::lookup(page.tab().key(), None), query);
+    let named = text::fuzzy(&i18n::lookup(page.key(), None), query);
+    listed.max(named).map(|score| score * (1 + TITLE_WEIGHT))
 }
 
 /// A group's body laid out beside its label where the column has the room, and under it where

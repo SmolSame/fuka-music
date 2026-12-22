@@ -52,6 +52,14 @@ impl SettingsView {
         let built_in = ThemeKind::ALL.iter().any(|kind| kind.id() == selected);
         let missing = !built_in && chosen_family.is_none();
         let count = ThemeKind::ALL.len() + families.len() + usize::from(missing);
+        let place = match (missing, &chosen_family) {
+            (true, _) => Some(count - 1),
+            (false, Some(chosen)) => families
+                .iter()
+                .position(|family| family.id == *chosen)
+                .map(|at| ThemeKind::ALL.len() + at),
+            (false, None) => ThemeKind::ALL.iter().position(|kind| kind.id() == selected),
+        };
 
         let mut cards = ThemeKind::ALL
             .into_iter()
@@ -118,6 +126,7 @@ impl SettingsView {
         Rail::new("theme-cards")
             .py(room)
             .arrows_at(room + THUMB / 2.)
+            .opens_on(place)
             .children(cards)
             .into_any_element()
     }

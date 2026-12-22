@@ -42,18 +42,15 @@ const ADJACENT: u32 = 3;
 /// What a letter matched at the start of a word is worth on top.
 const BOUNDARY: u32 = 2;
 
-/// How well `needle` is found in `haystack`, or `None` when it is not. The match folds case
-/// and every whitespace-separated word of the needle has to be found in order, letter by letter
+/// How well `needle` is found in `haystack`, or `None` when it is not. The match folds case and
+/// accents, and every whitespace-separated word of the needle has to be found in order, letter by letter
 /// at the least. A word found whole scores above one found scattered, and a letter that starts
 /// a word of the haystack counts extra, so "tray" ranks Close to tray above Traffic lights.
 pub(crate) fn fuzzy(haystack: &str, needle: &str) -> Option<u32> {
-    let hay: Vec<char> = haystack.chars().flat_map(char::to_lowercase).collect();
-    needle
+    let hay: Vec<char> = state::plain(haystack).chars().collect();
+    state::plain(needle)
         .split_whitespace()
-        .map(|word| {
-            let word: Vec<char> = word.chars().flat_map(char::to_lowercase).collect();
-            word_score(&hay, &word)
-        })
+        .map(|word| word_score(&hay, &word.chars().collect::<Vec<_>>()))
         .sum()
 }
 
@@ -129,5 +126,23 @@ fn starts(haystack: &str, needle: &str) -> bool {
             (Some(here), Some(there)) if here == there => continue,
             _ => return false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_search_finds_words_typed_without_their_accents() {
+        assert!(fuzzy("Ngôn ngữ", "ngon ngu").is_some());
+        assert!(fuzzy("Đồng hồ", "dong ho").is_some());
+        assert_eq!(
+            fuzzy("Hẹn giờ tắt", "hen gio"),
+            fuzzy("Hẹn giờ tắt", "hẹn giờ")
+        );
+        assert!(fuzzy("Hẹn giờ tắt", "hen gio") > fuzzy("Hiện thêm khi giọng khác", "hen gio"));
+        assert!(fuzzy("設定", "設").is_some());
+        assert!(fuzzy("Ngôn ngữ", "xyz").is_none());
     }
 }

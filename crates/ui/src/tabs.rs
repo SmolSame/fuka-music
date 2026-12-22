@@ -119,8 +119,8 @@ impl TabBar {
     }
 
     /// Scrolls a capped bar just far enough to show the item at `index` each time the index
-    /// changes, so a selection made elsewhere never waits behind an edge. While the index holds,
-    /// the row stays where the user left it.
+    /// changes, or the width of the bar or of that item does, so a selection made elsewhere never
+    /// waits behind an edge. Otherwise the row stays where the user left it.
     pub fn reveal(mut self, index: Option<usize>) -> Self {
         self.reveal = index;
         self
@@ -163,8 +163,8 @@ struct Rail {
     seen: Cell<(Pixels, Pixels)>,
     /// The leading and trailing edge, in that order.
     edges: Cell<[Edge; 2]>,
-    /// The item the row was last asked to show.
-    revealed: Cell<Option<usize>>,
+    /// The item the row was last asked to show, with how wide it and the row were then.
+    revealed: Cell<(Option<usize>, Pixels, Pixels)>,
 }
 
 impl Rail {
@@ -174,7 +174,7 @@ impl Rail {
             glide: Glide::default(),
             seen: Cell::new((Pixels::ZERO, Pixels::ZERO)),
             edges: Cell::new([Edge::default(); 2]),
-            revealed: Cell::new(None),
+            revealed: Cell::new((None, Pixels::ZERO, Pixels::ZERO)),
         }
     }
 
@@ -269,10 +269,13 @@ impl RenderOnce for TabBar {
             let rail = rail.read(cx);
             // gpui measures the item against the row's bounds from the last layout, so a row
             // that has not been laid out yet waits a frame before it scrolls
-            if rail.revealed.get() != reveal {
-                match rail.scroll.bounds().size.width > Pixels::ZERO {
+            let wanted = widths(&rail.scroll, reveal);
+            let room = wanted.1;
+            let last = rail.revealed.get();
+            if last != wanted {
+                match room > Pixels::ZERO {
                     true => {
-                        rail.revealed.set(reveal);
+                        rail.revealed.set(wanted);
                         if let Some(index) = reveal {
                             rail.scroll.scroll_to_item(index);
                         }
@@ -363,6 +366,19 @@ impl RenderOnce for TabBar {
             .when(blurred, |bar| bar.shadow_sm())
             .when(glassy, |bar| bar.glass(cx))
             .edge_lit(theme.radius, cx)
+            // this layout can have changed how wide the row or the item to show is, as when the
+            // window shrinks or a chosen item gains its name, and it takes another to follow
+            .when_some(
+                rails.as_ref().map(|rails| rails.scroll.clone()),
+                |bar, scroll| {
+                    let shown = widths(&scroll, reveal);
+                    bar.on_children_prepainted(move |_, window, _| {
+                        if widths(&scroll, reveal) != shown {
+                            window.request_animation_frame();
+                        }
+                    })
+                },
+            )
             .child(row)
             .when_some(rails.filter(|_| !glassy), |bar, rails| {
                 bar.children(
@@ -377,6 +393,14 @@ impl RenderOnce for TabBar {
         bar.style().refine(&overrides);
         bar
     }
+}
+
+/// The item at `index` with how wide the row and it were laid out last.
+fn widths(scroll: &ScrollHandle, index: Option<usize>) -> (Option<usize>, Pixels, Pixels) {
+    let own = index
+        .and_then(|index| scroll.bounds_for_item(index))
+        .map_or(Pixels::ZERO, |bounds| bounds.size.width);
+    (index, scroll.bounds().size.width, own)
 }
 
 /// The gradient over an edge that has tabs behind it: the bar's own fill melting into nothing,

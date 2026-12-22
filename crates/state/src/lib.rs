@@ -38,6 +38,7 @@ mod playback;
 mod playlist_pages;
 mod portraits;
 mod potoken;
+mod preset;
 mod profile;
 mod queue;
 mod radio_stations;
@@ -97,6 +98,7 @@ pub use listening::{
 };
 pub use logging::log_file;
 pub use logic::live::ListenMode;
+pub use logic::matching::plain;
 pub use lyrics::{Lyrics, LyricsState};
 pub use music::Speed;
 pub use music::connect::{Elsewhere, Repeat};
@@ -110,6 +112,7 @@ pub use playback::{
     Origin, Playback, PlaybackState, PositionTick, Sleep, Unreachable, VOLUME_STEP, Whence,
 };
 pub use portraits::Portraits;
+pub use preset::Preset;
 pub use profile::Profile;
 pub use queue::{
     Queue, QueueKind, QueuePlacement, QueuePosition, QueueSections, QueueSlot, QueueView,

@@ -67,6 +67,11 @@ const SECTIONS: &[Section] = &[
         open: false,
     },
     Section {
+        table: "presets",
+        comment: "The mix of effects you made, kept while a preset is on",
+        open: false,
+    },
+    Section {
         table: "screensaver",
         comment: "The night sea that shows while the app is left alone",
         open: false,

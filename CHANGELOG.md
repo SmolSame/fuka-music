@@ -17,12 +17,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Liquid glass, off until you turn it on under Settings → Liquid glass. The sidebars, the player bar, menus, dialogs, tabs and buttons float as clear panes that catch the light along their edges, over the colours of the cover that plays. The picture of an album or an artist runs up to the top of the window and out behind the panes. A drop of glass glides to the tab you pick, menus spring out of what you pressed, and buttons and sliders swell while you hold them. On Linux the edges also bend what is behind them.
 - Settings → Liquid glass has three levels, sliders for how clear, frosted, bent and bright the glass is (bent on Linux only), and its colour, over a pane that changes as you go.
 - Liquid glass on Android too, under Settings → Appearance and off until you turn it on. The cover runs up behind the player, and the player bar and the tabs float over the page. Phones before Android 13 have it without the bent edges, and phones before Android 12 with plain panes.
+- Settings → General starts with four modes: Light for an older computer or a laptop on battery, Balanced as Fuka comes, Beautiful with every effect on, and Custom, which keeps the mix you made yourself while you try the others.
 - What's new, shown once after an update in the language of the app. Settings → About opens it again, on the desktop and on Android.
 - On Android, a song's menu blocks the song or its artists, and the player has the playback speed beside the heart.
 
 ### Changed
 
-- Settings have a list of their pages down the side, in four groups, and every page is about one thing. Liquid glass, the screensaver, sound and storage each have a page of their own, and what was split between Playback and Appearance stands together. A narrow window shows the list as a bar of icons. Nothing you chose has changed.
+- Settings have a list of their pages down the side, in four groups, and every page is about one thing. Liquid glass, the screensaver, sound and storage each have a page of their own, and what was split between Playback and Appearance stands together. A narrow window shows the list as a bar of icons. Nothing you chose has changed. The search finds pages by name and words typed without their accents.
 - Fuka holds less memory on Linux. It loads one graphics driver instead of two, two weights of the Chinese, Japanese and Korean font instead of all of them, and hands back what it has only read from disk once a minute.
 - Settings that make the computer work noticeably harder say so, and by how much.
 - On Android, the player on a phone held sideways has the cover, the lyrics or the queue on one half and the controls on the other.

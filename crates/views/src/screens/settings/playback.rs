@@ -23,7 +23,7 @@ pub(super) const UNPLUGGED_DETAIL: &str = match cfg!(target_os = "linux") {
 };
 
 /// How many quality cards a row is laid out for, however few levels a service has.
-const QUALITY_COLUMNS: usize = 4;
+const QUALITY_COLUMNS: usize = 3;
 const STREAM_BITRATES: &str = "stream-bitrates";
 /// How wide the sleep slider and the time beside it stand, in covers.
 const SLEEP_WIDTH: f32 = 1.;

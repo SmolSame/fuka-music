@@ -46,6 +46,7 @@ pub struct Rail {
     base: Div,
     children: Vec<AnyElement>,
     arrows_at: Option<Pixels>,
+    opens_on: Option<usize>,
 }
 
 impl RailScroll {
@@ -115,7 +116,15 @@ impl Rail {
             base: div(),
             children: Vec::new(),
             arrows_at: None,
+            opens_on: None,
         }
+    }
+
+    /// Has the rail come up scrolled far enough to show the item at `index` clear of the fade. It
+    /// does so once, so it never moves under a click.
+    pub fn opens_on(mut self, index: Option<usize>) -> Self {
+        self.opens_on = index;
+        self
     }
 
     /// Centres the arrows `y` below the rail's top edge, such as on the middle of a card's
@@ -146,6 +155,7 @@ impl RenderOnce for Rail {
             mut base,
             children,
             arrows_at,
+            opens_on,
         } = self;
 
         let rail = RailScroll::open((id.clone(), "rail"), window, cx);
@@ -155,6 +165,19 @@ impl RenderOnce for Rail {
         // yet. Its layout asks for one more frame once it has a width, which a rail in a column
         // that is collapsed or hidden never gets, so there it asks for no frames at all.
         let measured = scroll.bounds().size.width > Pixels::ZERO;
+        let opened = window.use_keyed_state((id.clone(), "rail-opened"), cx, |_, _| false);
+        if measured && !*opened.read(cx) {
+            opened.update(cx, |opened, _| *opened = true);
+            if let Some(item) = opens_on.and_then(|index| scroll.bounds_for_item(index)) {
+                let past = item.right() - (scroll.bounds().right() - FADE);
+                if past > Pixels::ZERO {
+                    let at = scroll.offset();
+                    let far = -scroll.max_offset().x;
+                    rail.glide.jump(scroll, point((at.x - past).max(far), at.y));
+                    window.request_animation_frame();
+                }
+            }
+        }
         let hidden = -scroll.offset().x;
         let wanted = [
             measured && hidden > EDGE,

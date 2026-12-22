@@ -368,6 +368,25 @@ pub fn fold(text: &str) -> String {
         .collect()
 }
 
+/// `text` in lowercase ASCII with its spaces and signs kept, for a search typed without accents
+/// to find what is written with them. Each letter stands for itself alone, so a query folds the
+/// way what it looks for does.
+pub fn plain(text: &str) -> String {
+    text.chars()
+        .flat_map(|letter| {
+            match letter.is_whitespace() {
+                true => " ".to_owned(),
+                false => deunicode::deunicode_with_tofu(letter.encode_utf8(&mut [0; 4]), "")
+                    .split_whitespace()
+                    .collect::<String>()
+                    .to_lowercase(),
+            }
+            .chars()
+            .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
 /// Like [`fold`], but with a space wherever anything else stood, so the words stay apart.
 fn fold_spaced(text: &str) -> String {
     deunicode::deunicode(text)

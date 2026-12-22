@@ -17,8 +17,10 @@ use crate::chrome::{VerseLook, verse, verse_gap, verse_sizes};
 use crate::screens::settings::Layout;
 use crate::shared::ambient::Landed;
 
-/// How tall the preview stands for its width.
+/// How tall the preview stands for its width, and at the least for the size of its lines, so a
+/// line that wraps in a narrow window leaves room for those around it.
 const ASPECT: f32 = 0.4;
+const LEAST: f32 = 11.;
 /// How many lines show either side of the one being sung.
 const AROUND: usize = 2;
 /// How far down the preview the line being sung starts, as a share of its height.
@@ -70,7 +72,6 @@ impl LyricsPreview {
 
 impl Render for LyricsPreview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let height = (Layout::of(window, cx).width * ASPECT).round();
         let settings = Sonora::global(cx).settings.clone();
         let field = settings.read(cx).ambient().then(|| {
             let cover = self.stage.sample(cx).large_cover(cx);
@@ -91,6 +92,8 @@ impl Render for LyricsPreview {
                 .then(|| settings.romanization_scripts()),
         };
         let sizes = verse_sizes(false, settings.fullscreen_lyrics_scale(), &theme);
+        let least = verse_sizes(false, 1., &theme).0 * LEAST;
+        let height = (Layout::of(window, cx).width * ASPECT).max(least).round();
         let on = settings.lyrics_enabled();
         let sheet = div()
             .relative()

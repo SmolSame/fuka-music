@@ -44,6 +44,7 @@ use self::equalizer::{Profile, ProfileFiles};
 use crate::equalizer::DeviceRule;
 use crate::panels::{Item, Panels, StoredPanels};
 use crate::pins::PinSort;
+use crate::preset::{Mix, Preset, Presets};
 use crate::queue::{Resume, gap_target};
 use crate::updates::{Channel, updates_itself};
 use crate::{Hit, Outcome, Repeat, Sonora, Toasts};
@@ -469,6 +470,7 @@ struct Values {
     visualizer: Visualizer,
     screensaver: crate::Screensaver,
     liquid_glass: crate::LiquidGlass,
+    presets: Presets,
     playback: Playback,
     output: Output,
     equalizer: Equalizer,
@@ -3447,6 +3449,47 @@ impl AppSettings {
         }
         self.values.appearance.page_width = width.id().to_owned();
         cx.refresh_windows();
+        self.schedule_save(cx);
+    }
+
+    /// The preset the settings amount to as they stand.
+    pub fn preset(&self) -> Preset {
+        self.mix().preset()
+    }
+
+    /// Whether the listener made a mix of their own that can be gone back to.
+    pub fn has_own_mix(&self) -> bool {
+        self.preset() == Preset::Own || self.values.presets.has_own()
+    }
+
+    fn mix(&self) -> Mix {
+        let values = &self.values;
+        Mix {
+            blur: values.appearance.blur,
+            liquid: values.appearance.liquid,
+            ambient_motion: values.appearance.ambient_motion,
+            wave_motion: values.player_bar.wave_motion,
+            visualizer: values.visualizer.enabled,
+            blur_lyrics: values.lyrics.blur,
+            screensaver: values.screensaver.enabled,
+        }
+    }
+
+    /// Sets everything `preset` decides at once. A mix the listener made is kept, and comes back
+    /// with `Preset::Own`.
+    pub fn set_preset(&mut self, preset: Preset, cx: &mut Context<Self>) {
+        let now = self.mix();
+        let Some(mix) = self.values.presets.choose(preset, now) else {
+            return;
+        };
+        let values = &mut self.values;
+        values.appearance.blur = mix.blur;
+        values.appearance.liquid = mix.liquid;
+        values.appearance.ambient_motion = mix.ambient_motion;
+        values.player_bar.wave_motion = mix.wave_motion;
+        values.visualizer.enabled = mix.visualizer;
+        values.lyrics.blur = mix.blur_lyrics;
+        values.screensaver.enabled = mix.screensaver;
         self.schedule_save(cx);
     }
 

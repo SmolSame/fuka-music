@@ -1,12 +1,12 @@
 use gpui::prelude::*;
-use gpui::{AnyElement, Context, SharedString};
+use gpui::{AnyElement, Context, SharedString, Window, div, svg};
 use i18n::{Language, t};
 use router::Screen;
-use state::Source;
-use ui::{MenuItem, Picker, Switch};
+use state::{Preset, Source};
+use ui::{ActiveTheme as _, Label, MenuItem, OptionCard, Picker, Switch, Text, Theme};
 
 use super::Row;
-use super::rows::told;
+use super::rows::{Announced as _, grid, told};
 use super::{Group, LANGUAGES, SettingsView, Slot};
 use crate::shared::popups::matches_query;
 
@@ -18,6 +18,7 @@ impl SettingsView {
     /// menus behave. How things look is on the Appearance tab.
     pub(super) fn general_groups(&self) -> Vec<Group> {
         vec![
+            Group::new("settings-group-preset").cards(Slot::Preset),
             Group::new("settings-group-startup").rows([
                 Slot::LaunchAtLogin,
                 Slot::Startup,
@@ -28,6 +29,69 @@ impl SettingsView {
                 .rows(taskbar_slots()),
             Group::new("settings-group-context-menus").rows([Slot::AdaptiveMenu]),
         ]
+    }
+
+    /// How much Fuka puts on, in one step for whoever would rather not go through every page, over
+    /// what the choice amounts to.
+    pub(super) fn preset_cards(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let settings = self.settings.read(cx);
+        let (chosen, own) = (settings.preset(), settings.has_own_mix());
+        let theme = *cx.theme();
+        let count = Preset::ALL.len();
+        let cards = Preset::ALL.into_iter().enumerate().map(|(place, preset)| {
+            let name = i18n::lookup(preset.key(), None);
+            let icon = match preset {
+                Preset::Light => "icons/gauge.svg",
+                Preset::Balanced => "icons/blend.svg",
+                Preset::Full => "icons/sparkles.svg",
+                Preset::Own => "icons/sliders-horizontal.svg",
+            };
+            let missing = preset == Preset::Own && !own;
+            OptionCard::new(preset.id())
+                .choice(name.clone(), preset == chosen, place, count)
+                .aria_description(i18n::lookup(&format!("{}-detail", preset.key()), None))
+                .thumb(
+                    div()
+                        .size_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            svg()
+                                .path(icons::path(icon))
+                                .size(theme.text(Text::Title))
+                                .text_color(match preset == chosen {
+                                    true => theme.primary,
+                                    false => theme.muted_foreground,
+                                }),
+                        ),
+                )
+                .label(name)
+                .selected(preset == chosen)
+                .disabled(missing)
+                .when(missing, |card| card.tooltip("settings-preset-own-none"))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.settings
+                        .update(cx, |settings, cx| settings.set_preset(preset, cx));
+                    // the frost and the glass are part of the look, which is read anew
+                    let overrides = this.settings.read(cx).theme_overrides();
+                    Theme::set(this.look(cx), &overrides, cx);
+                    this.remeasure(cx);
+                }))
+        });
+        let detail = format!("{}-detail", chosen.key());
+
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(grid(count as u16, window, cx).children(cards))
+            .child(
+                Label::new(i18n::lookup(&detail, None))
+                    .text_size(theme.text(Text::Small))
+                    .text_color(theme.muted_foreground),
+            )
+            .into_any_element()
     }
 
     pub(super) fn startup_row(&self, cx: &mut Context<Self>) -> AnyElement {
