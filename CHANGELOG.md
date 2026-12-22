@@ -25,6 +25,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Settings have a list of their pages down the side, in four groups, and every page is about one thing. Liquid glass, the screensaver, sound and storage each have a page of their own, and what was split between Playback and Appearance stands together. A narrow window shows the list as a bar of icons. Nothing you chose has changed.
 - Fuka holds less memory on Linux. It loads one graphics driver instead of two, two weights of the Chinese, Japanese and Korean font instead of all of them, and hands back what it has only read from disk once a minute.
 - Settings that make the computer work noticeably harder say so, and by how much.
+- On Android, the player on a phone held sideways has the cover, the lyrics or the queue on one half and the controls on the other.
 - The search page is laid out by kind: the best match large beside the first songs, then a row each of albums, playlists, artists and the rest, with Show all. Playlists have a tab of their own, apart from albums. The arrow keys walk all of it.
 - Search for an artist by name and the artist stands first, rather than a song someone else named after them.
 

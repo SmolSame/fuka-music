@@ -18,24 +18,31 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,6 +52,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -103,26 +111,16 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
     val close = with(LocalDensity.current) { 72.dp.toPx() }
     val glazed = LocalGlass.current != null
     val backdrop = rememberBackdrop()
+    // a phone on its side has the width for two halves and not the height for one over the other
+    val wide = LocalWindowInfo.current.containerSize.let { it.width > it.height }
+    // the picture runs out behind the glass, or stands beside the controls on a wide screen
+    val spread = glazed && !wide && panel == Panel.Cover
     when (glazed) {
-        true -> PlayerGround(song, look, panel == Panel.Cover, backdrop)
+        true -> PlayerGround(song, look, spread, backdrop)
         false -> CoverBackdrop(look, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
     }
-    val behind = look?.lightness.takeIf { panel == Panel.Cover }
-    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalBehind provides behind) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            // nothing under the player hears a touch
-            .pointerInput(Unit) {
-                var moved = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { moved = 0f },
-                    onDragEnd = { if (moved > close) onClose() },
-                ) { _, by -> moved += by }
-            }
-            .systemBarsPadding()
-            .padding(bottom = 12.dp),
-    ) {
+    val behind = look?.lightness.takeIf { spread }
+    val top = @Composable {
         val side = if (glazed) 14.dp else 8.dp
         Row(
             Modifier.fillMaxWidth().padding(horizontal = side, vertical = side - 8.dp),
@@ -152,10 +150,12 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
             val actions = LocalActions.current
             GlassButton(R.drawable.ic_ellipsis, stringResource(R.string.more), 44.dp, floats = true) { actions.menu(song, null) }
         }
-        Crossfade(panel, Modifier.weight(1f).fillMaxWidth(), label = "panel") { shown ->
+    }
+    val middle = @Composable { modifier: Modifier ->
+        Crossfade(panel, modifier, label = "panel") { shown ->
             when (shown) {
-                // the picture behind the whole player is the cover here
-                Panel.Cover -> if (!glazed) BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = EDGE), Alignment.Center) {
+                // the picture behind the whole player is the cover otherwise
+                Panel.Cover -> if (!glazed || wide) BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = EDGE), Alignment.Center) {
                     val size: Dp = minOf(maxWidth, maxHeight - 16.dp, 420.dp)
                     val shape = RoundedCornerShape(26.dp)
                     val shade = LocalAccent.current.takeUnless { LocalSkin.current.dark } ?: Color.Black
@@ -165,6 +165,8 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
                 Panel.Lyrics -> LyricsPanel(song, playing)
             }
         }
+    }
+    val foot = @Composable {
         val card = when (glazed) {
             true -> Modifier.padding(horizontal = 14.dp).glass(28.dp).padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)
             false -> Modifier.padding(start = EDGE, end = 8.dp, top = 20.dp)
@@ -202,6 +204,37 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
             }
         }
     }
+    val page = Modifier
+        .fillMaxSize()
+        // nothing under the player hears a touch
+        .pointerInput(Unit) {
+            var moved = 0f
+            detectVerticalDragGestures(
+                onDragStart = { moved = 0f },
+                onDragEnd = { if (moved > close) onClose() },
+            ) { _, by -> moved += by }
+        }
+        .systemBarsPadding()
+    CompositionLocalProvider(LocalBackdrop provides backdrop, LocalBehind provides behind) {
+        if (wide) {
+            Row(page.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
+                Column(Modifier.weight(1f)) {
+                    top()
+                    middle(Modifier.weight(1f).fillMaxWidth())
+                }
+                // large text can need more height than there is
+                Column(
+                    Modifier.weight(1.1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    Arrangement.Center,
+                ) { foot() }
+            }
+        } else {
+            Column(page.padding(bottom = 12.dp)) {
+                top()
+                middle(Modifier.weight(1f).fillMaxWidth())
+                foot()
+            }
+        }
     }
     if (timing) SleepSheet(playing) { timing = false }
 }
@@ -253,13 +286,14 @@ private fun PanelTabs(panel: Panel, onPick: (Panel) -> Unit, playing: Playing, o
             fun wide(aside: Dp) = words.fold(8.dp) { sum, word -> sum + word + aside * 2 + 26.dp }
             val aside = if (wide(14.dp) <= maxWidth) 14.dp else 9.dp
             val named = wide(aside) <= maxWidth
+            val lone = words.max() + 25.dp + 26.dp + 44.dp * 2 + 8.dp <= maxWidth
             DropletRow(
                 tabs.indexOfFirst { it.first == panel },
                 24.dp,
                 Modifier.glass(26.dp).padding(4.dp).selectableGroup(),
             ) {
                 tabs.forEachIndexed { index, (tab, icon, _) ->
-                    val shown = named || tab == panel
+                    val shown = named || (lone && tab == panel)
                     Row(
                         Modifier
                             .place(index)
@@ -455,7 +489,7 @@ private fun Controls(playing: Playing) {
         }
         val touch = remember { MutableInteractionSource() }
         val body = when (glazed) {
-            true -> Modifier.swelling(touch).glass(38.dp).clickable(touch, null, role = Role.Button, onClick = Fuka::toggle)
+            true -> Modifier.swelling(touch).glass(38.dp).clip(CircleShape).clickable(touch, ripple(), role = Role.Button, onClick = Fuka::toggle)
             false -> Modifier.clip(CircleShape).background(wavePaint()).clickable(onClick = Fuka::toggle)
         }
         Box(Modifier.size(76.dp).then(body), Alignment.Center) {
