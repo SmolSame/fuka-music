@@ -26,6 +26,9 @@ Symphonia decoders, `option-ext` and `priority-queue`. Symphonia is built from
 32-bit stereo streams. The others are used unmodified, and their source is
 available from the upstream repositories linked below and from <https://crates.io>.
 
+Fuka also builds `gpui_renderer_wgpu` from a changed copy in `patched/`, under the
+Apache License 2.0. `patched/README.md` lists the changes.
+
 Where a dependency offers a choice of licenses, Sonora relies on the permissive
 option: Apache-2.0 for `self_cell`, MPL-2.0 for `priority-queue`.
 

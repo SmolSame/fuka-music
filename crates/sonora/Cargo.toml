@@ -66,6 +66,7 @@ interprocess.workspace = true
 image.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
+gpui_renderer_wgpu.workspace = true
 libc.workspace = true
 ksni.workspace = true
 wayland-client.workspace = true

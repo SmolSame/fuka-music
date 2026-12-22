@@ -3250,7 +3250,6 @@ dependencies = [
 [[package]]
 name = "gpui_renderer_wgpu"
 version = "0.3.0"
-source = "git+https://github.com/sonorahq/gpui?rev=469cee3ae1d5b6156f77a36ec01c3a60b94b6997#469cee3ae1d5b6156f77a36ec01c3a60b94b6997"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -3260,6 +3259,7 @@ dependencies = [
  "gpui_util",
  "itertools 0.14.0",
  "js-sys",
+ "libc",
  "log",
  "parking_lot",
  "profiling",
@@ -7686,6 +7686,7 @@ dependencies = [
  "futures",
  "gpui",
  "gpui_platform",
+ "gpui_renderer_wgpu",
  "i18n",
  "icons",
  "image",

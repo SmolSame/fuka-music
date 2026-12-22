@@ -1,0 +1,60 @@
+[package]
+name = "gpui_renderer_wgpu"
+version = "0.3.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "A wgpu renderer for GPUI"
+repository = "https://github.com/sonorahq/gpui"
+
+[lib]
+path = "src/gpui_renderer_wgpu.rs"
+doctest = false
+
+[features]
+default = []
+bench-support = ["gpui/bench-support", "dep:image"]
+font-kit = ["dep:font-kit"]
+test-support = ["gpui/test-support", "dep:image"]
+
+[dependencies]
+gpui = { git = "https://github.com/sonorahq/gpui", rev = "469cee3ae1d5b6156f77a36ec01c3a60b94b6997", default-features = false }
+anyhow = { version = "1.0.86" }
+bytemuck = { version = "1" }
+cosmic-text = "0.19.0"
+etagere = { version = "0.2" }
+itertools = { version = "0.14.0" }
+image = { version = "0.25.1", default-features = false, features = ["bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "rayon", "tga", "tiff", "webp"], optional = true }
+log = { version = "0.4", default-features = false, features = ["std"] }
+parking_lot = { version = "0.12.1" }
+profiling = { version = "1" }
+raw-window-handle = { version = "0.6" }
+smallvec = { version = "1.6", features = ["union", "const_new"] }
+swash = { version = "0.2.6" }
+ttf-parser = "0.25"
+unicode-bidi = { version = "0.3.18", default-features = false, features = ["hardcoded-data"] }
+unicode-segmentation = { version = "1.10" }
+gpui_util = { git = "https://github.com/sonorahq/gpui", rev = "469cee3ae1d5b6156f77a36ec01c3a60b94b6997" }
+web-time = { version = "1.1.0" }
+
+# Optional: only needed on platforms with multiple font sources (e.g. Linux)
+# WARNING: If you change this, you must also publish a new version of zed-font-kit to crates.io
+font-kit = { package = "zed-font-kit", version = "=0.3.0", default-features = false, optional = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "metal", "gles", "vulkan", "wgsl", "webgpu"] }
+yeslogic-fontconfig-sys = { version = "6.0" }
+libc = "0.2"
+
+[target.'cfg(not(any(target_os = "linux", target_os = "freebsd")))'.dependencies]
+wgpu = { version = "31.0.1", default-features = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+js-sys = { version = "0.3" }
+web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }
+wgpu = { version = "31.0.1", default-features = false, features = ["webgl"] }
+
+[dev-dependencies]
+image = { version = "0.25.1", default-features = false }
+naga = { version = "31.0.1", default-features = false, features = ["wgsl-in"] }
+

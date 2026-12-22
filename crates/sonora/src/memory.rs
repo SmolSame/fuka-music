@@ -26,7 +26,7 @@ pub fn tune() {}
 const TIDY: Duration = Duration::from_secs(60);
 /// How much more has to lie free than after the last tidying to be worth another.
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
-const SLACK: usize = 16 * 1024 * 1024;
+const SLACK: usize = 6 * 1024 * 1024;
 
 /// Hands memory the app is done with back to the system for as long as it runs. glibc keeps what
 /// is freed between blocks still in use, and reading a new YouTube player frees hundreds of
@@ -40,6 +40,7 @@ pub fn tidy(cx: &mut App) {
                 let mut left = 0;
                 loop {
                     executor.timer(TIDY).await;
+                    release_files();
                     // SAFETY: mallinfo2 only reads the allocator's own counters.
                     let free = unsafe { libc::mallinfo2() }.fordblks;
                     if free < left + SLACK {
@@ -105,6 +106,7 @@ pub fn rest(cx: &mut App) {
     cx.background_executor()
         .spawn(async move {
             let before = resident().unwrap_or_default();
+            release_files();
             // SAFETY: malloc_trim only gives up pages that hold no block in use.
             unsafe { libc::malloc_trim(0) };
             if compresses() {
@@ -121,6 +123,60 @@ pub fn rest(cx: &mut App) {
 
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 pub fn rest(_cx: &mut App) {}
+
+/// Lets go of the pages of the app's own file and of its fonts. Starting up and opening a page once
+/// reads through far more of both than what goes on afterwards needs, and all of it would stay
+/// counted as the app's. The pages stay in the system's file cache, so one needed again is back
+/// without a read from the disk.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn release_files() {
+    gpui_renderer_wgpu::release_fonts();
+    let (Ok(app), Ok(smaps)) = (
+        std::fs::read_link("/proc/self/exe"),
+        std::fs::read_to_string("/proc/self/smaps"),
+    ) else {
+        return;
+    };
+    for (start, end) in untouched(&smaps, &app.to_string_lossy()) {
+        // SAFETY: the app's file stays mapped where it was loaded until the process ends, and the
+        // range was never written to, so its pages read the same from the file.
+        unsafe { libc::madvise(start as *mut _, end - start, libc::MADV_DONTNEED) };
+    }
+}
+
+/// The ranges of `/proc/self/smaps` that map the file `app` read-only and hold nothing but what is
+/// in the file. The loader writes addresses into some before it makes them read-only, and those
+/// pages exist nowhere else.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn untouched(smaps: &str, app: &str) -> Vec<(usize, usize)> {
+    let mut ranges = Vec::new();
+    let mut range = None;
+    for line in smaps.lines() {
+        if let Some(path) = mapping(line) {
+            range = (path == app).then(|| readable(line)).flatten();
+            continue;
+        }
+        let mut fields = line.split_whitespace();
+        match (fields.next(), fields.next()) {
+            (Some("Anonymous:"), Some(own)) if own != "0" => range = None,
+            // the last count of a mapping that could still say it holds something of its own
+            (Some("Swap:"), Some("0")) => ranges.extend(range.take()),
+            _ => {}
+        }
+    }
+    ranges
+}
+
+/// The range of a line of `/proc/self/maps` that the process can read and not write.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn readable(line: &str) -> Option<(usize, usize)> {
+    let mut fields = line.split_whitespace();
+    let (start, end) = fields.next()?.split_once('-')?;
+    fields.next()?.starts_with("r-").then_some(())?;
+    let start = usize::from_str_radix(start, 16).ok()?;
+    let end = usize::from_str_radix(end, 16).ok()?;
+    (end > start).then_some((start, end))
+}
 
 /// Whether memory put away goes into compressed memory. Put away on a disk it could take long
 /// enough to come back for the music to stutter, so then it stays.
@@ -284,7 +340,7 @@ fn footprint() -> Option<Footprint> {
 
 #[cfg(all(test, target_os = "linux", target_env = "gnu"))]
 mod tests {
-    use super::{own, tally};
+    use super::{own, tally, untouched};
 
     const SMAPS: &str = "\
 55d0f4a00000-55d0f4a21000 rw-p 00000000 00:00 0                          [heap]
@@ -320,6 +376,34 @@ Rss:                 128 kB
                 (0x55d0_f4a0_0000, 0x55d0_f4a2_1000),
                 (0x7f9c_0000_0000, 0x7f9c_0400_0000),
             ]
+        );
+    }
+
+    #[test]
+    fn only_what_the_apps_file_holds_as_well_is_let_go() {
+        let smaps = "\
+1000-2000 r--p 00000000 103:02 7        /opt/fuka
+Anonymous:             0 kB
+Swap:                  0 kB
+2000-5000 r-xp 00001000 103:02 7        /opt/fuka
+Anonymous:             0 kB
+Swap:                  0 kB
+5000-6000 r--p 00004000 103:02 7        /opt/fuka
+Anonymous:             4 kB
+Swap:                  0 kB
+6000-7000 r--p 00005000 103:02 7        /opt/fuka
+Anonymous:             0 kB
+Swap:                  4 kB
+7000-8000 rw-p 00006000 103:02 7        /opt/fuka
+Anonymous:             0 kB
+Swap:                  0 kB
+8000-9000 r-xp 00000000 103:02 8        /usr/lib/libfoo.so
+Anonymous:             0 kB
+Swap:                  0 kB
+";
+        assert_eq!(
+            untouched(smaps, "/opt/fuka"),
+            [(0x1000, 0x2000), (0x2000, 0x5000)]
         );
     }
 
