@@ -39,6 +39,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,9 +58,12 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -653,20 +657,24 @@ fun BleedingArt(url: String?, tall: Dp, modifier: Modifier = Modifier, melt: Flo
 private fun PageTop(cover: String?, padding: PaddingValues) {
     if (LocalGlass.current == null || cover == null) return BackBar()
     val above = padding.calculateTopPadding()
-    Box {
+    val aside = padding.calculateLeftPadding(LocalLayoutDirection.current)
+    // The list drops the picture once this row has scrolled out, so it is gone by then.
+    var left by remember { mutableFloatStateOf(1f) }
+    val lead = with(LocalDensity.current) { above.toPx() }
+    Box(Modifier.onGloballyPositioned { left = ((it.positionInRoot().y + it.size.height * 0.9f) / (lead + it.size.height * 0.9f)).coerceIn(0f, 1f) }) {
         // it takes no room in the list, so the page's head lies over it
         BleedingArt(
             cover,
             BLEED,
             Modifier.layout { art, limits ->
                 val placed = art.measure(limits.copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = Constraints.Infinity))
-                layout(0, 0) { placed.place(0, -above.roundToPx()) }
-            },
+                layout(0, 0) { placed.place(-aside.roundToPx(), -above.roundToPx()) }
+            }.graphicsLayer { alpha = left },
             melt = 0.24f,
             thin = 0.58f,
         )
         Column {
-            BackBar()
+            BackBar(bare = true)
             Spacer(Modifier.height(HEADROOM))
         }
     }
@@ -696,7 +704,7 @@ private fun PlayRow(songs: List<Song>, from: String, trailing: @Composable () ->
 }
 
 @Composable
-private fun BackBar() {
+private fun BackBar(bare: Boolean = false) {
     val actions = LocalActions.current
     Row(Modifier.padding(horizontal = 8.dp)) {
         GlassButton(
@@ -704,6 +712,7 @@ private fun BackBar() {
             stringResource(R.string.back),
             42.dp,
             if (LocalGlass.current == null) Modifier else Modifier.padding(start = 6.dp, top = 4.dp),
+            bare = bare,
             onClick = actions.back,
         )
     }

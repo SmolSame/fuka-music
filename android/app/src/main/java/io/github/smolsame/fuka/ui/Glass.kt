@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -17,8 +18,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -71,6 +75,9 @@ private const val SOLID = 0.94f
 /** How much more a pane of a light theme keeps, where dark words have to read over dark covers. */
 private const val PALER = 0.14f
 
+/** How much of the ground lies under a button that stands on a bare picture. */
+private const val UNDER_SIGN = 0.66f
+
 /** How much a pressed drop of glass swells. */
 private const val SWOLLEN = 1.14f
 
@@ -88,9 +95,9 @@ val LocalBehind = staticCompositionLocalOf<Float?> { null }
 
 /** How dark a cover may be behind dark words and how light behind light ones, and how far its parts
  * are taken to be from its mean. The desktop's `backstage.rs` has the same. */
-private const val UNDER_DARK_WORDS = 0.64f
-private const val UNDER_LIGHT_WORDS = 0.36f
-private const val SPREAD = 0.34f
+private const val UNDER_DARK_WORDS = 0.7f
+private const val UNDER_LIGHT_WORDS = 0.3f
+private const val SPREAD = 0.3f
 private const val THICKEST = 0.86f
 
 /** How much of a pane's colour has to lie over a cover [light] light for the words on it to read. */
@@ -309,7 +316,8 @@ fun Modifier.swelling(touch: MutableInteractionSource): Modifier {
 
 /**
  * A round button of glass. [floats] says that nothing but the backdrop is under it, so it blurs
- * that itself. While the look is off it is a plain button.
+ * that itself. [bare] says that a picture may be right under it, so it keeps some of the ground for
+ * its sign to stand out from. While the look is off it is a plain button.
  */
 @Composable
 fun GlassButton(
@@ -320,6 +328,7 @@ fun GlassButton(
     tint: Color = LocalContentColor.current,
     enabled: Boolean = true,
     floats: Boolean = false,
+    bare: Boolean = false,
     onClick: () -> Unit,
 ) {
     if (LocalGlass.current == null) return GlyphButton(icon, label, modifier, tint, enabled, onClick)
@@ -328,8 +337,10 @@ fun GlassButton(
         modifier
             .size(size)
             .swelling(touch)
+            .then(if (bare) Modifier.background(MaterialTheme.colorScheme.background.copy(alpha = UNDER_SIGN), CircleShape) else Modifier)
             .then(if (floats) Modifier.glass(size / 2) else Modifier.puddle(size / 2))
-            .clickable(touch, null, enabled, role = Role.Button, onClick = onClick),
+            .clip(CircleShape)
+            .clickable(touch, ripple(), enabled, role = Role.Button, onClick = onClick),
         Alignment.Center,
     ) { Glyph(icon, label, tint = if (enabled) tint else tint.copy(alpha = 0.38f)) }
 }

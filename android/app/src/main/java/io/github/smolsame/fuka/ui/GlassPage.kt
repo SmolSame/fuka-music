@@ -180,7 +180,10 @@ private fun Sample(look: GlassLook) {
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    GlassButton(R.drawable.ic_play_filled, stringResource(R.string.play), 44.dp, onClick = Fuka::toggle)
+                    when (playing?.active) {
+                        true -> GlassButton(R.drawable.ic_pause_filled, stringResource(R.string.pause), 44.dp, onClick = Fuka::toggle)
+                        else -> GlassButton(R.drawable.ic_play_filled, stringResource(R.string.play), 44.dp, onClick = Fuka::toggle)
+                    }
                 }
             }
         }

@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -203,7 +204,7 @@ fun Shell() {
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { if (!full) SnackbarHost(snackbar) },
                 bottomBar = {
                     CompositionLocalProvider(LocalBackdrop provides backdrop) {
                         Column {
@@ -236,12 +237,19 @@ fun Shell() {
                     // what passes under the floating bars sinks into the ground below them
                     if (glass != null) {
                         val under = MaterialTheme.colorScheme.background
+                        val tall = padding.calculateBottomPadding() + RISE
                         Box(
                             Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
-                                .height(padding.calculateBottomPadding() + 28.dp)
-                                .background(Brush.verticalGradient(listOf(under.copy(alpha = 0f), under.copy(alpha = FOOT)))),
+                                .height(tall)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to under.copy(alpha = 0f),
+                                        RISE / tall to under.copy(alpha = UNDER_BARS),
+                                        1f to under.copy(alpha = FOOT),
+                                    ),
+                                ),
                         )
                     }
                 }
@@ -256,7 +264,7 @@ fun Shell() {
                     .background(
                         when (glass) {
                             null -> SolidColor(ground)
-                            else -> Brush.verticalGradient(listOf(ground.copy(alpha = CLOCK), ground.copy(alpha = 0f)))
+                            else -> underClock(ground)
                         },
                     ),
             )
@@ -268,6 +276,8 @@ fun Shell() {
                 BackHandler { full = false }
                 playing?.let { CoverTheme(look) { PlayerPage(it, look) { full = false } } }
             }
+            // the player covers the page, and what the page would say with it
+            if (full) SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
             menu?.let { (song, playlist) -> SongMenu(song, playlist) { menu = null } }
             ImportResult(actions)
             WhatsNewOnce()
@@ -275,11 +285,21 @@ fun Shell() {
     }
 }
 
-/** How much of the ground lies behind the clock, where a page's picture runs up under it. */
-const val CLOCK = 0.7f
+/** How much of the ground lies behind the clock, where a page runs up under it. */
+private const val CLOCK = 0.84f
 
-/** How much of it lies at the very foot of a page, under the floating bars. */
+/** The ground behind the clock, which holds down to its foot and only then fades out. */
+fun underClock(ground: Color) = Brush.verticalGradient(
+    0f to ground.copy(alpha = CLOCK),
+    0.72f to ground.copy(alpha = CLOCK * 0.9f),
+    1f to ground.copy(alpha = 0f),
+)
+
+/** How much of it lies at the very foot of a page, under the floating bars, how much behind the
+ * upper one of them, and how far above that it starts. */
 private const val FOOT = 0.94f
+private const val UNDER_BARS = 0.6f
+private val RISE = 44.dp
 
 @Composable
 private fun Tabs(current: Place, onOpen: (Tab) -> Unit) {

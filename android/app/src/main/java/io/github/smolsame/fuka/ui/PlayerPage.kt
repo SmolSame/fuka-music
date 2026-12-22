@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -83,13 +84,13 @@ import io.github.smolsame.fuka.Playing
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.Session
 import io.github.smolsame.fuka.play.SleepTimer
-import java.text.NumberFormat
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import uniffi.fuka_mobile.Phase
 import uniffi.fuka_mobile.Repeat
 import uniffi.fuka_mobile.Song
+import java.text.NumberFormat
+import kotlin.math.roundToInt
 
 private enum class Panel { Cover, Queue, Lyrics }
 
@@ -137,7 +138,8 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
                     Text(
                         stringResource(R.string.playing_from),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // on clear glass the quieter colour sinks into the cover
+                        color = if (glazed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         from,
@@ -222,7 +224,7 @@ private fun PlayerGround(song: Song, look: CoverLook?, shown: Boolean, backdrop:
             Modifier
                 .fillMaxWidth()
                 .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(Brush.verticalGradient(listOf(ground.copy(alpha = CLOCK), ground.copy(alpha = 0f)))),
+                .background(underClock(ground)),
         )
     }
 }
@@ -241,30 +243,45 @@ private fun PanelTabs(panel: Panel, onPick: (Panel) -> Unit, playing: Playing, o
             Triple(Panel.Lyrics, R.drawable.ic_mic_vocal, R.string.lyrics),
             Triple(Panel.Queue, R.drawable.ic_list_music, R.string.up_next),
         )
-        DropletRow(
-            tabs.indexOfFirst { it.first == panel },
-            24.dp,
-            Modifier.weight(1f, fill = false).glass(26.dp).padding(4.dp).selectableGroup(),
-        ) {
-            tabs.forEachIndexed { index, (tab, icon, label) ->
-                Row(
-                    Modifier
-                        .place(index)
-                        .clip(CircleShape)
-                        .selectable(tab == panel, role = Role.Tab) { onPick(tab) }
-                        .heightIn(min = 44.dp)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val ink = MaterialTheme.colorScheme.onSurface
-                    Icon(painterResource(icon), null, Modifier.size(18.dp), ink)
-                    Text(
-                        stringResource(label),
-                        Modifier.padding(start = 7.dp),
-                        ink,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                    )
+        val names = tabs.map { stringResource(it.third) }
+        val style = MaterialTheme.typography.labelLarge
+        val measurer = rememberTextMeasurer()
+        BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+            // the names stand closer where they have to, and only the open one keeps its where even
+            // that is too wide, as in a long language or beside a running timer
+            val words = with(LocalDensity.current) { names.map { measurer.measure(it, style, maxLines = 1).size.width.toDp() } }
+            fun wide(aside: Dp) = words.fold(8.dp) { sum, word -> sum + word + aside * 2 + 26.dp }
+            val aside = if (wide(14.dp) <= maxWidth) 14.dp else 9.dp
+            val named = wide(aside) <= maxWidth
+            DropletRow(
+                tabs.indexOfFirst { it.first == panel },
+                24.dp,
+                Modifier.glass(26.dp).padding(4.dp).selectableGroup(),
+            ) {
+                tabs.forEachIndexed { index, (tab, icon, _) ->
+                    val shown = named || tab == panel
+                    Row(
+                        Modifier
+                            .place(index)
+                            // the open one gives way before the others are pushed out
+                            .then(if (named || !shown) Modifier else Modifier.weight(1f, fill = false))
+                            .clip(CircleShape)
+                            .selectable(tab == panel, role = Role.Tab) { onPick(tab) }
+                            .heightIn(min = 44.dp)
+                            .padding(horizontal = if (named) aside else 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val ink = MaterialTheme.colorScheme.onSurface
+                        Icon(painterResource(icon), if (shown) null else names[index], Modifier.size(18.dp), ink)
+                        if (shown) Text(
+                            names[index],
+                            Modifier.padding(start = 7.dp),
+                            ink,
+                            style = style,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
