@@ -145,7 +145,7 @@ impl Icon {
         #[cfg(target_os = "macos")]
         {
             set_template(&icon)?;
-            keep_cover(&icon);
+            keep_cover(&self.menu);
         }
         Ok(icon)
     }
@@ -246,19 +246,17 @@ fn cover(art: Option<&Art>) -> Option<MenuIcon> {
 /// item shows its image and typically hides it, so the caption asks for its image to stay. Older
 /// systems do not know the selector and always show it.
 #[cfg(target_os = "macos")]
-fn keep_cover(icon: &TrayIcon) {
+fn keep_cover(menu: &Menu) {
     use objc2::runtime::NSObjectProtocol as _;
-    use objc2::{MainThreadMarker, msg_send, sel};
+    use objc2::{msg_send, sel};
+    use objc2_app_kit::NSMenu;
+    use tray_icon::menu::ContextMenu as _;
 
     const VISIBLE: isize = 1;
-    let Some(mtm) = MainThreadMarker::new() else {
-        return log::warn!("tray: the tray menu was built off the main thread");
-    };
-    let Some(caption) = icon
-        .ns_status_item()
-        .and_then(|item| item.menu(mtm))
-        .and_then(|menu| menu.itemAtIndex(0))
-    else {
+    // The status item holds the menu only while it is open, so the rows are reached from here.
+    // SAFETY: `menu` keeps its `NSMenu` alive, and the tray is built on the main thread.
+    let menu = unsafe { menu.ns_menu().cast::<NSMenu>().as_ref() };
+    let Some(caption) = menu.and_then(|menu| menu.itemAtIndex(0)) else {
         return log::warn!("tray: the caption row is missing from the tray menu");
     };
     if !caption.respondsToSelector(sel!(setPreferredImageVisibility:)) {
