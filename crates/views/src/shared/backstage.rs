@@ -19,7 +19,7 @@ const GONE: f32 = 0.85;
 /// larger one would only take more memory.
 const DECODED: Pixels = px(720.);
 /// The same for a cover that is softened over the whole window.
-const SOFTENED: Pixels = px(96.);
+const SOFTENED: Pixels = px(64.);
 /// How much of what the band cannot show of a square cover is cut off above rather than below.
 const ANCHOR: f32 = 0.36;
 /// Where the picture starts to melt into the ground, as a share of its height.
@@ -28,8 +28,8 @@ const MELT: f32 = 0.42;
 const DIM: f32 = 0.12;
 /// How dark the parts of a picture may be behind dark words, how light behind light ones, and how
 /// far its darkest and lightest parts are taken to be from its mean.
-const UNDER_DARK_WORDS: f32 = 0.66;
-const UNDER_LIGHT_WORDS: f32 = 0.34;
+const UNDER_DARK_WORDS: f32 = 0.64;
+const UNDER_LIGHT_WORDS: f32 = 0.36;
 const SPREAD: f32 = 0.34;
 /// The most ground that lies between the panes and the picture.
 const THICKEST: f32 = 0.86;
