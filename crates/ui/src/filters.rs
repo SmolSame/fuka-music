@@ -128,9 +128,10 @@ impl RangeAxis {
         self
     }
 
+    /// Whether the axis leaves nothing out. One whose ends meet has nothing to leave out.
     pub fn whole(&self) -> bool {
         let (low, high) = self.share();
-        low <= f32::EPSILON && high >= 1. - f32::EPSILON
+        self.bounds.0 >= self.bounds.1 || low <= f32::EPSILON && high >= 1. - f32::EPSILON
     }
 }
 
@@ -563,6 +564,11 @@ mod tests {
 
         assert!(axis.share().0.is_finite());
         assert!(axis.share().1.is_finite());
+    }
+
+    #[test]
+    fn a_collapsed_axis_reads_as_untouched() {
+        assert!(axis((5., 5.), (5., 5.)).whole());
     }
 
     #[test]
