@@ -34,6 +34,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - On Android, the clock and the battery stay readable on a light theme when the phone is turned from one side straight to the other.
 - On Android, a keyboard and TalkBack stay in the player while it is open, instead of wandering into the page behind it.
+- A setting opened from the search in Settings took two clicks the first time.
+- On Windows, the mini player no longer loses its right edge and the round corners there.
+- On Windows, the Cedarville Cursive clock of the screensaver shows in its own handwriting.
+- On macOS, the menu bar shows ⌘, for Settings, the cover is back in the menu of Fuka's icon on macOS 26, and the setting for that icon speaks of the menu bar.
 
 ## [1.2.1] - 2026-12-18
 

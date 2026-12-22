@@ -1886,11 +1886,13 @@ impl SettingsView {
             .into_iter()
             .enumerate()
             .map(|(index, group)| {
-                // A search target must lay out even off screen so its reveal marker
-                // can position the scroll. The other groups keep their cached heights.
+                // A search target must lay out even off screen so its reveal marker can position
+                // the scroll, and stays laid out so once the scroll is let go: the press that lets
+                // go would lose its click if the row moved to another place in the tree under it.
+                // The other groups keep their cached heights.
                 match self
-                    .reveal
-                    .is_some_and(|reveal| group.slots().any(|slot| reveal == Reveal::Slot(slot)))
+                    .marked
+                    .is_some_and(|(marked, _)| group.slots().any(|slot| slot == marked))
                 {
                     true => self.group(group, indent, window, cx),
                     false => self
