@@ -6,22 +6,7 @@
 
 ### Music from the deep
 
-A native music player for YouTube Music, Spotify, SoundCloud and the files on your computer, based on
-[Sonora](https://github.com/sonorahq/sonora).
-</div>
-
-<div align="center">
-  <img src="./.github/screenshots/now-playing.webp" alt="Now playing: a large cover, the seek bar as a line of water with a shark's fin, and the lyrics following the song" width="100%">
-  <br>
-  <img src="./.github/screenshots/screensaver.webp" alt="The screensaver: a sea at night with the moon, a shark's fin and a handwritten clock" width="49.5%">
-  <img src="./.github/screenshots/home.webp" alt="The home page in the light theme" width="49.5%">
-  <br>
-  <img src="./.github/screenshots/android-player.webp" alt="The Android player in the colours of the cover" width="26%">
-  <img src="./.github/screenshots/android-home.webp" alt="The Android app's home page" width="26%">
-  <img src="./.github/screenshots/android-player-dark.webp" alt="The Android player in a dark theme" width="26%">
-</div>
-
-<div align="center">
+A light, native music player for YouTube Music, Spotify, SoundCloud and your own files.
 
 **[Download for Windows, macOS, Linux and Android](https://github.com/SmolSame/fuka-music/releases/latest)**
 
@@ -29,49 +14,35 @@ Free and open source · no ads · no account needed for YouTube Music
 
 </div>
 
+<div align="center">
+  <img src="./.github/screenshots/playlist.webp" alt="A playlist under liquid glass, with the colours of the playing cover washed over the window and a clear player bar" width="100%">
+  <br>
+  <img src="./.github/screenshots/now-playing.webp" alt="Now playing: a large cover, the queue beside it and a seek bar of water with a shark's fin" width="49.5%">
+  <img src="./.github/screenshots/screensaver.webp" alt="The screensaver: a sea at night with the moon, a shark's fin and a handwritten clock" width="49.5%">
+  <br>
+  <img src="./.github/screenshots/home.webp" alt="The home page in the light theme" width="49.5%">
+  <img src="./.github/screenshots/search.webp" alt="Search results: the best match, songs, albums and artists" width="49.5%">
+</div>
+
 ## Why Fuka
 
-- **Listen for free.** YouTube Music and SoundCloud play without paying, with or without an
-  account. Spotify plays with a Premium account, and your own files play too.
-- **Bring your Spotify playlists.** Paste a public link, or pick Spotify's data export or a CSV
-  from Exportify. Fuka finds every song on the service you use and makes the playlist there, no
-  Spotify account needed. Tick a box, and songs added on Spotify come over once a day.
-- **Songs flow into each other.** Crossfade of 1 to 10 seconds, at the end of a song and when you
-  pick another one.
-- **A seek bar that swims.** It is a line of water with a shark's fin riding the song. The fin
-  dives when the song changes, splashes when you drag it, and the water takes the cover's colour.
-- **Now playing, made big.** Press the cover in the player bar: the cover fills the middle, the
-  window takes its colours, and the queue, lyrics and comments sit beside it.
-- **A night sea while you listen.** Leave Fuka alone and it turns into a calm sea with the moon, a
-  large handwritten clock and the song. Add ducks, a whale, dolphins or pictures of your own.
-- **Liquid glass**, if you like it: a clear player bar that floats over the page, catches the light
-  along its edges and takes the cover's colour.
-- **Never hear that one again.** Block a song or an artist, and radio, Autoplay and shuffle pass
-  over it.
-- **Your pace.** Play from 0.5× to 2× with the pitch kept.
-- **Lyrics that follow the song**, synced word by word where the song has them.
-- **New releases** from the artists you follow on YouTube Music.
-- **A mini player** that stays over every other window. Press `M`.
-- **Your music on Discord**, if you want it. It is off until you turn it on.
-- **Light on your computer.** A native app, not a web page in a box: about 100 MB of memory
-  while it plays.
-- **In your language.** English and Vietnamese are complete, and 19 more languages are most of the
-  way there.
+- **It is light.** A native app, not a web page in a box. On our Linux machine it takes
+  about 200 MB while you browse and play, and hands a good part of that back once you leave it be.
+- **It costs nothing.** YouTube Music and SoundCloud play for free, and so do your own files. Only
+  Spotify asks for Premium.
+- **Your Spotify playlists come along.** Paste a public link and Fuka builds the same playlist on
+  the service you use. It can add new songs every day.
+- **Songs flow into each other.** Crossfade works at the end of a song and when you pick another.
+- **It looks like the music.** The seek bar is water with a shark's fin riding it. Turn on liquid
+  glass, and the colours of the cover wash over the whole window.
+- **It goes with you.** The Android app has the same look and crossfade, and plays downloads
+  offline.
 
-### On Android
-
-The same water seek bar and crossfade, blocking and playback speed, ten themes, a player in the
-colours of the cover, downloads that play offline, a sleep timer, a home screen widget, and a sound
-quality for Wi-Fi and another for mobile data. Updates install from inside the app.
-
-## Based on Sonora
-
-Fuka is a personal fork of [Sonora](https://github.com/sonorahq/sonora). It keeps YouTube Music,
-Spotify, SoundCloud and your own files, and leaves Sonora's other services out to stay small:
-building with `--features other-services` brings Apple Music, Tidal, Deezer, Subsonic, Jellyfin
-and Plex back. It also leaves out the installation count and the sono.rs links, and keeps Sonora
-Sessions off until you choose a server. Your settings and sign-ins are copied from Sonora the
-first time Fuka starts, and Sonora keeps its own.
+<div align="center">
+  <img src="./.github/screenshots/android-player.webp" alt="The Android player in the colours of the cover" width="26%">
+  <img src="./.github/screenshots/android-home.webp" alt="The Android app's home page" width="26%">
+  <img src="./.github/screenshots/android-player-dark.webp" alt="The Android player in a dark theme" width="26%">
+</div>
 
 > [!IMPORTANT]
 > **Fuka is not a piracy tool.** It does not export decrypted streams, licenses or keys, and it
@@ -94,7 +65,8 @@ then *Run anyway* starts them.
 The macOS app is not notarized, so macOS refuses to open it the first time. Open *System Settings*,
 then *Privacy & Security*, and press *Open Anyway* next to Fuka.
 
-## Building
+<details>
+<summary><b>Building from source</b></summary>
 
 Fuka builds with the Rust toolchain named in `rust-toolchain.toml`, which
 [rustup](https://rustup.rs) installs by itself.
@@ -132,35 +104,47 @@ cargo build --release --locked --package sonora
 .\target\release\fuka.exe
 ```
 
-## Translations
+</details>
+
+<details>
+<summary><b>Languages</b></summary>
 
 <!-- i18n:start -->
 
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1884/1884 | 100% |
-| Deutsch (`de`) | 1420/1884 | 75% |
-| Español (`es`) | 1665/1884 | 88% |
-| Català (`ca`) | 1427/1884 | 76% |
-| Français (`fr`) | 1394/1884 | 74% |
-| Italiano (`it`) | 1394/1884 | 74% |
-| Bahasa Indonesia (`id`) | 1679/1884 | 89% |
-| 日本語 (`ja`) | 1394/1884 | 74% |
-| 한국어 (`ko`) | 1682/1884 | 89% |
-| Русский (`ru`) | 1468/1884 | 78% |
-| Українська (`uk`) | 1413/1884 | 75% |
-| Polski (`pl`) | 1394/1884 | 74% |
-| Čeština (`cs`) | 1494/1884 | 79% |
-| Português (Brasil) (`pt-BR`) | 1394/1884 | 74% |
-| Português (Portugal) (`pt-PT`) | 1394/1884 | 74% |
-| 简体中文 (`zh-CN`) | 1394/1884 | 74% |
-| 繁體中文 (`zh-TW`) | 1664/1884 | 88% |
-| Türkçe (`tr`) | 1643/1884 | 87% |
-| Shqip (`sq`) | 1394/1884 | 74% |
-| Tiếng Việt (`vi`) | 1884/1884 | 100% |
-| فارسی (`fa`) | 1679/1884 | 89% |
+| English (`en-US`) | 1910/1910 | 100% |
+| Deutsch (`de`) | 1420/1910 | 74% |
+| Español (`es`) | 1665/1910 | 87% |
+| Català (`ca`) | 1427/1910 | 75% |
+| Français (`fr`) | 1394/1910 | 73% |
+| Italiano (`it`) | 1394/1910 | 73% |
+| Bahasa Indonesia (`id`) | 1679/1910 | 88% |
+| 日本語 (`ja`) | 1394/1910 | 73% |
+| 한국어 (`ko`) | 1682/1910 | 88% |
+| Русский (`ru`) | 1468/1910 | 77% |
+| Українська (`uk`) | 1413/1910 | 74% |
+| Polski (`pl`) | 1394/1910 | 73% |
+| Čeština (`cs`) | 1494/1910 | 78% |
+| Português (Brasil) (`pt-BR`) | 1394/1910 | 73% |
+| Português (Portugal) (`pt-PT`) | 1394/1910 | 73% |
+| 简体中文 (`zh-CN`) | 1394/1910 | 73% |
+| 繁體中文 (`zh-TW`) | 1664/1910 | 87% |
+| Türkçe (`tr`) | 1643/1910 | 86% |
+| Shqip (`sq`) | 1394/1910 | 73% |
+| Tiếng Việt (`vi`) | 1910/1910 | 100% |
+| فارسی (`fa`) | 1679/1910 | 88% |
 
 <!-- i18n:end -->
+
+</details>
+
+## Based on Sonora
+
+Fuka is a personal fork of [Sonora](https://github.com/sonorahq/sonora). It keeps YouTube Music,
+Spotify, SoundCloud and your own files, and leaves the other services out to stay small. Building
+with `--features other-services` brings them back. Settings and sign-ins are copied from Sonora the
+first time Fuka starts, and Sonora keeps its own.
 
 ## Credits
 

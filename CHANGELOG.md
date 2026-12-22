@@ -10,15 +10,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Block a song or an artist from its menu, and radio, Autoplay, shuffle and playlists pass over it from then on. An artist is blocked on every service, a song on the one it is from. You can still play either yourself. Settings → Playback lists what is blocked and lets it back in.
-- Playback speed from 0.5× to 2×, with the pitch kept. The button is in the player bar on new installs, and can be dragged there from the bar's own editor on others. It goes back to 1× when Fuka starts again. Spotify, other devices, live radio and Sessions play at their own speed.
+- Playback speed from 0.5× to 2×, with the pitch kept. The button is in the player bar. It goes back to 1× when Fuka starts again. Spotify, other devices, live radio and Sessions play at their own speed.
 - Music pauses when the headphones it plays on are pulled out or lose their connection. Plugging them back in does not start it again. Settings → Playback has the switch.
 - Follow a Spotify playlist: tick the box when you bring one over with its public link, and Fuka looks once a day, while it is open, for songs that were added and adds them to your copy. It never takes a song out. Settings → Accounts lists what is followed.
 - Paste a link to a song, an album, an artist or a playlist anywhere in Fuka with `Ctrl+V` to open it.
-- Liquid glass, off until you turn it on under Settings → Appearance: the player bar floats over the page as a clear pane, and with the menus, the top bar and the mini player it catches the light along its edges, follows the pointer and glows in the cover's colour.
+- Liquid glass, off until you turn it on under Settings → Appearance. The colours of the cover that plays wash over the whole window, and the player bar, menus, dialogs, notices, tabs and buttons are clear panes over them that catch the light along their edges. On Linux the player bar also bends what is behind its edge.
+- What's new, shown once after an update in the language of the app. Settings → About opens it again, on the desktop and on Android.
 - On Android, a song's menu blocks the song or its artists, and the player has the playback speed beside the heart.
 
 ### Changed
 
+- Fuka holds less memory on Linux. It loads one graphics driver instead of two, two weights of the Chinese, Japanese and Korean font instead of all of them, and hands back what it has only read from disk once a minute.
+- Settings that make the computer work noticeably harder say so, and by how much.
 - The search page is laid out by kind: the best match large beside the first songs, then a row each of albums, playlists, artists and the rest, with Show all. Playlists have a tab of their own, apart from albums. The arrow keys walk all of it.
 
 ## [1.2.1] - 2026-12-18
