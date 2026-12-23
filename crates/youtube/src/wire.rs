@@ -237,6 +237,17 @@ pub fn thumbnail_at(url: &str, edge: u32) -> Option<String> {
     }
 }
 
+/// Where to ask for the cover at `url` to fill `edge`, best first. Old videos have no large
+/// picture, so the listed one follows it.
+pub fn covers(url: &str, edge: u32) -> Vec<String> {
+    let listed = resized(url, edge);
+    match thumbnail_at(&listed, edge) {
+        Some(large) if large_frame(&listed).is_some() => vec![large, listed],
+        Some(fitted) => vec![fitted],
+        None => vec![listed],
+    }
+}
+
 /// Shrinks matching width and height options or a longest-side option on a Google cover URL.
 /// Without `-c` the server fits the picture inside that square rather than cropping it, so the
 /// side leaves room for a wide one. Returns `None` if no smaller size covers `edge`.
@@ -340,6 +351,21 @@ mod tests {
         assert_eq!(thumbnail_at(tall, 704), None);
         let playlist = "https://i.ytimg.com/pl_c/PLwBnYkSZTLg/studio_square_thumbnail.jpg";
         assert_eq!(thumbnail_at(playlist, 704), None);
+    }
+
+    /// Only a video's large picture may be missing, so only that one has another to fall back on.
+    #[test]
+    fn a_large_picture_of_a_video_has_the_listed_one_behind_it() {
+        let listed = "https://i.ytimg.com/vi/jNQXAC9IVRw/hqdefault.jpg?sqp=-oaymwEW&rs=AMzJL3l6";
+        let large = "https://i.ytimg.com/vi/jNQXAC9IVRw/hq720.jpg";
+        assert_eq!(covers(listed, 1080), [large, listed]);
+        assert_eq!(covers(listed, 144), [listed]);
+        assert_eq!(covers("file:///covers/a", 1080), ["file:///covers/a"]);
+        let song = covers(
+            "https://lh3.googleusercontent.com/cover=w60-h60-l90-rj",
+            1080,
+        );
+        assert_eq!(song.len(), 1);
     }
 
     /// A square size the server fits a picture into leaves room for a wide one, as a longest

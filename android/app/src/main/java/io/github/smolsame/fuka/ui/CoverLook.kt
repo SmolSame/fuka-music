@@ -29,7 +29,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
-import io.github.smolsame.fuka.Fuka
+import io.github.smolsame.fuka.Picture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -107,7 +107,7 @@ class CoverLook private constructor(private val hue: FloatArray?, private val bl
         /** Reads the cover at [url], or answers `null` when it cannot be had. */
         suspend fun of(context: Context, url: String): CoverLook? {
             val request = ImageRequest.Builder(context)
-                .data(Fuka.core.coverAt(url, SAMPLED.toUInt()))
+                .data(Picture(url, SAMPLED))
                 .size(SAMPLED)
                 // the pixels of a hardware bitmap cannot be read
                 .allowHardware(false)

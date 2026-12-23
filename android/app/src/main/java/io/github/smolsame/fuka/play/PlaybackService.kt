@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import android.os.PowerManager
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -51,7 +52,10 @@ class PlaybackService : MediaSessionService() {
                 setSmallIcon(R.drawable.ic_fuka)
             },
         )
-        session = MediaSession.Builder(this, CorePlayer(scope)).setSessionActivity(open).build()
+        session = MediaSession.Builder(this, CorePlayer(scope))
+            .setSessionActivity(open)
+            .setBitmapLoader(CacheBitmapLoader(CoverLoader(this, scope)))
+            .build()
         scope.launch {
             Fuka.playing.map { it?.active == true }.distinctUntilChanged().collect(::stayAwake)
         }

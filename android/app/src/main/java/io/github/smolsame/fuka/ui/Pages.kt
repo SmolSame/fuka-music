@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.smolsame.fuka.Fuka
+import io.github.smolsame.fuka.Picture
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.Session
 import io.github.smolsame.fuka.work.Installing
@@ -635,7 +636,7 @@ fun BleedingArt(url: String?, tall: Dp, modifier: Modifier = Modifier, melt: Flo
     val wide = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val edge = LocalWindowInfo.current.containerSize.width
     AsyncImage(
-        remember(url, edge) { Fuka.core.coverAt(url, edge.toUInt()) },
+        Picture(url, edge),
         null,
         modifier
             .size(wide, tall)

@@ -20,6 +20,7 @@ import coil3.toBitmap
 import coil3.transform.RoundedCornersTransformation
 import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.MainActivity
+import io.github.smolsame.fuka.Picture
 import io.github.smolsame.fuka.Playing
 import io.github.smolsame.fuka.R
 import io.github.smolsame.fuka.play.PlaybackService
@@ -116,7 +117,7 @@ class PlayerWidget : AppWidgetProvider() {
 
         private suspend fun cover(context: Context, url: String): Bitmap? {
             val request = ImageRequest.Builder(context)
-                .data(Fuka.core.coverAt(url, COVER.toUInt()))
+                .data(Picture(url, COVER))
                 .size(COVER)
                 // the launcher draws it in its own process, which a hardware bitmap does not reach
                 .allowHardware(false)

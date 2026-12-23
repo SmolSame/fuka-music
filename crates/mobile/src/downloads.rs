@@ -398,16 +398,23 @@ impl Downloads {
         if !url.starts_with("http") {
             return Ok(());
         }
-        let url = YouTubeProvider::enlarged(url, COVER_EDGE);
-        let url = YouTubeProvider::thumbnail_at(&url, COVER_EDGE).unwrap_or(url);
-        let body = music::tls::client()
-            .get(url)
-            .timeout(COVER_PATIENCE)
-            .send()
-            .await?
-            .error_for_status()?
-            .bytes()
-            .await?;
+        let mut urls = YouTubeProvider::covers(url, COVER_EDGE)
+            .into_iter()
+            .peekable();
+        let body = loop {
+            let Some(url) = urls.next() else {
+                return Ok(());
+            };
+            let answer = music::tls::client()
+                .get(url)
+                .timeout(COVER_PATIENCE)
+                .send()
+                .await?;
+            if answer.status() == reqwest::StatusCode::NOT_FOUND && urls.peek().is_some() {
+                continue;
+            }
+            break answer.error_for_status()?.bytes().await?;
+        };
         tokio::fs::create_dir_all(&self.covers).await?;
         let partial = file.with_extension("partial");
         tokio::fs::write(&partial, body).await?;

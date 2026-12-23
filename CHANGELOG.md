@@ -10,7 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - The screensaver comes after the minutes you set even when you are on another workspace or have the window minimised, and is there when you come back. The wait used to start over each time the window went out of sight.
-- The cover of a video on YouTube is sharp where it is drawn large, as on Now playing. It was the small picture from the list stretched to fit. A few old videos have nothing larger.
+- The cover of a video on YouTube is sharp where it is drawn large, as on Now playing. It was the small picture from the list stretched to fit. A few old videos have nothing larger. On Android this goes for the player, the notification and the songs you download from now on.
 
 ## [1.3.0] - 2026-12-23
 

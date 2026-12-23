@@ -69,7 +69,7 @@ class CorePlayer(scope: CoroutineScope) : SimpleBasePlayer(Looper.getMainLooper(
             .setTitle(song.title)
             .setArtist(song.artists)
             .setAlbumTitle(song.album)
-            .setArtworkUri(song.cover?.let { Uri.parse(Fuka.core.coverAt(it, ARTWORK)) })
+            .setArtworkUri(song.cover?.let { Uri.parse(Fuka.core.coversAt(it, ARTWORK.toUInt()).last()) })
             .build()
         return MediaItemData.Builder(uid)
             .setMediaItem(MediaItem.Builder().setMediaId(song.id ?: uid).setMediaMetadata(metadata).build())
@@ -119,14 +119,14 @@ class CorePlayer(scope: CoroutineScope) : SimpleBasePlayer(Looper.getMainLooper(
         return Futures.immediateVoidFuture()
     }
 
-    private companion object {
-        const val CURRENT = "current"
+    companion object {
+        private const val CURRENT = "current"
 
         /** How many upcoming songs the system is told about. */
-        const val SHOWN = 20
-        const val ARTWORK = 720u
+        private const val SHOWN = 20
+        const val ARTWORK = 720
 
-        val COMMANDS: Player.Commands = Player.Commands.Builder()
+        private val COMMANDS: Player.Commands = Player.Commands.Builder()
             .addAll(
                 Player.COMMAND_PLAY_PAUSE,
                 Player.COMMAND_PREPARE,

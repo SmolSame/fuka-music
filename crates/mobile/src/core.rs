@@ -674,10 +674,10 @@ impl Core {
         music::potoken::set_warm(false);
     }
 
-    /// The cover `url` at what it takes to cover `edge` pixels, whatever size it was listed at.
-    pub fn cover_at(&self, url: String, edge: u32) -> String {
-        let url = YouTubeProvider::enlarged(&url, edge);
-        YouTubeProvider::thumbnail_at(&url, edge).unwrap_or(url)
+    /// Where to ask for the cover `url` to fill `edge` pixels, whatever size it was listed at. Best
+    /// first, and the last one is always there.
+    pub fn covers_at(&self, url: String, edge: u32) -> Vec<String> {
+        YouTubeProvider::covers(&url, edge)
     }
 }
 

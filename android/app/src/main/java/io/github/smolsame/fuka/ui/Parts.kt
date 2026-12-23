@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.smolsame.fuka.Fuka
+import io.github.smolsame.fuka.Picture
 import io.github.smolsame.fuka.R
 import uniffi.fuka_mobile.Card
 import uniffi.fuka_mobile.CardKind
@@ -110,7 +111,7 @@ fun Cover(url: String?, size: Dp, modifier: Modifier = Modifier, shape: Shape = 
         when (url) {
             null -> Glyph(R.drawable.ic_music, null, tint = MaterialTheme.colorScheme.outline)
             else -> AsyncImage(
-                model = remember(url, edge) { Fuka.core.coverAt(url, edge.toUInt()) },
+                model = Picture(url, edge),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,

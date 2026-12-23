@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.smolsame.fuka.Fuka
+import io.github.smolsame.fuka.Picture
 import io.github.smolsame.fuka.R
 import kotlin.math.roundToInt
 
@@ -152,7 +153,7 @@ private fun Sample(look: GlassLook) {
                 .behindGlass(backdrop)
                 .background(Brush.linearGradient(listOf(Color(0xFF2BE4FF), Color(0xFF1C4DFF), Color(0xFFFF5FA2)))),
         ) {
-            if (cover != null) AsyncImage(Fuka.core.coverAt(cover, 720u), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            if (cover != null) AsyncImage(Picture(cover, 720), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         }
         val shown = coverLook(cover)
         CompositionLocalProvider(
