@@ -72,8 +72,8 @@ const SAVER_LAYER: usize = 2;
 const SAVER_FADE: gpui::SpringConfig = ui::spring(0.7, 0.);
 /// How often the window looks at how long it was left alone.
 const IDLE_LOOK: Duration = Duration::from_secs(5);
-/// How long after the last touch what nobody looks at is let go of: under a screensaver, which has
-/// faded in by then, and in a window out of sight. The wait in between is for the last redraw.
+/// How long what nobody looks at is kept: after the last touch under a screensaver, which has faded
+/// in by then, and after a window went out of sight. The wait in between is for the last redraw.
 const REST_COVERED: Duration = Duration::from_secs(10);
 const REST_HIDDEN: Duration = Duration::from_secs(60);
 const REST_AFTER: Duration = Duration::from_secs(2);
@@ -276,6 +276,8 @@ pub struct Root {
     touched: Instant,
     /// Whether any of the window is on screen.
     in_view: bool,
+    /// When it last came on screen or left it.
+    turned: Instant,
     /// Whether what nobody looks at was let go of since the window was last touched.
     rested: bool,
     _visibility: Subscription,
@@ -486,18 +488,24 @@ impl Root {
 
         let adaptive = cx.new(|cx| Adaptive::new(playback.clone(), cx));
         let saver = Screensaver::shared(cx);
+        // a window opened anew, as from the tray, is wanted for the app and not for the sea the
+        // last one was left under
+        Screensaver::close(cx);
+        saver.update(cx, |saver, _| saver.rest());
         let this = cx.weak_entity();
         let visibility = window.observe_window_visibility(move |visibility, _, cx| {
             let in_view = visibility.is_visible();
             this.update(cx, |this, _| {
                 this.in_view = in_view;
-                this.touch();
+                this.turned = Instant::now();
+                this.rested = false;
             })
             .ok();
         });
         cx.observe(&saver, |_, _, cx| cx.notify()).detach();
         // whatever opens a page, from here or from another program, means to show it
-        cx.subscribe(&navigation, |_, _, _: &NavigationEvent, cx| {
+        cx.subscribe(&navigation, |this, _, _: &NavigationEvent, cx| {
+            this.touch();
             Screensaver::close(cx)
         })
         .detach();
@@ -558,6 +566,7 @@ impl Root {
             saver_focused: false,
             touched: Instant::now(),
             in_view: window.is_visible(),
+            turned: Instant::now(),
             rested: false,
             _visibility: visibility,
             _idle: Self::wait(cx),
@@ -803,8 +812,9 @@ impl Root {
     }
 
     /// Shows the screensaver once the window was left alone for as long as the settings say, with
-    /// music playing and the window in view. The player over the whole window is left as it is,
-    /// since whoever reads the lyrics there touches nothing either.
+    /// music playing. A window out of sight counts as left alone, and the sea is there when it
+    /// comes back. The player over the whole window is left as it is, since whoever reads the
+    /// lyrics there touches nothing either.
     fn wait(cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             loop {
@@ -815,13 +825,16 @@ impl Root {
                     let wait = Duration::from_secs(60 * u64::from(saver.minutes.clamp(1, 600)));
                     let free = this.view == RootView::Workspace
                         && !this.signing_in
-                        && this.in_view
                         && !cx.has_active_drag();
                     if saver.enabled
                         && this.touched.elapsed() >= wait
                         && free
                         && screensaver::playing(&this.playback, cx)
                     {
+                        // nobody sees it fade in, and the app under it would show for a moment
+                        if !this.in_view {
+                            this.saver_fade = Some(Sprung::at(1.));
+                        }
                         Screensaver::open(cx);
                     }
                     this.rest(cx);
@@ -838,7 +851,7 @@ impl Root {
     fn rest(&mut self, cx: &mut Context<Self>) {
         let alone = self.touched.elapsed();
         let covered = self.saver.read(cx).is_shown() && alone > REST_COVERED;
-        let hidden = !self.in_view && alone > REST_HIDDEN;
+        let hidden = !self.in_view && self.turned.elapsed() > REST_HIDDEN;
         if self.rested || !(covered || hidden) {
             return;
         }
