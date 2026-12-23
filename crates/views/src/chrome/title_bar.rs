@@ -61,9 +61,10 @@ const TITLE_BAR_BORDER: f32 = 1.;
 /// Where hidden traffic lights go: past the window's left edge, where nothing draws or hits them.
 #[cfg(target_os = "macos")]
 const TRAFFIC_LIGHTS_HIDDEN: f32 = -200.;
-/// The width of the three traffic lights and the gap the title bar leaves after them.
+/// The width of the three traffic lights, 60 since macOS 26 drew them larger, and the gap the title
+/// bar leaves after them.
 #[cfg(target_os = "macos")]
-const TRAFFIC_LIGHTS_SPAN: f32 = 65.;
+const TRAFFIC_LIGHTS_SPAN: f32 = 73.;
 
 #[derive(Clone, PartialEq)]
 pub(crate) struct TitleBarOptions {
