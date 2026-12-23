@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The screensaver comes after the minutes you set even when you are on another workspace or have the window minimised, and is there when you come back. The wait used to start over each time the window went out of sight.
+- The cover of a video on YouTube is sharp where it is drawn large, as on Now playing. It was the small picture from the list stretched to fit. A few old videos have nothing larger.
+
 ## [1.3.0] - 2026-12-23
 
 ### Added

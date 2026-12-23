@@ -205,10 +205,42 @@ pub fn cover_large(thumbnails: &[ytmusic::Thumbnail]) -> Option<String> {
         .map(|thumb| resized(&thumb.url, COVER_LARGE))
 }
 
+/// The edge past which a listed picture of a video is too small, as they come 360 pixels tall at
+/// the most and often less.
+const LISTED_FRAME: u32 = 360;
+
+/// The large picture of the video a listed one is of, 1280 by 720, or `None` when `url` is not a
+/// video's usual picture. Old videos have none and answer with an error.
+fn large_frame(url: &str) -> Option<String> {
+    let (video, file) = url
+        .strip_prefix("https://i.ytimg.com/vi/")?
+        .split_once('/')?;
+    let usual = ["hq720", "hqdefault", "mqdefault", "sddefault", "default"]
+        .iter()
+        .any(|name| {
+            file.strip_prefix(name)
+                .is_some_and(|rest| rest.starts_with(".jpg"))
+        });
+    let named = !video.is_empty()
+        && video
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'));
+    (usual && named).then(|| format!("https://i.ytimg.com/vi/{video}/hq720.jpg"))
+}
+
+/// Names the size of a cover that suits `edge`: a smaller one of Google's, or the large picture
+/// of a video drawn bigger than the listed one is. `None` keeps the cover as it is.
+pub fn thumbnail_at(url: &str, edge: u32) -> Option<String> {
+    match large_frame(url) {
+        Some(large) => (edge > LISTED_FRAME).then_some(large),
+        None => shrunk(url, edge),
+    }
+}
+
 /// Shrinks matching width and height options or a longest-side option on a Google cover URL.
 /// Without `-c` the server fits the picture inside that square rather than cropping it, so the
 /// side leaves room for a wide one. Returns `None` if no smaller size covers `edge`.
-pub fn thumbnail_at(url: &str, edge: u32) -> Option<String> {
+fn shrunk(url: &str, edge: u32) -> Option<String> {
     let (base, options) = url.rsplit_once('=')?;
     let host = base.strip_prefix("https://")?.split('/').next()?;
     if !(host.ends_with(".googleusercontent.com") || host.ends_with(".ggpht.com"))
@@ -296,6 +328,19 @@ pub fn resized(url: &str, edge: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_video_drawn_large_asks_for_its_large_picture() {
+        let listed = "https://i.ytimg.com/vi/LoK17z6xDwI/hqdefault.jpg?sqp=-oaymwEW&rs=AMzJL3l6";
+        let large = Some("https://i.ytimg.com/vi/LoK17z6xDwI/hq720.jpg");
+        assert_eq!(thumbnail_at(listed, 704).as_deref(), large);
+        assert_eq!(thumbnail_at(listed, 192), None);
+        // a tall picture of a short is another picture, and a playlist's own is no video's
+        let tall = "https://i.ytimg.com/vi/LoK17z6xDwI/oardefault.jpg?sqp=-oaymwEW";
+        assert_eq!(thumbnail_at(tall, 704), None);
+        let playlist = "https://i.ytimg.com/pl_c/PLwBnYkSZTLg/studio_square_thumbnail.jpg";
+        assert_eq!(thumbnail_at(playlist, 704), None);
+    }
 
     /// A square size the server fits a picture into leaves room for a wide one, as a longest
     /// side does, while one it crops to asks for the edge alone.
