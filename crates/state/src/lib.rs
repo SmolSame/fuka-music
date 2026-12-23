@@ -512,6 +512,7 @@ pub fn init(
             settings.clone(),
             session.clone(),
             outputs.clone(),
+            playback.clone(),
             io.clone(),
             cx,
         )

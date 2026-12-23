@@ -3,9 +3,9 @@
 //! here and drawn as a card by `views`, which can put it away for the run or for good.
 
 use gpui::{App, Context, Entity, Task};
-use music::SoundServer;
+use music::{SoundServer, TrackId};
 
-use crate::{AppSettings, Io, Outputs, Session};
+use crate::{AppSettings, Io, Outputs, Playback, Session};
 
 /// One thing missing from the system, named by what a user installs to fix it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,6 +36,8 @@ pub struct Requirements {
     bridge: Option<SoundServer>,
     output: bool,
     web_engine: bool,
+    /// The track playback was asked to play, the last time it changed.
+    asked: Option<TrackId>,
     /// Put away until the next run.
     dismissed: Vec<&'static str>,
     settings: Entity<AppSettings>,
@@ -48,10 +50,13 @@ impl Requirements {
         settings: Entity<AppSettings>,
         session: Entity<Session>,
         outputs: Entity<Outputs>,
+        playback: Entity<Playback>,
         io: Io,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&outputs, |this, outputs, cx| this.listen(outputs, cx))
+            .detach();
+        cx.observe(&playback, |this, playback, cx| this.press(playback, cx))
             .detach();
         // whether the browser engine matters follows the provider in use
         cx.observe(&session, |_, _, cx| cx.notify()).detach();
@@ -79,6 +84,7 @@ impl Requirements {
             bridge: None,
             output: outputs.read(cx).failing(),
             web_engine: false,
+            asked: None,
             dismissed: Vec::new(),
             settings,
             session,
@@ -120,6 +126,28 @@ impl Requirements {
         cx.notify();
     }
 
+    /// Shows the card of a failed output again when play is pressed or another song is picked,
+    /// since the song then stands still with nothing to say why.
+    fn press(&mut self, playback: Entity<Playback>, cx: &mut Context<Self>) {
+        let playback = playback.read(cx);
+        let asked = playback
+            .track()
+            .filter(|_| playback.wants_playing())
+            .and_then(|track| track.id.clone());
+        let pressed = asked.is_some() && asked != self.asked;
+        self.asked = asked;
+        if pressed && self.output {
+            self.readmit();
+            cx.notify();
+        }
+    }
+
+    /// Lets the card of a failed output show again after it was put away for the run.
+    fn readmit(&mut self) {
+        let slug = Requirement::AudioOutput.slug();
+        self.dismissed.retain(|dismissed| *dismissed != slug);
+    }
+
     /// Follows the output after `Outputs` changed. An output that came back takes its card away
     /// and lets it show again should it fail later in the run.
     fn listen(&mut self, outputs: Entity<Outputs>, cx: &mut Context<Self>) {
@@ -129,10 +157,7 @@ impl Requirements {
         }
         match output {
             true => log::warn!("requirements: the audio output cannot be opened"),
-            false => {
-                let slug = Requirement::AudioOutput.slug();
-                self.dismissed.retain(|dismissed| *dismissed != slug);
-            }
+            false => self.readmit(),
         }
         self.output = output;
         cx.notify();
