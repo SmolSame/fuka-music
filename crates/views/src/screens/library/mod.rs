@@ -620,13 +620,26 @@ impl LibraryView {
                 cx,
             ),
             None => Vacancy::new(i18n::lookup(self.section.vacancy(lead, shape), None))
-                .detail(i18n::lookup(
-                    &format!("{}-detail", self.section.vacancy(lead, shape)),
-                    None,
-                ))
+                .detail(self.hint(lead, shape, cx))
                 .spoken("library-vacancy")
                 .icon(self.section.glyph(shape)),
         })
+    }
+
+    /// What an empty page says to do about it. With a music folder chosen already, the local shelf
+    /// does not ask for one again.
+    fn hint(&self, lead: Shelf, shape: Shape, cx: &App) -> SharedString {
+        let session = Sonora::global(cx).session.read(cx);
+        if lead.local() && !session.local_paths().is_empty() {
+            return match self.section {
+                Section::Playlists => t!("library-no-playlists-detail-local"),
+                _ => t!("library-no-local-music-detail"),
+            };
+        }
+        i18n::lookup(
+            &format!("{}-detail", self.section.vacancy(lead, shape)),
+            None,
+        )
     }
 
     /// The state a shelf that did not load shows, with a button that loads it again.
