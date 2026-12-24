@@ -200,7 +200,7 @@ impl Library {
             return;
         }
         if !done.made.is_empty() {
-            self.read_playlists(Shelf::Streaming, cx);
+            self.playlists_changed(&[], cx);
         }
         let Some((first_id, first_name)) = done.made.first().cloned() else {
             let key = match done.cut_short {

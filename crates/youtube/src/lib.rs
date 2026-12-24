@@ -122,9 +122,17 @@ pub struct YouTubeProvider {
     /// The id this install binds to a cast screen with, kept so a new launch takes over its old
     /// place on the screen rather than leaving it there beside the new one.
     remote: PathBuf,
+    /// What plays the files on disk that stand in the queue beside YouTube's songs.
+    files: Option<engine::Files>,
 }
 
 impl YouTubeProvider {
+    /// Has the engine play files on disk too, with `files`, so one queue holds both.
+    pub fn beside(mut self, files: engine::Files) -> Self {
+        self.files = Some(files);
+        self
+    }
+
     /// A smaller copy of a YouTube Music cover that still covers `edge` physical pixels, for the
     /// artwork cache. `None` for a url Google's image server did not hand out.
     pub fn thumbnail_at(cover: &str, edge: u32) -> Option<String> {
@@ -147,6 +155,7 @@ impl YouTubeProvider {
             songs: cache.join("songs.json"),
             player: cache.join("player.json"),
             remote: cache.join("remote"),
+            files: None,
         }
     }
 
@@ -215,7 +224,7 @@ impl YouTubeProvider {
         let client = Arc::new(client);
         ProviderSession {
             profile,
-            playback: playback::factory(api),
+            playback: playback::factory(api, self.files.clone()),
             shape: Shape::Saved,
             authenticated: true,
             // Your own playlists carry no dates, and add a song at the bottom unless set
@@ -244,7 +253,7 @@ impl YouTubeProvider {
             },
             features: features(&client),
             api: client,
-            playback: playback::factory(api),
+            playback: playback::factory(api, self.files.clone()),
             shape: Shape::Saved,
             authenticated: false,
         }
@@ -555,7 +564,7 @@ impl MusicProvider for YouTubeProvider {
             } => self.cookie_client(&cookies, authuser, page_id.as_deref()),
             Saved::Guest => self.guest_client(),
         };
-        Some(playback::factory(api))
+        Some(playback::factory(api, self.files.clone()))
     }
 
     async fn restore(&self) -> Result<Option<ProviderSession>> {

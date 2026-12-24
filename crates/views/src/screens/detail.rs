@@ -1,8 +1,8 @@
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Entity, Hsla, Pixels, Point, Render, ScrollHandle,
-    SharedString, Task, WeakEntity, Window, div,
+    AnyElement, App, ClickEvent, Context, Entity, ExternalPaths, Hsla, Pixels, Point, Render,
+    ScrollHandle, SharedString, Task, WeakEntity, Window, div,
 };
 
 use i18n::t;
@@ -19,7 +19,7 @@ use ui::{
 };
 use ui::{
     ColumnSpec, FilterChange, Listing as _, MIN_CONTENT, Pending, Pin, PinKind, Scrollbar,
-    TableDelegate, TableEvent, TableState, Text, runtime,
+    TableDelegate, TableEvent, TableState, Text, Vacancy, runtime,
 };
 
 use crate::shared::artist_links::ArtistLinks as _;
@@ -36,6 +36,7 @@ use crate::shared::cover_viewer::CoverViewer;
 use crate::shared::hero::{
     ACTION_GAP, HeroMetaStrip, HeroPlayButton, PageHero, copyright_notices, release_date_label,
 };
+use crate::shared::local;
 use crate::shared::page::Page;
 use crate::shared::shelved::Shelved;
 use crate::shared::shelves::CardRail;
@@ -914,9 +915,17 @@ impl Render for DetailView {
         }
         let countdown = countdown.map(|left| countdown::pill("album-release-countdown", left, cx));
 
+        let filled = self.takes_files(cx);
+        let blank = filled.clone().and_then(|id| self.blank(id, cx));
+
         div()
             .relative()
             .size_full()
+            .when_some(filled, |this, id| {
+                this.on_drop(move |dropped: &ExternalPaths, _, cx| {
+                    local::add_to(&id, dropped.paths(), cx)
+                })
+            })
             .child(
                 Page::new("detail-page", &self.scrollbar)
                     .hold()
@@ -929,6 +938,7 @@ impl Render for DetailView {
                         this.flex().px(inset).pb_6().child(pill)
                     }))
                     .table(&self.table)
+                    .children(blank)
                     .children(self.notices(cx))
                     .child(
                         div()
@@ -947,6 +957,57 @@ impl Render for DetailView {
 }
 
 impl DetailView {
+    /// The playlist on the page when files dropped here go into it.
+    fn takes_files(&self, cx: &App) -> Option<ItemId> {
+        let detail = self.detail.read(cx);
+        (detail.kind() == Some(Collection::Playlist)).then_some(())?;
+        let id = detail.id().filter(|id| local::takes_files(id, cx))?;
+        Some(id.to_owned())
+    }
+
+    /// What a local playlist without songs shows in place of its rows: buttons that fill it.
+    fn blank(&self, id: ItemId, cx: &App) -> Option<AnyElement> {
+        let detail = self.detail.read(cx);
+        if !detail.playlist_tracks_complete() || !detail.tracks().is_empty() {
+            return None;
+        }
+        let pick = |key, icon, label, folders| {
+            let id = id.clone();
+            Button::new(key)
+                .outline()
+                .icon(icon)
+                .label(label)
+                .on_click(move |_, _, cx| local::pick_into(id.clone(), folders, cx))
+        };
+        Some(
+            Vacancy::new(t!("playlist-blank"))
+                .detail(t!("playlist-blank-detail"))
+                .spoken("playlist-blank")
+                .icon("icons/file-music.svg")
+                .action(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .justify_center()
+                        .gap_2()
+                        .child(pick(
+                            "blank-add-files",
+                            "icons/file-music.svg",
+                            t!("playlist-add-files"),
+                            false,
+                        ))
+                        .child(pick(
+                            "blank-add-folders",
+                            "icons/folder-open.svg",
+                            t!("playlist-add-folders"),
+                            true,
+                        )),
+                )
+                .pt_10()
+                .into_any_element(),
+        )
+    }
+
     /// The hero with its cover washed down to its colours behind it. The banner's room is kept
     /// while the header loads, so the skeleton stands where the hero will, and a header with no
     /// cover goes without.

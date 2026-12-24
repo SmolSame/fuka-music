@@ -38,7 +38,7 @@ crates/
   embed/      build-script helper that walks a folder and writes include_bytes! literals
   webview/    a native browser window over a throwaway session, for cookie sign-ins and PO tokens
   mobile/     the native library behind the Android app in `android/`: session, queue and player over
-              `youtube`, `logic` and `engine`, exported with UniFFI
+              `youtube`, `local`, `logic` and `engine`, exported with UniFFI
   mobile-bindgen/
               writes the Kotlin side of those exports, for `android/build-core.sh`
   widevine/   the Widevine CDM host, pssh and CENC fMP4 parsing, for any DRM'd provider
@@ -58,7 +58,7 @@ sonora → views → state → logic → lyrics → music → sound
          state, local → storage
          state → webview
          music → widevine
-         mobile → youtube, lyric-sources, logic, lyrics, music, sound
+         mobile → youtube, local, lyric-sources, logic, lyrics, music, sound
          all ui-side crates → ui, router, input → ui → gpui
          every ui-side crate → i18n, icons → gpui
 ```

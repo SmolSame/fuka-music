@@ -46,6 +46,11 @@ pub fn factory() -> Arc<dyn PlaybackFactory> {
     engine::factory(|_| Local)
 }
 
+/// The part of that engine a provider's own engine takes in to play files beside its songs.
+pub fn files() -> engine::Files {
+    engine::Files::new(Local)
+}
+
 struct Local;
 
 #[async_trait]

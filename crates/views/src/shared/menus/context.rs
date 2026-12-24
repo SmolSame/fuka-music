@@ -7,6 +7,7 @@ use i18n::t;
 use music::features::{FolderEdits, PlaylistVisibility, Radio, ServerShares, SmartPlaylists};
 use music::{
     Album, Filed, GenreItem, ItemId, MediaKind, Playlist, RadioSeed, SavedArtist, Track, TrackId,
+    UNKNOWN_ARTIST,
 };
 use router::{Destination, navigate};
 use state::{
@@ -606,27 +607,31 @@ fn block_items(track: &Track, cx: &App) -> Vec<MenuItem> {
     let artist = track
         .artist_refs
         .first()
-        .map(|artist| block_artist_item(&artist.name, cx));
+        .and_then(|artist| block_artist_item(&artist.name, cx));
     song.into_iter().chain(artist).collect()
 }
 
-fn block_artist_item(name: &str, cx: &App) -> MenuItem {
+fn block_artist_item(name: &str, cx: &App) -> Option<MenuItem> {
     let blocked = Sonora::global(cx)
         .settings
         .read(cx)
         .blocklist()
         .has_artist(name);
+    if name == UNKNOWN_ARTIST && !blocked {
+        return None;
+    }
     let label = match blocked {
         true => t!("menu-allow-artist", name = name),
         false => t!("menu-block-artist", name = name),
     };
     let name = name.to_owned();
-    MenuItem::new("block-artist", label)
+    let item = MenuItem::new("block-artist", label)
         .icon(BLOCK_ICON)
         .on_click(move |_, _, cx| match blocked {
             true => Blocks::allow_artist(&name, cx),
             false => Blocks::block_artist(&name, cx),
-        })
+        });
+    Some(item)
 }
 
 /// A queue item for the playable tracks of a selection, on one placement path for one song and
@@ -1252,7 +1257,7 @@ pub(crate) fn artist_menu(
                 Some(Shelved::item(&artist_id)),
                 cx,
             )],
-            vec![block_artist_item(&artist.name, cx)],
+            block_artist_item(&artist.name, cx).into_iter().collect(),
         ],
     )
 }
@@ -1368,9 +1373,34 @@ fn playlist_menu(
                 }
             })
     });
+    // a local playlist takes files from anywhere on the disk, not only from the music folders
+    let files = (imported && playlist.takes_tracks()).then(|| {
+        let pick = |key, icon, label, folders| {
+            let id = playlist.id.clone();
+            MenuItem::new(key, label)
+                .icon(icon)
+                .on_click(move |_, _, cx| local::pick_into(id.clone(), folders, cx))
+        };
+        [
+            pick(
+                "playlist-add-files",
+                "icons/file-music.svg",
+                t!("playlist-add-files"),
+                false,
+            ),
+            pick(
+                "playlist-add-folders",
+                "icons/folder-open.svg",
+                t!("playlist-add-folders"),
+                true,
+            ),
+        ]
+    });
     let actions = match playlist.owned {
-        true => visibility
+        true => files
             .into_iter()
+            .flatten()
+            .chain(visibility)
             .chain([MenuItem::new("edit-playlist", t!("playlist-edit-title"))
                 .icon("icons/pencil.svg")
                 .on_click({

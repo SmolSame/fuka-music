@@ -14,7 +14,7 @@ use lofty::probe::Probe;
 use lofty::tag::{ItemKey, Tag};
 use music::{
     Album, ArtistRef, Credit, ItemId, LOCAL_ALBUM_PREFIX, LOCAL_ARTIST_PREFIX, LOCAL_TRACK_PREFIX,
-    ReleaseType, Track, TrackId, TrackMeta,
+    ReleaseType, Track, TrackId, TrackMeta, UNKNOWN_ARTIST,
 };
 use serde::{Deserialize, Serialize};
 use symphonia::core::codecs::CodecParameters;
@@ -80,7 +80,7 @@ const CREDITED: &[(ItemKey, &str)] = &[
 
 const PLAYABLE_EXTENSIONS: &[&str] = &[
     "mp3", "flac", "m4a", "mp4", "aac", "ogg", "oga", "wav", "aiff", "aif", "aifc", "opus", "webm",
-    "mka", "wv", "ape",
+    "mka",
 ];
 
 /// Chooses the track or album artist keys when reading a tag's list of names.
@@ -570,7 +570,7 @@ pub fn track_from_file(
         .or_else(|| fallback.as_ref().and_then(|fb| fb.artist.clone()))
         .or_else(|| artist_hint.map(str::to_owned))
         .or(inferred_artist)
-        .unwrap_or_else(|| "Unknown Artist".to_owned());
+        .unwrap_or_else(|| UNKNOWN_ARTIST.to_owned());
     let track_artist_refs = artist_refs(&artist, artist_names);
 
     let album_artist_names = one_or_many(tag, Field::AlbumArtist);
@@ -822,6 +822,20 @@ fn file_stem(path: &Path) -> String {
     path.file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.display().to_string())
+}
+
+/// The track of one file on its own, or `None` when it is no music that plays. A file without a
+/// cover of its own takes the one beside it.
+pub fn opened(path: &Path, cache_dir: &Path) -> Option<Track> {
+    let tagged = track_from_file(path, None, None, cache_dir)?;
+    if !tagged.readable || !tagged.track.playable {
+        return None;
+    }
+    let mut track = tagged.track;
+    if track.cover.is_none() {
+        track.cover = art_beside(path).map(Into::into);
+    }
+    Some(track)
 }
 
 /// The album art beside a track: its own folder's, or the album folder's above a disc folder

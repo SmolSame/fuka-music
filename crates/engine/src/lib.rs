@@ -15,6 +15,7 @@
 //! Loudness normalisation lives here too. A provider only reports how loud a track is, and the
 //! engine decides what gain that earns.
 
+mod beside;
 mod crossfade;
 
 use std::marker::PhantomData;
@@ -38,6 +39,7 @@ use sound::spectrum::Spectrum;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::oneshot;
 
+pub use crate::beside::{Beside, Files};
 use crate::crossfade::{Fade, Holdback};
 
 /// How long past a fade's own length the download of the track fading out is kept.

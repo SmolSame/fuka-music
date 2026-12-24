@@ -3,8 +3,8 @@ use std::time::Duration;
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    AnyView, App, Context, Corners, Div, Entity, FocusHandle, Pixels, Render, SpringConfig,
-    StyleRefinement, px,
+    AnyView, App, Context, Corners, Div, Entity, ExternalPaths, FocusHandle, Pixels, Render,
+    SpringConfig, StyleRefinement, px,
 };
 use gpui::{Window, deferred, div};
 use input::WORKSPACE_CONTEXT;
@@ -509,6 +509,14 @@ impl Render for Workspace {
             .on_action(on_listing::<Deselect>(Listing::deselect))
             .on_action(on_listing::<Activate>(Listing::activate))
             .on_action(on_listing::<Remove>(Listing::remove))
+            // What is under the pointer takes the files first, as the queue and a local playlist
+            // do. Dropped anywhere else they join the queue.
+            .on_drop(|dropped: &ExternalPaths, _, cx| {
+                let playback = Sonora::global(cx).playback.clone();
+                playback.update(cx, |playback, cx| {
+                    playback.enqueue_paths(dropped.paths().to_vec(), None, cx)
+                });
+            })
             .child(
                 div()
                     .relative()

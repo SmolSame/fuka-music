@@ -1663,39 +1663,28 @@ impl Session {
         self.rescan_local(ScanDepth::Quick, cx);
     }
 
-    /// Whether the local library scans `path`, because it is a configured music folder or sits
-    /// inside one. Only a scanned file reaches the library, so anything else is beyond its
-    /// reach until the folder is added.
-    pub fn scans(&self, path: &Path) -> bool {
-        let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        self.local_folders.iter().any(|folder| {
-            let folder = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.clone());
-            path.starts_with(&folder)
-        })
-    }
-
     /// Adds a folder to the local library, then rescans every configured folder together so
     /// artists and albums that span more than one root merge into one, seamlessly.
     pub fn add_local_folder(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         self.add_local_folders(vec![path], cx);
     }
 
-    /// Same as [`Session::add_local_folder`], for a batch picked in one native dialog.
+    /// Same as [`Session::add_local_folder`], for a batch picked in one native dialog. A folder
+    /// that holds others already added takes their place, and one inside another is turned away
+    /// with a toast, since its songs are there already.
     pub fn add_local_folders(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
         let mut folders = self.local_folders.clone();
         for path in paths {
-            if folders.iter().any(|existing| overlaps(existing, &path)) {
-                log::warn!(
-                    "session: {} overlaps an already-added local folder",
-                    path.display()
-                );
+            if folders.iter().any(|existing| holds(existing, &path)) {
+                Toasts::about(Outcome::Info, "toast-folder-held", folder_name(&path), cx);
                 continue;
             }
+            folders.retain(|existing| !holds(&path, existing));
             self.local_order.retain(|existing| existing != &path);
             self.local_order.push(path.clone());
             folders.push(path);
         }
-        if folders.len() == self.local_folders.len() {
+        if folders == self.local_folders {
             return;
         }
         self.set_local_folders(folders, ScanDepth::Changed, cx);
@@ -1931,7 +1920,12 @@ pub(crate) fn folder_name(path: &Path) -> String {
 /// Whether `a` and `b` are the same directory, or one contains the other — either way, scanning
 /// both would double-count the tracks they share.
 fn overlaps(a: &Path, b: &Path) -> bool {
-    let a = std::fs::canonicalize(a).unwrap_or_else(|_| a.to_path_buf());
-    let b = std::fs::canonicalize(b).unwrap_or_else(|_| b.to_path_buf());
-    a == b || a.starts_with(&b) || b.starts_with(&a)
+    holds(a, b) || holds(b, a)
+}
+
+/// Whether `inner` is `outer` itself or lies inside it, wherever links to either lead.
+fn holds(outer: &Path, inner: &Path) -> bool {
+    let outer = std::fs::canonicalize(outer).unwrap_or_else(|_| outer.to_path_buf());
+    let inner = std::fs::canonicalize(inner).unwrap_or_else(|_| inner.to_path_buf());
+    inner.starts_with(outer)
 }

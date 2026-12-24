@@ -30,7 +30,6 @@ toast-playlist-imported-partly = { $name } içe aktarıldı, kitaplığında olm
        *[other] { $count } şarkı
     } dışarıda bırakıldı
 toast-playlist-import-empty = { $name } içindeki şarkıların hiçbiri kitaplığında yok
-toast-playlist-folder-unscanned = { $name } müzik klasörlerinden biri değil
 toast-playlist-exported = Çalma listesi dışa aktarıldı
 toast-file-dialog-failed = Dosya penceresi açılamadı
 toast-queued-track = { $name } sıraya eklendi

@@ -45,8 +45,6 @@
     <mediatype>audio/x-aiff</mediatype>
     <mediatype>audio/webm</mediatype>
     <mediatype>audio/x-matroska</mediatype>
-    <mediatype>audio/x-wavpack</mediatype>
-    <mediatype>audio/x-ape</mediatype>
     <mediatype>audio/x-mpegurl</mediatype>
     <mediatype>application/vnd.apple.mpegurl</mediatype>
   </provides>

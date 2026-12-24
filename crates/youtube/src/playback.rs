@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Context as _, Result};
 use async_trait::async_trait;
 use bytes::Bytes;
-use engine::{self, Fetch, Loudness};
+use engine::{self, Beside, Fetch, Files, Loudness};
 use music::vault::{Recording, Shelf};
 use music::{Ask, Encoding, Offer, PlaybackFactory, Quality, TrackId};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
@@ -79,11 +79,14 @@ pub struct Loaded {
 }
 
 /// Starts the playback engine for a session, signed in, a guest or offline.
-pub fn factory(api: Arc<YtMusic>) -> Arc<dyn PlaybackFactory> {
-    engine::factory(move |config| YouTube {
-        api: api.clone(),
-        media: ranged::media("youtube", reqwest::Client::new),
-        shelf: config.vault.as_ref().map(|vault| vault.shelf("youtube")),
+pub fn factory(api: Arc<YtMusic>, files: Option<Files>) -> Arc<dyn PlaybackFactory> {
+    engine::factory(move |config| {
+        let youtube = YouTube {
+            api: api.clone(),
+            media: ranged::media("youtube", reqwest::Client::new),
+            shelf: config.vault.as_ref().map(|vault| vault.shelf("youtube")),
+        };
+        Beside::new(youtube, files.clone())
     })
 }
 

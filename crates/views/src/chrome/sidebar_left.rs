@@ -10,8 +10,8 @@ use ui::{
 use gpui::accesskit::Role;
 use gpui::prelude::*;
 use gpui::{
-    AnyElement, App, Context, DragMoveEvent, Entity, FontWeight, MouseButton, MouseDownEvent,
-    Pixels, Point, Render, ScrollHandle, SharedString, svg,
+    AnyElement, App, Context, DragMoveEvent, Entity, ExternalPaths, FontWeight, MouseButton,
+    MouseDownEvent, Pixels, Point, Render, ScrollHandle, SharedString, svg,
 };
 use gpui::{Window, div, px};
 use i18n::t;
@@ -24,6 +24,7 @@ use state::{
 
 use crate::chrome::{Floating as _, panels};
 use crate::shared::cards::track_status;
+use crate::shared::local;
 use crate::shared::menus::{ItemMenu, item_menu};
 use crate::shared::nav::nav_icon;
 use crate::shared::pins::leaving;
@@ -742,6 +743,12 @@ impl SidebarLeft {
                 this.context_menu = Some((opened.clone(), event.position));
                 cx.notify();
             }))
+            .when_some(self.takes_files(&pin, cx), |card, id| {
+                card.drag_over::<ExternalPaths>(move |style, _, _, _| style.bg(accent))
+                    .on_drop(move |dropped: &ExternalPaths, _, cx| {
+                        local::add_to(&id, dropped.paths(), cx)
+                    })
+            })
             .when_else(
                 held,
                 |card| card.pin_from(pin.clone(), Spot::new(PINS, index)),
@@ -786,6 +793,12 @@ impl SidebarLeft {
             .child(card)
             .when_some(edge, |this, edge| this.child(drop_marker(edge, cx)))
             .into_any_element()
+    }
+
+    /// The playlist `target` stands for when music files dropped on its row go into it.
+    fn takes_files(&self, target: &Pin, cx: &App) -> Option<ItemId> {
+        (target.kind == PinKind::Playlist).then_some(())?;
+        Some(state::pinned_item(target)).filter(|id| local::takes_files(id, cx))
     }
 
     /// Whether `target` takes every dragged song: a playlist the listener may edit, on the same

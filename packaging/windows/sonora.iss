@@ -203,26 +203,6 @@ Root: HKA; Subkey: "Software\Classes\Fuka.mka\DefaultIcon"; ValueType: string; V
 Root: HKA; Subkey: "Software\Classes\Fuka.mka\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExeName}\SupportedTypes"; ValueType: string; ValueName: ".mka"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Fuka\Capabilities\FileAssociations"; ValueType: string; ValueName: ".mka"; ValueData: "Fuka.mka"; Flags: uninsdeletevalue
-; .wv
-Root: HKA; Subkey: "Software\Classes\.wv"; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\Classes\.wv\OpenWithProgids"; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\Classes\.wv\OpenWithProgids"; ValueType: string; ValueName: "Fuka.wv"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\Fuka.wv"; ValueType: string; ValueName: ""; ValueData: "WavPack Audio"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\Fuka.wv"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"
-Root: HKA; Subkey: "Software\Classes\Fuka.wv\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExeName},0"
-Root: HKA; Subkey: "Software\Classes\Fuka.wv\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
-Root: HKA; Subkey: "Software\Classes\Applications\{#AppExeName}\SupportedTypes"; ValueType: string; ValueName: ".wv"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Fuka\Capabilities\FileAssociations"; ValueType: string; ValueName: ".wv"; ValueData: "Fuka.wv"; Flags: uninsdeletevalue
-; .ape
-Root: HKA; Subkey: "Software\Classes\.ape"; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\Classes\.ape\OpenWithProgids"; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\Classes\.ape\OpenWithProgids"; ValueType: string; ValueName: "Fuka.ape"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Classes\Fuka.ape"; ValueType: string; ValueName: ""; ValueData: "Monkey's Audio"; Flags: uninsdeletekey
-Root: HKA; Subkey: "Software\Classes\Fuka.ape"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Player"
-Root: HKA; Subkey: "Software\Classes\Fuka.ape\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExeName},0"
-Root: HKA; Subkey: "Software\Classes\Fuka.ape\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
-Root: HKA; Subkey: "Software\Classes\Applications\{#AppExeName}\SupportedTypes"; ValueType: string; ValueName: ".ape"; ValueData: ""; Flags: uninsdeletevalue
-Root: HKA; Subkey: "Software\Fuka\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ape"; ValueData: "Fuka.ape"; Flags: uninsdeletevalue
 ; .m3u
 Root: HKA; Subkey: "Software\Classes\.m3u"; Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\.m3u\OpenWithProgids"; Flags: uninsdeletekeyifempty

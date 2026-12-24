@@ -28,6 +28,7 @@ use music::{
 use storage::{Cache, Database};
 
 pub use lyrics::LocalLyrics;
+pub use playback::files;
 
 pub struct LocalProvider {
     cache_dir: PathBuf,
@@ -42,6 +43,21 @@ impl LocalProvider {
             database,
             index: index::Index::new(cache),
         }
+    }
+
+    /// The provider with everything it keeps in the folder `home`, for an app without the shared
+    /// databases.
+    pub fn at(home: &Path) -> Self {
+        Self::new(
+            home.join("covers"),
+            Database::at(home.join("state.sqlite")),
+            Cache::at(home.join("cache.sqlite")),
+        )
+    }
+
+    /// A library of no folders at all, which holds only playlists of files picked one by one.
+    pub fn unscanned(&self) -> ProviderSession {
+        self.session_of(scan::Scanned::default())
     }
 
     async fn scan_paths(
@@ -86,14 +102,19 @@ impl LocalProvider {
             }
             Err(error) => log::warn!("local: cannot check missing music references: {error:#}"),
         }
+        Ok(self.session_of(scanned))
+    }
+
+    fn session_of(&self, scanned: scan::Scanned) -> ProviderSession {
         let client = Arc::new(client::LocalClient::new(
             scanned,
             self.database.clone(),
             self.index.clone(),
+            self.cache_dir.clone(),
         ));
         let playback: Arc<dyn PlaybackFactory> = playback::factory();
 
-        Ok(ProviderSession {
+        ProviderSession {
             profile: UserProfile {
                 id: "local".to_owned(),
                 display_name: "Local Files".to_owned(),
@@ -113,7 +134,7 @@ impl LocalProvider {
             playback,
             shape: Shape::Catalog(Catalog::Fixed),
             authenticated: false,
-        })
+        }
     }
 }
 
@@ -132,41 +153,14 @@ impl MusicProvider for LocalProvider {
     }
 
     fn track_from_path(&self, path: &Path) -> Option<Track> {
-        let tagged = wire::track_from_file(path, None, None, &self.cache_dir)?;
-        if !tagged.readable || !tagged.track.playable {
-            return None;
-        }
-        let mut track = tagged.track;
-        if track.cover.is_none() {
-            track.cover = wire::art_beside(path).map(Into::into);
-        }
-        Some(track)
+        wire::opened(path, &self.cache_dir)
     }
 
     fn files_from_folder(&self, path: &Path) -> Option<Vec<PathBuf>> {
         if !path.is_dir() {
             return None;
         }
-        let listing = match std::fs::read_dir(path) {
-            Ok(listing) => listing,
-            Err(error) => {
-                log::warn!("local: cannot read folder {}: {error}", path.display());
-                return None;
-            }
-        };
-        let mut files: Vec<PathBuf> = listing
-            .flatten()
-            .filter_map(|entry| {
-                let path = entry.path();
-                match scan::is_folder(&entry, &path) {
-                    true => None,
-                    false if scan::is_audio_file(&path) => Some(path),
-                    false => None,
-                }
-            })
-            .collect();
-        files.sort();
-        Some(files)
+        Some(client::audio_files(path))
     }
 
     fn files_from_playlist(&self, path: &Path) -> Option<Vec<PathBuf>> {

@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Context as _;
+use futures::future::{BoxFuture, join_all};
 use gpui::{App, Context, Entity, SharedString, Task};
 use music::features::{
     EditableLibrary, FolderEdits, Pins, PlaylistCovers, PlaylistFiles, PlaylistFolders,
@@ -26,7 +27,6 @@ mod spotify;
 pub use spotify::SpotifySource;
 
 use crate::outline::{Filed, Outline, OutlineChange};
-use crate::session::folder_name;
 use crate::snapshot::{Kind, Remembered, Snapshots};
 use crate::{
     Io, Network, Outcome, Session, SessionEvent, SessionState, Target, Toast, Toasts, join, mosaic,
@@ -49,6 +49,8 @@ const PIN_POLL: Duration = Duration::from_secs(60);
 const REORDER_PAUSE: Duration = Duration::from_millis(1200);
 /// How soon a new order waiting on another playlist change tries again.
 const REORDER_RETRY: Duration = Duration::from_millis(300);
+/// How long quitting waits for the provider to take the changes it has not heard of yet.
+const QUIT_WAIT: Duration = Duration::from_secs(2);
 /// How long a pause in the favorite answers waits before the library announces it, so
 /// favoriting many items at once announces once instead of once per item.
 const SETTLE_PAUSE: Duration = Duration::from_millis(100);
@@ -894,6 +896,13 @@ fn holds_pin(items: &[music::PinTarget], kind: PinTargetKind, id: &ItemId) -> bo
 }
 
 /// Reports whether a provider accepted a favorite update when a caller is waiting for it.
+/// Says that a change to local songs needs a music folder first, with a button that leads there.
+fn ask_for_folder(cx: &mut App) {
+    let toast = Toast::new(Outcome::Info, "toast-local-needs-folder")
+        .open("settings-music-folders", Target::MusicFolders);
+    Toasts::post(toast, cx);
+}
+
 fn finish_save(completion: Option<oneshot::Sender<bool>>, succeeded: bool) {
     if let Some(completion) = completion {
         completion.send(succeeded).ok();
@@ -927,6 +936,9 @@ impl Library {
             return;
         }
         let Some(client) = self.session.read(cx).client_of(S::shelf(&id)) else {
+            if S::shelf(&id).local() {
+                ask_for_folder(cx);
+            }
             finish_save(completion, false);
             return;
         };
@@ -1824,7 +1836,14 @@ pub struct Library {
     writing_order: Option<ItemId>,
     /// Waits out a pause in the favorite answers before the library announces it.
     settling: Option<Task<()>>,
+    /// What to do once the local library is there, such as making the playlist whose first music
+    /// folder was just picked.
+    for_local: Option<ForLocal>,
+    /// Reads the files dropped on a local playlist.
+    adding_paths: Option<Task<()>>,
 }
+
+type ForLocal = Box<dyn FnOnce(&mut Library, &mut Context<Library>)>;
 
 impl Library {
     pub fn new(
@@ -1907,7 +1926,12 @@ impl Library {
                 this.epochs[Shelf::Local.slot()] += 1;
                 this.hidden_local_tracks.clear();
                 match session.read(cx).client_of(Shelf::Local) {
-                    Some(_) => this.load(Shelf::Local, cx),
+                    Some(_) => {
+                        this.load(Shelf::Local, cx);
+                        if let Some(then) = this.for_local.take() {
+                            then(this, cx);
+                        }
+                    }
                     None => {
                         this.held_mut(Shelf::Local)
                             .clear(Shape::Catalog(Catalog::Fixed));
@@ -1915,6 +1939,11 @@ impl Library {
                     }
                 }
             }
+        })
+        .detach();
+        cx.on_app_quit(|this, cx| {
+            this.write_pending(cx);
+            std::future::ready(())
         })
         .detach();
         // An account kept offline never signs in, whether at launch or after a switch, so its shelf
@@ -1968,6 +1997,8 @@ impl Library {
             reorder_timer: None,
             writing_order: None,
             settling: None,
+            for_local: None,
+            adding_paths: None,
         };
         library.held_mut(Shelf::Streaming).state = LibraryState::Loading;
         library.prime(Shelf::Streaming, cx);
@@ -2747,6 +2778,9 @@ impl Library {
                 continue;
             }
             let Some(client) = self.session.read(cx).client_of(shelf) else {
+                if shelf.local() {
+                    ask_for_folder(cx);
+                }
                 continue;
             };
             for (track, previous) in &changes {
@@ -2993,7 +3027,20 @@ impl Library {
         }
     }
 
-    /// Creates a playlist called `name` and fills it with `addition`, which may be empty.
+    /// Whether the local library is not there yet, for want of a music folder or for its first
+    /// scan still running.
+    pub fn awaits_local(&self, cx: &App) -> bool {
+        self.session.read(cx).client_of(Shelf::Local).is_none()
+    }
+
+    /// Runs `then` as soon as the local library is there. A later call takes the place of one
+    /// still waiting.
+    fn once_local(&mut self, then: impl FnOnce(&mut Self, &mut Context<Self>) + 'static) {
+        self.for_local = Some(Box::new(then));
+    }
+
+    /// Creates a playlist called `name` and fills it with `addition`, which may be empty. A local
+    /// one asked for before the local library is there is made once it is.
     pub fn create_playlist(
         &mut self,
         name: String,
@@ -3001,6 +3048,10 @@ impl Library {
         shelf: Shelf,
         cx: &mut Context<Self>,
     ) {
+        if shelf.local() && self.awaits_local(cx) {
+            self.once_local(move |this, cx| this.create_playlist(name, addition, shelf, cx));
+            return;
+        }
         self.mutate_playlist(
             PlaylistMutation {
                 action: "create playlist",
@@ -3258,25 +3309,19 @@ impl Library {
     }
 
     /// Reads the M3U playlist at `path`, or gathers the folder at `path`, into a new local
-    /// playlist named after what was picked. The toast says how many songs were left out for not
-    /// being in the library, and nothing is made when none of them is.
+    /// playlist named after what was picked. The toast says how many songs were left out for being
+    /// gone or no music, and nothing is made when none is left.
     ///
-    /// A folder the library does not scan holds no songs it knows, so it is refused by name
-    /// rather than reported empty, and the toast offers to add it as a music folder.
+    /// Before there is any music folder, a folder picked here becomes the first one.
     pub fn import_playlist(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        if path.is_dir() && !self.session.read(cx).scans(&path) {
-            let session = self.session.clone();
-            let folder = path.clone();
-            Toasts::post(
-                Toast::new(Outcome::Failed, "toast-playlist-folder-unscanned")
-                    .name(folder_name(&path))
-                    .action("settings-add-folder", move |cx| {
-                        session.update(cx, |session, cx| {
-                            session.add_local_folder(folder.clone(), cx)
-                        });
-                    }),
-                cx,
-            );
+        if self.awaits_local(cx) {
+            if self.session.read(cx).local_paths().is_empty() {
+                match path.is_dir() {
+                    true => self.add_local_folder(path.clone(), cx),
+                    false => ask_for_folder(cx),
+                }
+            }
+            self.once_local(move |this, cx| this.import_playlist(path, cx));
             return;
         }
         let files = self.feature::<dyn PlaylistFiles>(Shelf::Local, cx);
@@ -3582,6 +3627,40 @@ impl Library {
             },
             cx,
         );
+    }
+
+    /// Adds the music files among `paths` to a local playlist, those a playlist file names and
+    /// those in a folder included, wherever they are. Files that are no music are reported in a
+    /// toast.
+    pub fn add_paths_to_playlist(
+        &mut self,
+        playlist_id: ItemId,
+        paths: Vec<PathBuf>,
+        cx: &mut Context<Self>,
+    ) {
+        let provider = self.session.read(cx).local_provider();
+        self.adding_paths = Some(self.io.load(
+            async move {
+                let read = tokio::task::spawn_blocking(move || {
+                    crate::playback::read_paths(provider.as_ref(), &paths)
+                });
+                Ok(read.await?)
+            },
+            move |this, read, cx| {
+                this.adding_paths = None;
+                let (tracks, unread) = match read {
+                    Ok(read) => read,
+                    Err(error) => {
+                        log::warn!("library: cannot read dropped files: {error:#}");
+                        return;
+                    }
+                };
+                crate::playback::report_unread(&unread, tracks.is_empty(), cx);
+                let ids = tracks.into_iter().filter_map(|track| track.id).collect();
+                this.add_tracks_to_playlist(playlist_id, Addition::Tracks(ids), cx);
+            },
+            cx,
+        ));
     }
 
     /// Adds a track to a playlist and takes it out of `leaving`, reported in one toast whose
@@ -4359,6 +4438,85 @@ impl Library {
         }
     }
 
+    /// Writes what the provider has not heard of yet as the app quits: removals whose toast is
+    /// still up and orders still waiting for the listener to pause. Otherwise they would be back
+    /// the next time the app opens.
+    fn write_pending(&mut self, cx: &mut Context<Self>) {
+        let mut writes: Vec<BoxFuture<'static, anyhow::Result<()>>> = Vec::new();
+        for (family, subject) in std::mem::take(&mut self.held_back).into_keys() {
+            let Some(client) = self.session.read(cx).client_of(subject.shelf()) else {
+                continue;
+            };
+            let id = match subject {
+                Subject::Track(id) => id.to_string(),
+                Subject::Item(id) => id.as_str().to_owned(),
+            };
+            match family {
+                Family::SavedTracks => {
+                    writes.push(Box::pin(
+                        async move { client.set_track_saved(&id, false).await },
+                    ))
+                }
+                Family::SavedAlbums => {
+                    writes.push(Box::pin(
+                        async move { client.set_album_saved(&id, false).await },
+                    ))
+                }
+                Family::SavedArtists => writes.push(Box::pin(async move {
+                    client.set_artist_saved(&id, false).await
+                })),
+                Family::LibraryTracks | Family::LibraryAlbums | Family::Playlists => {}
+            }
+        }
+
+        // an order was counted without the rows taken out before it, so those go first
+        let epochs = self.epochs;
+        let mut playlists: HashMap<ItemId, (Vec<Vec<TrackId>>, Option<PendingOrder>)> =
+            HashMap::new();
+        for held in std::mem::take(&mut self.held_rows) {
+            if held.stage != Stage::Writing
+                && epochs[Shelf::of(&held.playlist).slot()] == held.epoch
+            {
+                let (rows, _) = playlists.entry(held.playlist).or_default();
+                rows.push(distinct(&held.rows));
+            }
+        }
+        for (id, order) in std::mem::take(&mut self.reorders) {
+            playlists.entry(id).or_default().1 = Some(order);
+        }
+        for (id, (removed, order)) in playlists {
+            let shelf = Shelf::of(&id);
+            let Some(client) = self.session.read(cx).client_of(shelf) else {
+                continue;
+            };
+            let orders = self.feature::<dyn PlaylistOrder>(shelf, cx);
+            writes.push(Box::pin(async move {
+                for rows in removed {
+                    client
+                        .remove_tracks_from_playlist(id.as_str(), &texts(&rows))
+                        .await?;
+                }
+                if let (Some(order), Some(orders)) = (order, orders) {
+                    orders
+                        .reorder_playlist(id.as_str(), &texts(&order.base), &texts(&order.wanted))
+                        .await?;
+                }
+                Ok(())
+            }));
+        }
+        if writes.is_empty() {
+            return;
+        }
+        let written = async move {
+            for result in join_all(writes).await {
+                if let Err(error) = result {
+                    log::warn!("library: cannot write a change as the app quits: {error:#}");
+                }
+            }
+        };
+        self.io.finish(written, QUIT_WAIT);
+    }
+
     /// Drops the streaming orders not written yet, as the account they were made under goes
     /// away, while local ones stay queued. The write in flight goes with the playlist task the
     /// caller dropped, so its page loads again like the pages of the dropped orders.
@@ -4840,7 +4998,10 @@ impl Library {
         }
         let Some(client) = self.session.read(cx).client_of(shelf) else {
             log::warn!("library: cannot {action} while signed out");
-            Toasts::show(Outcome::Failed, "toast-playlist-signed-out", cx);
+            match shelf.local() {
+                true => ask_for_folder(cx),
+                false => Toasts::show(Outcome::Failed, "toast-playlist-signed-out", cx),
+            }
             on_result(self, Err(()), cx);
             return false;
         };
@@ -4952,7 +5113,13 @@ impl Library {
         true
     }
 
+    /// Lists a new playlist. A shelf still loading may have read its playlists before this one was
+    /// made, so it is read once more after that.
     fn insert_playlist(&mut self, playlist: Playlist, cx: &mut Context<Self>) {
+        let shelf = Shelf::of(&playlist.id);
+        if self.held(shelf).loading() {
+            self.refresh(shelf, cx);
+        }
         let Some(playlists) = self.playlists_mut(&playlist.id) else {
             return;
         };
@@ -5150,6 +5317,18 @@ impl Library {
             },
             cx,
         );
+    }
+
+    /// Catches up with streaming playlists written without a change made through here, as an import
+    /// does. `filled` are the ones known before whose songs are others now.
+    pub(crate) fn playlists_changed(&mut self, filled: &[ItemId], cx: &mut Context<Self>) {
+        for id in filled {
+            self.contents.remove(id);
+            self.reading.remove(id);
+            self.forget_ahead(id, cx);
+            cx.emit(LibraryEvent::PlaylistChanged(id.clone()));
+        }
+        self.relist(HashMap::new(), cx);
     }
 
     /// Reads the streaming shelf's playlists and coalesces notifications that arrive during a read.

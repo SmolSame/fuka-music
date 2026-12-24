@@ -227,7 +227,6 @@ toast-sample-burst = Notifikasi nomor { $name }
 toast-scrobble-key-refused = { $name } menolak API key Anda
 toast-scrobble-key-refused-note = Sejak 1 Desember 2026, Last.fm hanya menerima akun Last.fm Pro.
 
-toast-playlist-folder-unscanned = { $name } bukan salah satu folder musik Anda
 toast-station-not-saved = Stasiun radio tidak dapat disimpan
 toast-station-not-removed = Stasiun radio tidak dapat dihapus
 toast-stations-imported = { $count ->

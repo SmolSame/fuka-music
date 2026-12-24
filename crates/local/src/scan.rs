@@ -34,8 +34,8 @@ const MOVED_CLOCK: u64 = 2_000_000_000;
 const IDLE_SWEEP: Duration = Duration::from_secs(24 * 60 * 60);
 
 const AUDIO_EXTENSIONS: &[&str] = &[
-    "mp3", "flac", "m4a", "mp4", "aac", "ogg", "oga", "opus", "wav", "aiff", "aif", "aifc", "wv",
-    "ape", "webm", "mka",
+    "mp3", "flac", "m4a", "mp4", "aac", "ogg", "oga", "opus", "wav", "aiff", "aif", "aifc", "webm",
+    "mka",
 ];
 
 #[derive(Default)]

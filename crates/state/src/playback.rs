@@ -687,7 +687,7 @@ impl DropAt {
 }
 
 /// A file handed in from the OS that could not be read as a track.
-struct Unread {
+pub(crate) struct Unread {
     name: String,
     /// What the system said when the file was looked up, or `None` when the file is there but
     /// is not audio Sonora can read.
@@ -1896,30 +1896,8 @@ impl Playback {
                     previous.await;
                 }
                 // reading the tags blocks on the disk, which a tokio worker must not
-                let read = tokio::task::spawn_blocking(move || {
-                    let mut tracks = Vec::new();
-                    let mut unread = Vec::new();
-                    for path in paths {
-                        let files = provider
-                            .files_from_playlist(&path)
-                            .or_else(|| provider.files_from_folder(&path))
-                            .unwrap_or_else(|| vec![path.clone()]);
-                        if files.is_empty() {
-                            log::warn!("local: nothing to play in {}", path.display());
-                            unread.push(Unread::of(&path));
-                        }
-                        for file in files {
-                            match provider.track_from_path(&file) {
-                                Some(track) => tracks.push(track),
-                                None => {
-                                    log::warn!("local: cannot open {}", file.display());
-                                    unread.push(Unread::of(&file));
-                                }
-                            }
-                        }
-                    }
-                    (tracks, unread)
-                });
+                let read =
+                    tokio::task::spawn_blocking(move || read_paths(provider.as_ref(), &paths));
                 anyhow::Ok(read.await?)
             },
             move |this, loaded, cx| match loaded {
@@ -5080,10 +5058,40 @@ fn song_target(track: &Track) -> Option<Target> {
         .map(|id| Target::Song(SharedString::from(id.to_string())))
 }
 
+/// Reads the tracks of files handed in from the OS, those a playlist file names and those in a
+/// folder included, beside the ones that could not be read. It blocks on the disk.
+pub(crate) fn read_paths(
+    provider: &dyn music::MusicProvider,
+    paths: &[PathBuf],
+) -> (Vec<Track>, Vec<Unread>) {
+    let mut tracks = Vec::new();
+    let mut unread = Vec::new();
+    for path in paths {
+        let files = provider
+            .files_from_playlist(path)
+            .or_else(|| provider.files_from_folder(path))
+            .unwrap_or_else(|| vec![path.clone()]);
+        if files.is_empty() {
+            log::warn!("local: nothing to play in {}", path.display());
+            unread.push(Unread::of(path));
+        }
+        for file in files {
+            match provider.track_from_path(&file) {
+                Some(track) => tracks.push(track),
+                None => {
+                    log::warn!("local: cannot open {}", file.display());
+                    unread.push(Unread::of(&file));
+                }
+            }
+        }
+    }
+    (tracks, unread)
+}
+
 /// Says which files handed in from the OS could not be opened. One file is named with its
 /// reason, several are counted with their names below, and when others did open it is a
 /// warning, since those still play.
-fn report_unread(unread: &[Unread], nothing_read: bool, cx: &mut App) {
+pub(crate) fn report_unread(unread: &[Unread], nothing_read: bool, cx: &mut App) {
     match (unread, nothing_read) {
         ([], _) => {}
         ([only], true) => match &only.error {

@@ -28,9 +28,8 @@ toast-playlist-imported = Imported { $name }
 toast-playlist-imported-partly = Imported { $name }, leaving out { $count ->
         [one] one song
        *[other] { $count } songs
-    } not in your library
-toast-playlist-import-empty = None of the songs in { $name } are in your library
-toast-playlist-folder-unscanned = { $name } is not one of your music folders
+    } that could not be read
+toast-playlist-import-empty = No songs found in { $name }
 toast-playlist-exported = Playlist exported
 toast-file-dialog-failed = Could not open the file dialog
 toast-background-image-failed = Could not show that image as the background
@@ -242,6 +241,8 @@ toast-scan-issues = { $count ->
    *[other] { $count } music files or folders could not be read
 }
 toast-folder-removed = Removed { $name }
+toast-folder-held = { $name } is already part of your music folders
+toast-local-needs-folder = Choose a music folder first
 toast-folder-missing = { $name } is no longer on disk
 toast-station-not-saved = The radio station could not be saved
 toast-station-not-removed = The radio station could not be removed

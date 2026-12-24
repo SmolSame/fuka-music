@@ -26,7 +26,6 @@ toast-playlist-imported-partly = Importováno: { $name }, bez { $count ->
        *[other] { $count } skladeb, které nejsou
     } v tvé knihovně
 toast-playlist-import-empty = Žádná skladba z { $name } není v tvé knihovně
-toast-playlist-folder-unscanned = { $name } není mezi tvými hudebními složkami
 toast-playlist-exported = Playlist exportován
 toast-file-dialog-failed = Dialog pro výběr souboru se nepodařilo otevřít
 toast-queued-track = Do fronty přidáno: { $name }

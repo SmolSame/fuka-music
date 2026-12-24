@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use gpui::prelude::*;
 use gpui::{App, ElementId, PathPromptOptions};
 use i18n::t;
-use music::Playlist;
-use state::{Outcome, Sonora, Toasts};
+use music::{ItemId, Playlist};
+use state::{Addition, Outcome, Shelf, Sonora, Toasts};
 use ui::{Button, Vacancy};
 
 use crate::chrome::Chrome;
@@ -31,48 +31,110 @@ pub(crate) fn unconfigured(id: impl Into<ElementId>, cx: &App) -> Vacancy {
 }
 
 pub(crate) fn choose_folder(cx: &mut App) {
-    prompt_folder(None, cx);
+    prompt_folders(add_folders, cx);
+}
+
+/// Creates a local playlist, asking for the first music folder before it when there is none yet.
+/// Cancelling that question makes nothing.
+pub(crate) fn create_playlist(name: String, addition: Addition, cx: &mut App) {
+    let create = |cx: &mut App| {
+        let library = Sonora::global(cx).library.clone();
+        library.update(cx, |library, cx| {
+            library.create_playlist(name, addition, Shelf::Local, cx)
+        });
+    };
+    if !Sonora::global(cx).session.read(cx).local_paths().is_empty() {
+        create(cx);
+        return;
+    }
+    Toasts::show(Outcome::Info, "toast-local-needs-folder", cx);
+    prompt_folders(
+        move |paths, cx| {
+            add_folders(paths, cx);
+            create(cx);
+        },
+        cx,
+    );
 }
 
 /// Chooses the folders for a local-only run and calls `then` once the app has switched to it.
 /// Cancelling leaves the provider selection intact.
 pub(crate) fn choose_offline_folder(then: fn(&mut App), cx: &mut App) {
-    prompt_folder(Some(then), cx);
+    prompt_folders(
+        move |paths, cx| {
+            let session = Sonora::global(cx).session.clone();
+            session.update(cx, |session, cx| session.use_local(cx));
+            then(cx);
+            add_folders(paths, cx);
+        },
+        cx,
+    );
 }
 
-/// Opens the shared folder picker. With `offline` it also switches the app to the local source
-/// and calls that function afterwards.
-fn prompt_folder(offline: Option<fn(&mut App)>, cx: &mut App) {
+fn add_folders(paths: Vec<PathBuf>, cx: &mut App) {
+    let library = Sonora::global(cx).library.clone();
+    library.update(cx, |library, cx| library.add_local_folders(paths, cx));
+}
+
+/// Opens the shared folder picker and passes what was picked to `then`.
+fn prompt_folders(then: impl FnOnce(Vec<PathBuf>, &mut App) + 'static, cx: &mut App) {
+    prompt_paths(true, "library", then, cx);
+}
+
+/// Asks for any number of files, or of folders when `folders` is set, and passes them to `then`
+/// unless none was picked. The two take separate dialogs, since Windows and the XDG portal pick
+/// only folders once folders are allowed at all.
+fn prompt_paths(
+    folders: bool,
+    subsystem: &'static str,
+    then: impl FnOnce(Vec<PathBuf>, &mut App) + 'static,
+    cx: &mut App,
+) {
     let receiver = cx.prompt_for_paths(PathPromptOptions {
-        files: false,
-        directories: true,
+        files: !folders,
+        directories: folders,
         multiple: true,
         prompt: None,
     });
-    let library = Sonora::global(cx).library.clone();
     cx.spawn(async move |cx| {
         let paths = match receiver.await {
             Ok(Ok(Some(paths))) => paths,
             Ok(Err(error)) => {
-                log::warn!("library: cannot open the folder dialog: {error:#}");
+                log::warn!("{subsystem}: cannot open the file dialog: {error:#}");
                 cx.update(|cx| Toasts::show(Outcome::Failed, "toast-file-dialog-failed", cx));
                 return;
             }
             _ => return,
         };
-        if paths.is_empty() {
-            return;
+        if !paths.is_empty() {
+            cx.update(|cx| then(paths, cx));
         }
-        if let Some(then) = offline {
-            cx.update(|cx| {
-                let session = Sonora::global(cx).session.clone();
-                session.update(cx, |session, cx| session.use_local(cx));
-                then(cx);
-            });
-        }
-        library.update(cx, |library, cx| library.add_local_folders(paths, cx));
     })
     .detach();
+}
+
+/// Asks for music files, or for folders of music when `folders` is set, and puts them into the
+/// local playlist `id`.
+pub(crate) fn pick_into(id: ItemId, folders: bool, cx: &mut App) {
+    prompt_paths(
+        folders,
+        "library",
+        move |paths, cx| add_to(&id, &paths, cx),
+        cx,
+    );
+}
+
+/// Puts music files, and the music in folders, into the local playlist `id`.
+pub(crate) fn add_to(id: &ItemId, paths: &[PathBuf], cx: &mut App) {
+    let library = Sonora::global(cx).library.clone();
+    library.update(cx, |library, cx| {
+        library.add_paths_to_playlist(id.clone(), paths.to_vec(), cx)
+    });
+}
+
+/// Whether files dropped on the playlist `id` go into it: a local one the listener may change.
+pub(crate) fn takes_files(id: &ItemId, cx: &App) -> bool {
+    Shelf::of(id).local() && Sonora::global(cx).library.read(cx).is_editable(id)
 }
 
 /// Asks for an M3U or M3U8 file and reads it into a new local playlist.

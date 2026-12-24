@@ -243,7 +243,6 @@ toast-sample-burst = 第 { $name } 條通知
 toast-scrobble-key-refused = { $name } 拒絕了你的 API 金鑰
 toast-scrobble-key-refused-note = 自 2026 年 12 月 1 日起，Last.fm 僅接受 Last.fm Pro 帳號。
 # Radio and recent features
-toast-playlist-folder-unscanned = { $name } 不在你的音樂資料夾中
 toast-plan-refused = { $name } 需要付費方案才能播放音樂
 toast-plan-upgrade = 查看方案
 toast-cover-server-saved = 已儲存封面伺服器

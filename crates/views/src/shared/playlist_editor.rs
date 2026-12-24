@@ -146,7 +146,14 @@ impl PlaylistEditor {
         editor.update(cx, |this, cx| this.show(edit, window, cx));
     }
 
-    fn show(&mut self, edit: Edit, window: &mut Window, cx: &mut Context<Self>) {
+    fn show(&mut self, mut edit: Edit, window: &mut Window, cx: &mut Context<Self>) {
+        // a guest keeps no playlists on the service, so a blank one starts out as a local one
+        if let Edit::Create { addition, shelf } = &mut edit
+            && addition.is_empty()
+            && Sonora::global(cx).session.read(cx).guest()
+        {
+            *shelf = Shelf::Local;
+        }
         let (name, hint) = edit.name();
         self.cover = CoverEdit::Keep;
         self.picking = None;
@@ -272,6 +279,10 @@ impl PlaylistEditor {
         let library = Sonora::global(cx).library.clone();
 
         match edit {
+            Edit::Create {
+                addition,
+                shelf: Shelf::Local,
+            } if !name.is_empty() => crate::shared::local::create_playlist(name, addition, cx),
             Edit::Create { addition, shelf } if !name.is_empty() => {
                 library.update(cx, |library, cx| {
                     library.create_playlist(name, addition, shelf, cx);
@@ -335,7 +346,7 @@ impl PlaylistEditor {
     }
 
     /// Where a blank new playlist goes, the streaming account or the local files. It shows only
-    /// while both are there to take one, since songs already picked decide it for themselves.
+    /// for one that is blank, since songs already picked decide it for themselves.
     fn shelves(&self, edit: &Edit, cx: &mut Context<Self>) -> Option<Div> {
         let Edit::Create { addition, shelf } = edit else {
             return None;
@@ -344,7 +355,7 @@ impl PlaylistEditor {
         let provider = session
             .provider_name()
             .filter(|_| session.authenticated())?;
-        if !addition.is_empty() || session.local_paths().is_empty() {
+        if !addition.is_empty() {
             return None;
         }
         let chosen = *shelf;
@@ -365,8 +376,8 @@ impl PlaylistEditor {
     }
 
     /// What else the dialog for a blank new playlist offers. The local shelf takes a playlist
-    /// from a playlist file or from a folder of music, once a music folder is there and, when the
-    /// dialog offers a choice of shelf, only while the local one is chosen. A streaming shelf
+    /// from a folder of music, and from a playlist file once a music folder is there. When the
+    /// dialog offers a choice of shelf, they show only while the local one is chosen. A streaming shelf
     /// whose provider files playlists into folders takes a new folder instead, and a streaming
     /// account other than Spotify takes a playlist brought over from Spotify. The dialog that
     /// brings one over offers a file instead of a link. The buttons take a row of their own that
@@ -405,7 +416,8 @@ impl PlaylistEditor {
         }
         let shelf = *shelf;
         let session = Sonora::global(cx).session.read(cx);
-        let importable = !session.local_paths().is_empty() && (!choosing || shelf.local());
+        let set_up = !session.local_paths().is_empty();
+        let importable = shelf.local() || (set_up && !choosing);
         let filing = session.features_of(shelf).has::<dyn FolderEdits>();
         let spotify = !shelf.local()
             && session.authenticated()
@@ -418,20 +430,23 @@ impl PlaylistEditor {
             }))
         };
         let mut offered = match (importable, filing) {
-            (true, _) => vec![
-                import(
-                    "import-playlist",
-                    "icons/file-music.svg",
-                    t!("menu-import-playlist"),
-                    crate::shared::local::import_playlist,
-                ),
-                import(
+            (true, _) => set_up
+                .then(|| {
+                    import(
+                        "import-playlist",
+                        "icons/file-music.svg",
+                        t!("menu-import-playlist"),
+                        crate::shared::local::import_playlist,
+                    )
+                })
+                .into_iter()
+                .chain([import(
                     "playlist-from-folder",
                     "icons/folder-open.svg",
                     t!("menu-playlist-from-folder"),
                     crate::shared::local::playlist_from_folder,
-                ),
-            ],
+                )])
+                .collect(),
             (false, true) => vec![
                 button(
                     "create-folder",

@@ -66,6 +66,8 @@ pub use sound::output::{self, Server as SoundServer, missing_bridge};
 pub use sound::spectrum::{Analyzer, Level, Listening, Spectrum, Watch};
 pub use sound::stretch::Speed;
 
+/// What a file with no artist in its tags goes under. It is nobody's name, so it cannot be blocked.
+pub const UNKNOWN_ARTIST: &str = "Unknown Artist";
 pub const LOCAL_TRACK_PREFIX: &str = "local:";
 pub const LOCAL_ALBUM_PREFIX: &str = "local-album:";
 pub const LOCAL_ARTIST_PREFIX: &str = "local-artist:";
@@ -1459,7 +1461,7 @@ pub trait MusicProvider: Send + Sync {
         None
     }
 
-    /// Music files directly inside the folder, in path order, or `None` when it's not a folder.
+    /// Music files in the folder and in the folders inside it, in path order, or `None` when it's not a folder.
     fn files_from_folder(&self, _path: &Path) -> Option<Vec<PathBuf>> {
         None
     }

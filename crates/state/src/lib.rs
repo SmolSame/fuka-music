@@ -242,6 +242,19 @@ impl Io {
         })
     }
 
+    /// Runs `work` and waits for it here, for at most `limit`. Only for the moment the app quits,
+    /// when nothing spawned would live to finish.
+    pub(crate) fn finish(&self, work: impl Future<Output = ()> + Send + 'static, limit: Duration) {
+        let (done, finished) = std::sync::mpsc::channel();
+        drop(self.spawn(async move {
+            work.await;
+            done.send(()).ok();
+        }));
+        if finished.recv_timeout(limit).is_err() {
+            log::warn!("io: some work was still running as the app quit");
+        }
+    }
+
     pub fn spawn_blocking<F, R>(&self, func: F) -> JoinHandle<R>
     where
         F: FnOnce() -> R + Send + 'static,

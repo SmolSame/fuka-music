@@ -27,9 +27,8 @@ toast-guest-refused = Đăng nhập vào tài khoản { $name } của bạn đ�
 toast-playlist-imported = Đã nhập { $name }
 toast-playlist-imported-partly = Đã nhập { $name }, bỏ qua { $count ->
        *[other] { $count } bài hát
-    } không có trong thư viện của bạn
-toast-playlist-import-empty = Không bài hát nào trong { $name } có trong thư viện của bạn
-toast-playlist-folder-unscanned = { $name } không nằm trong các thư mục nhạc của bạn
+    } không đọc được
+toast-playlist-import-empty = Không tìm thấy bài hát nào trong { $name }
 toast-playlist-exported = Đã xuất danh sách phát
 toast-file-dialog-failed = Không thể mở hộp thoại tệp
 toast-background-image-failed = Không dùng được ảnh đó làm nền
@@ -215,6 +214,8 @@ toast-scan-issues = { $count ->
    *[other] Không đọc được { $count } tệp hoặc thư mục nhạc
 }
 toast-folder-removed = Đã xóa { $name }
+toast-folder-held = { $name } đã nằm trong các thư mục nhạc của bạn
+toast-local-needs-folder = Hãy chọn một thư mục nhạc trước
 toast-folder-missing = { $name } không còn trên đĩa
 toast-station-not-saved = Không lưu được đài radio
 toast-station-not-removed = Không xóa được đài radio

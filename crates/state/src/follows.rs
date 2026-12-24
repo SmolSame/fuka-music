@@ -288,15 +288,15 @@ impl Follows {
                 }
                 if update.added > 0 {
                     log::info!("follows: added {} songs to a playlist", update.added);
-                    let id = Shelf::Streaming.id(&held.playlist).text().to_string();
+                    let playlist = Shelf::Streaming.id(&held.playlist);
+                    let id = playlist.text().to_string();
                     let toast = Toast::new(Outcome::Done, "spotify-follow-added")
                         .name(held.name.clone())
                         .count(update.added)
                         .target(Some(Target::Playlist(SharedString::from(id))));
                     Toasts::post(toast, cx);
-                    self.library.update(cx, |library, cx| {
-                        library.read_playlists(Shelf::Streaming, cx)
-                    });
+                    self.library
+                        .update(cx, |library, cx| library.playlists_changed(&[playlist], cx));
                 } else if asked && !slowed {
                     let name = held.name.clone();
                     Toasts::about(Outcome::Info, "spotify-follow-current", name, cx);
