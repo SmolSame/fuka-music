@@ -72,6 +72,7 @@ fun SettingsPage(padding: PaddingValues) {
     val actions = LocalActions.current
     val context = LocalContext.current
     val session by Fuka.session.collectAsStateWithLifecycle()
+    val alone by Fuka.alone.collectAsStateWithLifecycle()
     var settings by remember { mutableStateOf(Fuka.core.settings()) }
     fun change(to: uniffi.fuka_mobile.Settings) {
         settings = to
@@ -165,6 +166,7 @@ fun SettingsPage(padding: PaddingValues) {
                 Fuka::signOut,
             )
         }
+        if (alone) Line(stringResource(R.string.alone), stringResource(R.string.sign_in), Fuka::signOut)
 
         SectionTitle(stringResource(R.string.about))
         Text(

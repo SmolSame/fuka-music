@@ -107,7 +107,7 @@ private enum class Panel { Cover, Queue, Lyrics }
 fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
     val song = playing.now.song ?: return
     var panel by rememberSaveable { mutableStateOf(Panel.Cover) }
-    var timing by remember { mutableStateOf(false) }
+    var timing by rememberSaveable { mutableStateOf(false) }
     val close = with(LocalDensity.current) { 72.dp.toPx() }
     val glazed = LocalGlass.current != null
     val backdrop = rememberBackdrop()
@@ -155,7 +155,7 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
         Crossfade(panel, modifier, label = "panel") { shown ->
             when (shown) {
                 // the picture behind the whole player is the cover otherwise
-                Panel.Cover -> if (!glazed || wide) BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = EDGE), Alignment.Center) {
+                Panel.Cover -> if (!glazed || wide || song.cover == null) BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = EDGE), Alignment.Center) {
                     val size: Dp = minOf(maxWidth, maxHeight - 16.dp, 420.dp)
                     val shape = RoundedCornerShape(26.dp)
                     val shade = LocalAccent.current.takeUnless { LocalSkin.current.dark } ?: Color.Black
@@ -174,17 +174,22 @@ fun PlayerPage(playing: Playing, look: CoverLook?, onClose: () -> Unit) {
         Row(card, verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(song.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    song.artists,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (song.artists.isNotEmpty()) {
+                    Text(
+                        song.artists,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             SpeedButton(playing.now.speed.toInt())
-            if (glazed) Spacer(Modifier.width(8.dp))
-            LikeButton(song, playing.now.liked)
+            // a file has no heart to give on YouTube
+            if (!song.local) {
+                if (glazed) Spacer(Modifier.width(8.dp))
+                LikeButton(song, playing.now.liked)
+            }
         }
         WaveSeek(
             playing,
@@ -485,7 +490,7 @@ private fun Controls(playing: Playing) {
             Fuka.core.setShuffle(!now.shuffle)
         }
         GlassButton(R.drawable.ic_skip_back, stringResource(R.string.previous), 60.dp, Modifier.size(side), floats = true) {
-            Fuka.core.previous()
+            Fuka.previous()
         }
         val touch = remember { MutableInteractionSource() }
         val body = when (glazed) {
@@ -501,7 +506,7 @@ private fun Controls(playing: Playing) {
             }
         }
         GlassButton(R.drawable.ic_skip_forward, stringResource(R.string.next), 60.dp, Modifier.size(side), enabled = now.hasNext, floats = true) {
-            Fuka.core.next()
+            Fuka.next()
         }
         val (icon, label) = when (now.repeat) {
             Repeat.OFF -> R.drawable.ic_repeat to R.string.repeat_off
@@ -524,13 +529,10 @@ private fun Controls(playing: Playing) {
 private fun QueuePanel() {
     val rows by Fuka.queue.collectAsStateWithLifecycle()
     if (rows.isEmpty()) return Message(stringResource(R.string.queue_empty))
-    var dragged by remember { mutableIntStateOf(-1) }
-    var offset by remember { mutableFloatStateOf(0f) }
-    var height by remember { mutableIntStateOf(1) }
     val suggested = rows.indexOfFirst { it.suggested }
-    val up = stringResource(R.string.move_up)
-    val down = stringResource(R.string.move_down)
     val list = rememberLazyListState()
+    val dragging = remember(list) { Dragging(list) }
+    val move = { from: Int, to: Int -> Fuka.core.moveInQueue(from.toUInt(), to.toUInt()) }
 
     LazyColumn(Modifier.fillMaxSize(), list) {
         itemsIndexed(rows, key = { _, row -> row.uid }) { index, row ->
@@ -538,53 +540,14 @@ private fun QueuePanel() {
             SongRow(
                 row.song,
                 { Fuka.jumpTo(row.uid) },
-                Modifier
-                    .graphicsLayer { translationY = if (index == dragged) offset else 0f }
-                    .background(
-                        if (index == dragged) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-                    )
-                    .semantics {
-                        customActions = listOfNotNull(
-                            CustomAccessibilityAction(up) {
-                                Fuka.core.moveInQueue(index.toUInt(), (index - 1).toUInt())
-                                true
-                            }.takeIf { index > 0 },
-                            CustomAccessibilityAction(down) {
-                                Fuka.core.moveInQueue(index.toUInt(), (index + 1).toUInt())
-                                true
-                            }.takeIf { index < rows.lastIndex },
-                        )
-                    },
+                Modifier.movable(dragging, index, rows.lastIndex, move),
             ) {
                 GlyphButton(
                     R.drawable.ic_x,
                     stringResource(R.string.remove),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 ) { Fuka.core.removeFromQueue(row.uid) }
-                Glyph(
-                    R.drawable.ic_grip_vertical,
-                    stringResource(R.string.move),
-                    Modifier.pointerInput(row.uid, index) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = {
-                                height = list.layoutInfo.visibleItemsInfo
-                                    .firstOrNull { it.key == row.uid }?.size ?: 1
-                                offset = 0f
-                                dragged = index
-                            },
-                            onDragEnd = {
-                                val to = (index + (offset / height).roundToInt()).coerceIn(0, rows.lastIndex)
-                                if (to != index) Fuka.core.moveInQueue(index.toUInt(), to.toUInt())
-                                dragged = -1
-                            },
-                            onDragCancel = { dragged = -1 },
-                        ) { change, by ->
-                            change.consume()
-                            offset += by.y
-                        }
-                    },
-                    MaterialTheme.colorScheme.outline,
-                )
+                Grip(dragging, row.uid, index, rows.lastIndex, move)
             }
         }
     }

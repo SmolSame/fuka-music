@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -30,9 +32,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -41,14 +45,21 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import io.github.smolsame.fuka.Fuka
 import io.github.smolsame.fuka.Picture
@@ -59,6 +70,7 @@ import uniffi.fuka_mobile.Core
 import uniffi.fuka_mobile.DownloadState
 import uniffi.fuka_mobile.Failure
 import uniffi.fuka_mobile.Song
+import kotlin.math.roundToInt
 
 /** Where each downloaded song stands, by its id. */
 val LocalDownloads = staticCompositionLocalOf { emptyMap<String, DownloadState>() }
@@ -150,13 +162,15 @@ fun SongRow(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 LocalDownloads.current[song.id]?.let { DownloadMark(it) }
-                Text(
-                    song.artists,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (song.artists.isNotEmpty()) {
+                    Text(
+                        song.artists,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         trailing()
@@ -242,6 +256,65 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** A list whose rows can be dragged to another place. The others move once the row is let go. */
+class Dragging(val list: LazyListState) {
+    var row by mutableIntStateOf(-1)
+    var offset by mutableFloatStateOf(0f)
+    var height = 1
+}
+
+/** A row that [Grip] drags and TalkBack moves. `onMove` gets where it was and where it goes. */
+@Composable
+fun Modifier.movable(dragging: Dragging, index: Int, last: Int, onMove: (Int, Int) -> Unit): Modifier {
+    val up = stringResource(R.string.move_up)
+    val down = stringResource(R.string.move_down)
+    val held = index == dragging.row
+    return zIndex(if (held) 1f else 0f)
+        .graphicsLayer { translationY = if (index == dragging.row) dragging.offset else 0f }
+        .background(if (held) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+        .semantics {
+            customActions = listOfNotNull(
+                CustomAccessibilityAction(up) {
+                    onMove(index, index - 1)
+                    true
+                }.takeIf { index > 0 },
+                CustomAccessibilityAction(down) {
+                    onMove(index, index + 1)
+                    true
+                }.takeIf { index < last },
+            )
+        }
+}
+
+/** What a [movable] row is held by. `key` is the row's in the list. */
+@Composable
+fun Grip(dragging: Dragging, key: Any, index: Int, last: Int, onMove: (Int, Int) -> Unit) {
+    val move by rememberUpdatedState(onMove)
+    Glyph(
+        R.drawable.ic_grip_vertical,
+        stringResource(R.string.move),
+        Modifier.pointerInput(key, index, last) {
+            detectDragGesturesAfterLongPress(
+                onDragStart = {
+                    dragging.height = dragging.list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.size ?: 1
+                    dragging.offset = 0f
+                    dragging.row = index
+                },
+                onDragEnd = {
+                    val to = (index + (dragging.offset / dragging.height).roundToInt()).coerceIn(0, last)
+                    dragging.row = -1
+                    if (to != index) move(index, to)
+                },
+                onDragCancel = { dragging.row = -1 },
+            ) { change, by ->
+                change.consume()
+                dragging.offset += by.y
+            }
+        },
+        MaterialTheme.colorScheme.outline,
+    )
+}
+
 /** What fills a page that has nothing to list, with a way on when there is one. */
 @Composable
 fun Message(
@@ -283,7 +356,13 @@ fun Waiting(modifier: Modifier = Modifier) {
 
 @Composable
 fun reason(failure: Failure): String =
-    stringResource(if (failure is Failure.Offline) R.string.failed_offline else R.string.failed)
+    stringResource(
+        when (failure) {
+            is Failure.Offline -> R.string.failed_offline
+            is Failure.SignedOut -> R.string.failed_alone
+            is Failure.Other -> R.string.failed
+        },
+    )
 
 /** What a page asks the core for, and how that stands. */
 sealed interface Answer<out T> {
@@ -308,18 +387,35 @@ fun <T> ask(vararg key: Any?, work: suspend Core.() -> T): Asked<T> {
     return Asked(answer) { round++ }
 }
 
+/** Asks again whenever a playlist was edited, with the last answer on screen meanwhile. */
+@Composable
+fun <T> Asked<T>.afterEdits(): Asked<T> {
+    val edits by Fuka.edits.collectAsStateWithLifecycle()
+    var seen by remember { mutableIntStateOf(edits) }
+    LaunchedEffect(edits) {
+        if (edits != seen) {
+            seen = edits
+            again()
+        }
+    }
+    return this
+}
+
 /** Shows what [asked] got, or why there is nothing yet. */
 @Composable
 fun <T> Page(asked: Asked<T>, padding: PaddingValues = PaddingValues(), content: @Composable (T) -> Unit) {
     when (val answer = asked.answer) {
         Answer.Waiting -> Waiting(Modifier.padding(padding))
-        is Answer.Failed -> Message(
-            reason(answer.failure),
-            Modifier.padding(padding),
-            if (answer.failure is Failure.Offline) R.drawable.ic_wifi_off else null,
-            stringResource(R.string.retry),
-            asked.again,
-        )
+        is Answer.Failed -> {
+            val out = answer.failure is Failure.SignedOut
+            Message(
+                reason(answer.failure),
+                Modifier.padding(padding),
+                if (answer.failure is Failure.Offline) R.drawable.ic_wifi_off else null,
+                stringResource(if (out) R.string.sign_in else R.string.retry),
+                if (out) Fuka::signOut else asked.again,
+            )
+        }
         is Answer.Got -> content(answer.value)
     }
 }

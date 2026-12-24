@@ -117,7 +117,7 @@
     <string name="download_all">Download all</string>
     <string name="download_update">Download what is new</string>
     <string name="downloads_empty">Songs you download play here with no network.</string>
-    <string name="downloads_offline">No connection. Your downloads still play.</string>
+    <string name="downloads_offline">No connection. Music on this phone still plays.</string>
     <string name="downloading">Downloading songs</string>
     <string name="download_started">Downloading</string>
     <string name="downloaded_mark">Downloaded</string>
@@ -196,9 +196,6 @@
     <string name="news_detail">What this version brought</string>
     <string name="news_title">What\'s new in Fuka %s</string>
     <string name="news_done">Got it</string>
-    <string name="news_speed">0.5× to 2×, and voices keep their pitch. The button is beside the heart in the player.</string>
-    <string name="news_block">Block a song or an artist</string>
-    <string name="news_block_detail">Open the menu of a song. Radio, shuffle and playlists skip it from then on. Settings lists what is blocked.</string>
     <string name="glass">Liquid glass</string>
     <string name="glass_is_on">On</string>
     <string name="glass_is_off">Off. Clear glass over the colours of the cover</string>
@@ -227,5 +224,46 @@
     <string name="glass_tint_orange">Orange</string>
     <string name="glass_tint_violet">Violet</string>
     <string name="cover">Cover</string>
-    <string name="news_glass">The whole app as clear glass: the player, the tabs and the buttons, with the cover behind them. Turn it on in Settings, under Appearance.</string>
+
+    <string name="sign_in_alone">Only play music on this phone</string>
+    <string name="failed_alone">Sign in, or go on without an account, to listen to YouTube Music.</string>
+    <string name="failed_here">That did not work. Try again.</string>
+    <string name="alone">Only music on this phone</string>
+    <string name="on_phone">On this phone</string>
+    <string name="keep_youtube" translatable="false">YouTube Music</string>
+    <string name="keep_phone_detail">For music files on this phone. It needs no account and no network, and stays on this phone.</string>
+    <string name="phone_empty">Make playlists from the music files on this phone. They need no account and play with no network.</string>
+    <string name="phone_playlist_empty">Pick songs one by one, or a whole folder.</string>
+    <string name="add_music">Add music</string>
+    <string name="music_access">Fuka needs your permission to list the music files on this phone.</string>
+    <string name="allow">Allow</string>
+    <string name="music_none">There are no music files on this phone.</string>
+    <string name="music_search">Find a song or a folder</string>
+    <string name="folders">Folders</string>
+    <string name="add_none">Pick some songs</string>
+    <string name="adding">Adding…</string>
+    <string name="rename">Rename</string>
+    <string name="delete">Delete</string>
+    <string name="delete_playlist">Delete playlist</string>
+    <string name="delete_playlist_detail">%1$s will be gone. The music files stay on the phone.</string>
+    <string name="arrange">Arrange or remove songs</string>
+    <string name="done">Done</string>
+    <string name="news_local">Playlists from your own files</string>
+    <string name="news_local_detail">In the library, press + and pick “On this phone”. Add songs or a whole folder. No account and no network needed.</string>
+    <plurals name="songs_in">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <plurals name="add_songs">
+        <item quantity="one">Add %d song</item>
+        <item quantity="other">Add %d songs</item>
+    </plurals>
+    <plurals name="added_songs">
+        <item quantity="one">Added %d song.</item>
+        <item quantity="other">Added %d songs.</item>
+    </plurals>
+    <plurals name="skipped_songs">
+        <item quantity="one">%d file cannot be played.</item>
+        <item quantity="other">%d files cannot be played.</item>
+    </plurals>
 </resources>

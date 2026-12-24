@@ -113,7 +113,7 @@
     <string name="download_all">Tải tất cả</string>
     <string name="download_update">Tải bài mới thêm</string>
     <string name="downloads_empty">Bài bạn tải về sẽ ở đây và phát được khi không có mạng.</string>
-    <string name="downloads_offline">Không có kết nối. Bài đã tải vẫn phát được.</string>
+    <string name="downloads_offline">Không có kết nối. Nhạc trong máy vẫn phát được.</string>
     <string name="downloading">Đang tải nhạc</string>
     <string name="download_started">Đang tải về</string>
     <string name="downloaded_mark">Đã tải</string>
@@ -191,9 +191,6 @@
     <string name="news_detail">Những thứ mới trong bản này</string>
     <string name="news_title">Có gì mới trong Fuka %s</string>
     <string name="news_done">Đã hiểu</string>
-    <string name="news_speed">Từ 0,5× đến 2×, giọng hát vẫn giữ cao độ. Nút nằm cạnh trái tim trong trình phát.</string>
-    <string name="news_block">Chặn bài hát hoặc nghệ sĩ</string>
-    <string name="news_block_detail">Mở menu của bài hát để chặn. Radio, phát ngẫu nhiên và playlist sẽ tự bỏ qua. Muốn bỏ chặn thì vào Cài đặt.</string>
     <string name="glass">Liquid glass</string>
     <string name="glass_is_on">Đang bật</string>
     <string name="glass_is_off">Đang tắt. Kính trong nằm trên màu ảnh bìa</string>
@@ -222,5 +219,41 @@
     <string name="glass_tint_orange">Cam</string>
     <string name="glass_tint_violet">Tím</string>
     <string name="cover">Ảnh bìa</string>
-    <string name="news_glass">Cả app thành kính trong: trình phát, thanh tab, các nút, có ảnh bìa phía sau. Bật ở Cài đặt, mục Hiển thị.</string>
+
+    <string name="sign_in_alone">Chỉ nghe nhạc trong máy</string>
+    <string name="failed_alone">Đăng nhập, hoặc dùng không cần tài khoản, để nghe YouTube Music.</string>
+    <string name="failed_here">Không làm được. Hãy thử lại.</string>
+    <string name="alone">Chỉ nghe nhạc trong máy</string>
+    <string name="on_phone">Trong máy</string>
+    <string name="keep_phone_detail">Dành cho file nhạc có sẵn trong máy. Không cần tài khoản, không cần mạng, và chỉ nằm trên máy này.</string>
+    <string name="phone_empty">Tạo playlist từ file nhạc có sẵn trong máy. Không cần tài khoản, không có mạng vẫn nghe được.</string>
+    <string name="phone_playlist_empty">Chọn từng bài, hoặc cả một thư mục.</string>
+    <string name="add_music">Thêm nhạc</string>
+    <string name="music_access">Fuka cần quyền xem file nhạc trong máy để liệt kê cho bạn chọn.</string>
+    <string name="allow">Cho phép</string>
+    <string name="music_none">Máy này chưa có file nhạc nào.</string>
+    <string name="music_search">Tìm bài hát hoặc thư mục</string>
+    <string name="folders">Thư mục</string>
+    <string name="add_none">Chọn vài bài đi</string>
+    <string name="adding">Đang thêm…</string>
+    <string name="rename">Đổi tên</string>
+    <string name="delete">Xóa</string>
+    <string name="delete_playlist">Xóa playlist</string>
+    <string name="delete_playlist_detail">%1$s sẽ mất. File nhạc vẫn còn trong máy.</string>
+    <string name="arrange">Sắp xếp hoặc bỏ bớt bài</string>
+    <string name="done">Xong</string>
+    <string name="news_local">Playlist từ nhạc trong máy</string>
+    <string name="news_local_detail">Vào Thư viện, bấm dấu + rồi chọn “Trong máy”. Thêm từng bài hoặc cả thư mục. Không cần tài khoản hay mạng.</string>
+    <plurals name="songs_in">
+        <item quantity="other">%d bài</item>
+    </plurals>
+    <plurals name="add_songs">
+        <item quantity="other">Thêm %d bài</item>
+    </plurals>
+    <plurals name="added_songs">
+        <item quantity="other">Đã thêm %d bài.</item>
+    </plurals>
+    <plurals name="skipped_songs">
+        <item quantity="other">%d file không phát được.</item>
+    </plurals>
 </resources>

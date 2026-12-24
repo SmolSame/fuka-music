@@ -71,9 +71,10 @@ private val Type = Typography().run {
         headlineMedium = headlineMedium.tight(),
         headlineSmall = headlineSmall.tight(),
         titleLarge = titleLarge.copy(fontSize = 20.sp).tight(),
-        titleMedium = titleMedium.copy(letterSpacing = 0.em),
-        bodyLarge = bodyLarge.copy(letterSpacing = 0.em),
-        bodyMedium = bodyMedium.copy(letterSpacing = 0.em),
+        titleMedium = titleMedium.copy(letterSpacing = 0.sp),
+        bodyLarge = bodyLarge.copy(letterSpacing = 0.sp),
+        // the theme's own is in sp, and text that moves between the two units crashes
+        bodyMedium = bodyMedium.copy(letterSpacing = 0.sp),
     )
 }
 

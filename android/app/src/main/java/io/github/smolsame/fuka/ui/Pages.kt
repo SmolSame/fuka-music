@@ -1,8 +1,10 @@
 package io.github.smolsame.fuka.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +30,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -40,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,7 +66,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -90,6 +95,7 @@ import uniffi.fuka_mobile.CollectionPage
 import uniffi.fuka_mobile.DownloadProgress
 import uniffi.fuka_mobile.DownloadState
 import uniffi.fuka_mobile.ImportProgress
+import uniffi.fuka_mobile.LocalPlaylist
 import uniffi.fuka_mobile.Shelf
 import uniffi.fuka_mobile.ShelfKind
 import uniffi.fuka_mobile.Song
@@ -166,11 +172,12 @@ fun HomePage(padding: PaddingValues) {
             item {
                 val downloads by Fuka.downloads.collectAsStateWithLifecycle()
                 val cut = (asked.answer as? Answer.Failed)?.failure is uniffi.fuka_mobile.Failure.Offline
-                if (cut && downloads.songs.isNotEmpty()) {
+                val files = (ask { localPlaylists() }.answer as? Answer.Got)?.value.orEmpty()
+                if (cut && (downloads.songs.isNotEmpty() || files.isNotEmpty())) {
                     Message(
                         stringResource(R.string.downloads_offline),
                         icon = R.drawable.ic_wifi_off,
-                        action = stringResource(R.string.downloads),
+                        action = stringResource(R.string.library),
                         onAction = { actions.go(Place.Library) },
                     )
                 } else {
@@ -218,6 +225,46 @@ private fun LazyListScope.shelf(shelf: Shelf, playing: String?, actions: Actions
 }
 
 @Composable
+fun SearchField(
+    text: String,
+    onText: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+    focus: FocusRequester = remember { FocusRequester() },
+    onSearch: () -> Unit = {},
+) {
+    val keyboard = LocalFocusManager.current
+    TextField(
+        text,
+        onText,
+        modifier.fillMaxWidth().focusRequester(focus),
+        placeholder = { Text(hint) },
+        leadingIcon = { Glyph(R.drawable.ic_search, null) },
+        trailingIcon = {
+            if (text.isNotEmpty()) {
+                GlyphButton(R.drawable.ic_x, stringResource(R.string.clear)) {
+                    onText("")
+                    focus.requestFocus()
+                }
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions {
+            onSearch()
+            keyboard.clearFocus()
+        },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        colors = TextFieldDefaults.colors(
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    )
+}
+
+@Composable
 fun SearchPage(padding: PaddingValues) {
     val actions = LocalActions.current
     var typed by rememberSaveable { mutableStateOf("") }
@@ -234,38 +281,13 @@ fun SearchPage(padding: PaddingValues) {
     LaunchedEffect(Unit) { if (typed.isEmpty()) focus.requestFocus() }
 
     Column(Modifier.fillMaxSize()) {
-        TextField(
+        SearchField(
             typed,
             { typed = it },
-            Modifier
-                .statusBarsPadding()
-                .fillMaxWidth()
-                .padding(horizontal = EDGE, vertical = 12.dp)
-                .focusRequester(focus),
-            placeholder = { Text(stringResource(R.string.search_hint)) },
-            leadingIcon = { Glyph(R.drawable.ic_search, null) },
-            trailingIcon = {
-                if (typed.isNotEmpty()) {
-                    GlyphButton(R.drawable.ic_x, stringResource(R.string.clear)) {
-                        typed = ""
-                        focus.requestFocus()
-                    }
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions {
-                query = typed.trim()
-                keyboard.clearFocus()
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ),
-        )
+            stringResource(R.string.search_hint),
+            Modifier.statusBarsPadding().padding(horizontal = EDGE, vertical = 12.dp),
+            focus,
+        ) { query = typed.trim() }
         val rest = PaddingValues(bottom = padding.calculateBottomPadding())
         if (query.isEmpty()) return@Column Message(stringResource(R.string.search_empty))
         val playing = playingId()
@@ -346,10 +368,15 @@ fun UpdateCard() {
 
 private enum class Shelving(val label: Int) {
     Playlists(R.string.playlists),
+    Phone(R.string.on_phone),
     Liked(R.string.liked),
     Albums(R.string.albums),
     Artists(R.string.artists),
     Downloads(R.string.downloads),
+    ;
+
+    /** Whether it lists what is on the phone, which needs no account. */
+    val here get() = this == Phone || this == Downloads
 }
 
 @Composable
@@ -358,52 +385,48 @@ fun LibraryPage(padding: PaddingValues) {
     val guest = guest()
     val actions = LocalActions.current
     var picked by rememberSaveable { mutableStateOf(Shelving.Playlists) }
-    // without an account there is nothing to list but what is on the phone
-    val tab = if (guest) Shelving.Downloads else picked
-    var creating by remember { mutableStateOf(false) }
-    var importing by remember { mutableStateOf(false) }
-    var made by remember { mutableIntStateOf(0) }
+    val tabs = Shelving.entries.filter { it.here || !guest }
+    val tab = picked.takeIf(tabs::contains) ?: tabs.first()
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var importing by rememberSaveable { mutableStateOf(false) }
     val playing = playingId()
     val liked = stringResource(R.string.liked)
     val imported by Fuka.imported.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
         PageTitle(stringResource(R.string.library)) {
-            if (!guest) {
-                GlyphButton(R.drawable.ic_plus, stringResource(R.string.new_playlist)) { creating = true }
-            }
+            GlyphButton(R.drawable.ic_plus, stringResource(R.string.new_playlist)) { creating = true }
         }
-        if (!guest) {
-            LazyRow(
-                Modifier.padding(vertical = 8.dp),
-                contentPadding = PaddingValues(horizontal = EDGE),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(Shelving.entries) { entry ->
-                    FilterChip(entry == tab, { picked = entry }, { Text(stringResource(entry.label)) }, shape = CircleShape)
-                }
+        LazyRow(
+            Modifier.padding(vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = EDGE),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(tabs) { entry ->
+                FilterChip(entry == tab, { picked = entry }, { Text(stringResource(entry.label)) }, shape = CircleShape)
             }
         }
         ImportCard()
         val rest = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)
         when (tab) {
             Shelving.Downloads -> DownloadsList(rest, playing, session)
+            Shelving.Phone -> PhonePlaylists(rest, session) { creating = true }
             Shelving.Liked -> Page(ask { likedSongs() }) { songs ->
                 if (songs.isEmpty()) return@Page Message(stringResource(R.string.library_empty))
-                val page = CollectionPage(LIKED, liked, "", songs.first().cover, songs, false)
+                val page = CollectionPage(LIKED, liked, "", songs.first().cover, songs, editable = false, local = false)
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = rest) {
                     item { PlayRow(songs, liked) { DownloadSetButton(page, CardKind.PLAYLIST) } }
                     songs(songs, playing, liked) { actions.menu(it, null) }
                 }
             }
             else -> Page(
-                ask(tab, made, imported) {
+                ask(tab, imported) {
                     when (tab) {
                         Shelving.Albums -> savedAlbums()
                         Shelving.Artists -> savedArtists()
                         else -> playlists()
                     }
-                },
+                }.afterEdits(),
             ) { cards ->
                 if (cards.isEmpty()) return@Page Message(stringResource(R.string.library_empty))
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = rest) {
@@ -416,13 +439,19 @@ fun LibraryPage(padding: PaddingValues) {
     if (creating) {
         NewPlaylist(
             { creating = false },
+            when {
+                guest -> listOf(Keeping.Phone)
+                tab == Shelving.Phone -> listOf(Keeping.Phone, Keeping.YouTube)
+                else -> listOf(Keeping.YouTube, Keeping.Phone)
+            },
             onSpotify = {
                 creating = false
                 importing = true
             },
-        ) {
-            picked = Shelving.Playlists
-            made++
+        ) { made ->
+            picked = if (made.keeping == Keeping.Phone) Shelving.Phone else Shelving.Playlists
+            // an empty one opens on the way to fill it
+            if (made.keeping == Keeping.Phone) actions.go(Place.Playlist(made.id))
         }
     }
 }
@@ -521,16 +550,51 @@ private fun DownloadsList(rest: PaddingValues, playing: String?, session: Sessio
                 )
             }
         }
-        if (session !is Session.In) return@LazyColumn
-        if (session.profile.guest) {
-            item {
-                Message(
-                    stringResource(R.string.library_guest),
-                    icon = R.drawable.ic_library_big,
-                    action = stringResource(R.string.sign_in),
-                    onAction = Fuka::signOut,
-                )
+        signInNote(session)
+    }
+}
+
+/** Tells a guest what an account would add. */
+private fun LazyListScope.signInNote(session: Session) {
+    if ((session as? Session.In)?.profile?.guest != true) return
+    item {
+        Message(
+            stringResource(R.string.library_guest),
+            icon = R.drawable.ic_library_big,
+            action = stringResource(R.string.sign_in),
+            onAction = Fuka::signOut,
+        )
+    }
+}
+
+/** The playlist as the row of a list. */
+fun LocalPlaylist.card(resources: Resources): Card {
+    val count = resources.getQuantityString(R.plurals.songs_in, songs.toInt(), songs.toInt())
+    return Card(CardKind.PLAYLIST, id, name, count, cover, null)
+}
+
+/** The playlists of files on the phone. */
+@Composable
+private fun PhonePlaylists(rest: PaddingValues, session: Session, onNew: () -> Unit) {
+    val actions = LocalActions.current
+    val resources = LocalResources.current
+    Page(ask { localPlaylists() }.afterEdits()) { playlists ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = rest) {
+            if (playlists.isEmpty()) {
+                item {
+                    Message(
+                        stringResource(R.string.phone_empty),
+                        icon = R.drawable.ic_file_music,
+                        action = stringResource(R.string.new_playlist),
+                        onAction = onNew,
+                    )
+                }
             }
+            items(playlists) { playlist ->
+                val card = playlist.card(resources)
+                CardRow(card, { actions.open(card) })
+            }
+            signInNote(session)
         }
     }
 }
@@ -584,12 +648,22 @@ private fun DownloadSetButton(page: CollectionPage, kind: CardKind) {
     }
 }
 
-/** Asks for a name and makes a playlist of it. `onMade` gets its id. */
+/** Where a playlist is kept: in the account, or on the phone for the files there. */
+enum class Keeping(val label: Int, val icon: Int) {
+    YouTube(R.string.keep_youtube, R.drawable.ic_library_big),
+    Phone(R.string.on_phone, R.drawable.ic_smartphone),
+}
+
+/** A playlist that was just made. */
+class NewList(val id: String, val name: String, val keeping: Keeping)
+
+/** Asks for a name and makes a playlist of it, kept in one of `places`, the first by default. */
 @Composable
-fun NewPlaylist(onClose: () -> Unit, onSpotify: (() -> Unit)? = null, onMade: (String) -> Unit) {
+fun NewPlaylist(onClose: () -> Unit, places: List<Keeping>, onSpotify: (() -> Unit)? = null, onMade: (NewList) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
+    var keeping by rememberSaveable { mutableStateOf(places.first()) }
     val actions = LocalActions.current
-    val failed = stringResource(R.string.failed)
+    val failed = stringResource(if (keeping == Keeping.Phone) R.string.failed_here else R.string.failed)
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.new_playlist)) },
@@ -602,7 +676,27 @@ fun NewPlaylist(onClose: () -> Unit, onSpotify: (() -> Unit)? = null, onMade: (S
                     label = { Text(stringResource(R.string.playlist_name)) },
                     singleLine = true,
                 )
-                if (onSpotify != null) {
+                if (places.size > 1) {
+                    FlowRow(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+                        places.sorted().forEach { place ->
+                            FilterChip(
+                                place == keeping,
+                                { keeping = place },
+                                { Text(stringResource(place.label), maxLines = 1) },
+                                leadingIcon = { Icon(painterResource(place.icon), null, Modifier.size(18.dp)) },
+                                shape = CircleShape,
+                            )
+                        }
+                    }
+                }
+                if (keeping == Keeping.Phone) {
+                    Text(
+                        stringResource(R.string.keep_phone_detail),
+                        Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                if (onSpotify != null && keeping == Keeping.YouTube) {
                     TextButton(onSpotify, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.import_spotify)) }
                 }
             }
@@ -611,8 +705,17 @@ fun NewPlaylist(onClose: () -> Unit, onSpotify: (() -> Unit)? = null, onMade: (S
             TextButton(
                 {
                     onClose()
+                    val given = name.trim()
+                    val where = keeping
                     Fuka.scope.launch {
-                        Fuka.asking({ actions.say(failed) }) { createPlaylist(name.trim()) }?.let(onMade)
+                        val id = Fuka.asking({ actions.say(failed) }) {
+                            when (where) {
+                                Keeping.Phone -> createLocalPlaylist(given, emptyList()).id
+                                Keeping.YouTube -> createPlaylist(given)
+                            }
+                        } ?: return@launch
+                        Fuka.edited()
+                        onMade(NewList(id, given, where))
                     }
                 },
                 enabled = name.isNotBlank(),
@@ -687,6 +790,7 @@ private fun PlayRow(songs: List<Song>, from: String, trailing: @Composable () ->
         Button(
             { Fuka.open(songs, false, from) },
             Modifier.weight(1f).height(48.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp),
         ) {
             Glyph(R.drawable.ic_play_filled, null)
             Spacer(Modifier.width(10.dp))
@@ -694,7 +798,9 @@ private fun PlayRow(songs: List<Song>, from: String, trailing: @Composable () ->
         }
         FilledTonalButton(
             { Fuka.open(songs, true, from) },
-            Modifier.weight(1f).height(48.dp),
+            // the longer label gets the wider button
+            Modifier.weight(1.5f).height(48.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp),
         ) {
             Glyph(R.drawable.ic_shuffle, null)
             Spacer(Modifier.width(10.dp))
@@ -723,7 +829,14 @@ private fun BackBar(bare: Boolean = false) {
 fun CollectionPage(id: String, playlist: Boolean, padding: PaddingValues) {
     val actions = LocalActions.current
     val playing = playingId()
-    val asked = ask(id, playlist) { if (playlist) playlist(id) else album(id) }
+    val asked = ask(id, playlist) { if (playlist) playlist(id) else album(id) }.afterEdits()
+    val kept = (asked.answer as? Answer.Got)?.value?.takeIf { it.local }
+    var managing by rememberSaveable { mutableStateOf(false) }
+    var arranging by rememberSaveable { mutableStateOf(false) }
+    if (kept != null && arranging) return ArrangePage(kept, padding) { arranging = false }
+    if (kept != null && managing) {
+        PlaylistMenu(kept, { managing = false }) { arranging = true }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
         item { PageTop((asked.answer as? Answer.Got)?.value?.cover, padding) }
         when (val answer = asked.answer) {
@@ -741,7 +854,7 @@ fun CollectionPage(id: String, playlist: Boolean, padding: PaddingValues) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                page.subtitle,
+                                if (page.local) pluralStringResource(R.plurals.songs_in, page.songs.size, page.songs.size) else page.subtitle,
                                 Modifier.padding(top = 6.dp),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -749,14 +862,29 @@ fun CollectionPage(id: String, playlist: Boolean, padding: PaddingValues) {
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        if (page.local) GlyphButton(R.drawable.ic_ellipsis, stringResource(R.string.more)) { managing = true }
                     }
                 }
-                if (page.songs.isEmpty()) {
+                if (page.songs.isEmpty() && page.local) {
+                    item {
+                        Message(
+                            stringResource(R.string.phone_playlist_empty),
+                            icon = R.drawable.ic_file_music,
+                            action = stringResource(R.string.add_music),
+                            onAction = { actions.go(Place.AddMusic(id)) },
+                        )
+                    }
+                } else if (page.songs.isEmpty()) {
                     item { Message(stringResource(R.string.library_empty)) }
                 } else {
                     item {
                         PlayRow(page.songs, page.title) {
-                            DownloadSetButton(page, if (playlist) CardKind.PLAYLIST else CardKind.ALBUM)
+                            when {
+                                page.local -> FilledTonalIconButton({ actions.go(Place.AddMusic(id)) }, Modifier.size(48.dp)) {
+                                    Glyph(R.drawable.ic_plus, stringResource(R.string.add_music))
+                                }
+                                else -> DownloadSetButton(page, if (playlist) CardKind.PLAYLIST else CardKind.ALBUM)
+                            }
                         }
                     }
                     songs(page.songs, playing, page.title) { actions.menu(it, id.takeIf { page.editable }) }

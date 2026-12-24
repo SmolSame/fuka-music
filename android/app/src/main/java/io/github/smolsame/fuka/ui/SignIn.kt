@@ -97,12 +97,15 @@ fun SignIn(session: Session) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.weight(1.4f))
-        Box(Modifier.fillMaxWidth().height(176.dp), Alignment.BottomCenter) {
+        Box(Modifier.fillMaxWidth().height(236.dp), Alignment.BottomCenter) {
             when (session) {
                 Session.Starting -> CircularProgressIndicator(Modifier.align(Alignment.Center), strokeWidth = 3.dp)
                 Session.Unreachable -> Choices(stringResource(R.string.failed_offline)) {
                     Button(Fuka::restore, Modifier.fillMaxWidth().height(52.dp)) {
                         Text(stringResource(R.string.retry))
+                    }
+                    TextButton(Fuka::openPhone, Modifier.fillMaxWidth().height(52.dp)) {
+                        Text(stringResource(R.string.sign_in_alone))
                     }
                 }
                 else -> Choices(
@@ -113,6 +116,9 @@ fun SignIn(session: Session) {
                     }
                     TextButton({ Fuka.signIn(null) }, Modifier.fillMaxWidth().height(52.dp)) {
                         Text(stringResource(R.string.sign_in_guest))
+                    }
+                    TextButton(Fuka::stayAlone, Modifier.fillMaxWidth().height(52.dp)) {
+                        Text(stringResource(R.string.sign_in_alone))
                     }
                 }
             }

@@ -38,8 +38,8 @@ class PlayerWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             TOGGLE -> press(context) { Fuka.toggle() }
-            NEXT -> press(context) { Fuka.core.next() }
-            PREVIOUS -> press(context) { Fuka.core.previous() }
+            NEXT -> press(context) { Fuka.next() }
+            PREVIOUS -> press(context) { Fuka.previous() }
             else -> super.onReceive(context, intent)
         }
     }

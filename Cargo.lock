@@ -4761,6 +4761,7 @@ dependencies = [
  "anyhow",
  "fastrand",
  "jni",
+ "local",
  "log",
  "logic",
  "lyric-sources",

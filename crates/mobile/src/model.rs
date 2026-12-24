@@ -6,7 +6,7 @@ use logic::blocklist::Blocklist;
 use logic::queue::QueueKind;
 use music::{
     Album, ArtistRef, GenreItem, GenreSection, ItemId, Lyrics, Playlist, SavedArtist, Track,
-    TrackId,
+    TrackId, UNKNOWN_ARTIST,
 };
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +26,9 @@ pub struct Song {
     /// Each artist by itself, for what goes by one name rather than the line of all of them.
     #[serde(default)]
     pub credits: Vec<String>,
+    /// Whether it is a file on the phone, which has no page on YouTube and nothing to download.
+    #[serde(default)]
+    pub local: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
@@ -34,6 +37,35 @@ pub enum CardKind {
     Album,
     Artist,
     Playlist,
+}
+
+/// A playlist of music files, which is kept on the phone alone.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct LocalPlaylist {
+    pub id: String,
+    pub name: String,
+    pub cover: Option<String>,
+    pub songs: u32,
+}
+
+impl From<&Playlist> for LocalPlaylist {
+    fn from(playlist: &Playlist) -> Self {
+        Self {
+            id: playlist.id.text().to_string(),
+            name: playlist.name.clone(),
+            cover: playlist.cover.clone(),
+            songs: playlist.track_count,
+        }
+    }
+}
+
+/// What adding files to a local playlist came to. `id` is the playlist's.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct Added {
+    pub id: String,
+    pub added: u32,
+    /// How many of the files are gone or are no music the app plays.
+    pub skipped: u32,
 }
 
 /// One card of a shelf or a library list. `song` is set on a song's card alone.
@@ -80,6 +112,8 @@ pub struct CollectionPage {
     pub cover: Option<String>,
     pub songs: Vec<Song>,
     pub editable: bool,
+    /// Whether it is a playlist of files on the phone.
+    pub local: bool,
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -355,17 +389,22 @@ pub struct LyricsPage {
 
 impl From<&Track> for Song {
     fn from(track: &Track) -> Self {
+        // a file's artist and album have no page to open
+        let page = |id: &ItemId| (!id.is_local()).then(|| id.text().to_string());
         Self {
             id: track.id.as_ref().map(ToString::to_string),
             title: track.name.clone(),
-            artists: track.artists.to_string(),
+            artists: match track.artists.as_ref() {
+                UNKNOWN_ARTIST => String::new(),
+                artists => artists.to_owned(),
+            },
             artist_id: track
                 .artist_refs
                 .iter()
                 .find_map(|artist| artist.id.as_ref())
-                .map(|id| id.text().to_string()),
+                .and_then(page),
             album: track.album.to_string(),
-            album_id: track.album_id.as_ref().map(|id| id.text().to_string()),
+            album_id: track.album_id.as_ref().and_then(page),
             cover: track.cover.as_deref().map(str::to_owned),
             duration_ms: track.duration.as_millis() as u64,
             playable: track.playable && track.id.is_some(),
@@ -374,7 +413,9 @@ impl From<&Track> for Song {
                 .artist_refs
                 .iter()
                 .map(|artist| artist.name.clone())
+                .filter(|name| name != UNKNOWN_ARTIST)
                 .collect(),
+            local: track.id.as_ref().is_some_and(|id| id.local().is_some()),
         }
     }
 }

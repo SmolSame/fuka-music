@@ -20,7 +20,7 @@ ICONS = [
     "mic-vocal", "settings", "chevron-down", "chevron-left", "chevron-right", "x", "plus",
     "list-start", "list-end", "list-plus", "disc-3", "user-round", "music", "trash-2",
     "grip-vertical", "wifi-off", "log-out", "external-link", "send", "check", "download",
-    "circle-arrow-down", "moon", "clock",
+    "circle-arrow-down", "moon", "clock", "smartphone", "pencil", "file-music",
 ]
 
 

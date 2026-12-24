@@ -92,6 +92,9 @@ sealed interface Place {
     data class Playlist(val id: String) : Place
     data class Artist(val id: String) : Place
 
+    /** The music on the phone, to pick from for the local playlist [playlist]. */
+    data class AddMusic(val playlist: String) : Place
+
     /** The place as text, for Android to keep while the app is away. */
     fun saved(): String = when (this) {
         Home -> "home"
@@ -104,6 +107,7 @@ sealed interface Place {
         is Album -> "album:$id"
         is Playlist -> "playlist:$id"
         is Artist -> "artist:$id"
+        is AddMusic -> "add:$playlist"
     }
 
     companion object {
@@ -119,6 +123,7 @@ sealed interface Place {
                 "album" -> Album(id)
                 "playlist" -> Playlist(id)
                 "artist" -> Artist(id)
+                "add" -> AddMusic(id)
                 else -> Home
             }
         }
@@ -152,6 +157,9 @@ class Actions(
     }
 }
 
+/** The song whose menu is open and the playlist it was opened from, kept while the screen turns. */
+private var menu by mutableStateOf<Pair<Song, String?>?>(null)
+
 val LocalActions = staticCompositionLocalOf<Actions> { error("no shell around this page") }
 
 @Composable
@@ -161,9 +169,11 @@ fun Shell() {
             { places -> places.map(Place::saved) },
             { texts -> mutableStateListOf(*texts.map(Place::read).toTypedArray()) },
         ),
-    ) { mutableStateListOf(Place.Home) }
+    ) {
+        // home has nothing for someone who only plays the music on the phone
+        if (Fuka.alone.value) mutableStateListOf(Place.Home, Place.Library) else mutableStateListOf(Place.Home)
+    }
     var full by rememberSaveable { mutableStateOf(false) }
-    var menu by remember { mutableStateOf<Pair<Song, String?>?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val playing by Fuka.playing.collectAsStateWithLifecycle()
     val look = coverLook(playing?.now?.song?.cover)
@@ -401,6 +411,7 @@ private fun Draw(place: Place, padding: PaddingValues) = when (place) {
     is Place.Album -> CollectionPage(place.id, false, padding)
     is Place.Playlist -> CollectionPage(place.id, true, padding)
     is Place.Artist -> ArtistPage(place.id, padding)
+    is Place.AddMusic -> AddMusicPage(place.playlist, padding)
 }
 
 /** What plays, on a card over the tabs in the cover's colours. It opens the player. */
@@ -432,18 +443,20 @@ private fun MiniPlayer(playing: Playing, look: CoverLook?, moving: Boolean, onOp
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(song.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        song.artists,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (song.artists.isNotEmpty()) {
+                        Text(
+                            song.artists,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 PlayButton(playing)
                 if (glazed) Spacer(Modifier.width(8.dp))
                 GlassButton(R.drawable.ic_skip_forward, stringResource(R.string.next), 40.dp, enabled = playing.now.hasNext) {
-                    Fuka.core.next()
+                    Fuka.next()
                 }
             }
             WaveStrip(playing, moving, Modifier.fillMaxWidth().padding(horizontal = 14.dp))

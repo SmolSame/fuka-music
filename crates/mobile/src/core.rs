@@ -1,18 +1,19 @@
 //! The session, the queue and the player, as one object the Android app holds.
 
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
+use local::LocalProvider;
 use logic::blocklist::Blocklist;
 use logic::queue::{Order, QueuePlacement, QueuePosition, Resume};
 use logic::station;
-use music::features::Radio;
+use music::features::{PlaylistOrder, Radio};
 use music::{
-    Ask, LyricsProvider, LyricsQuery, MusicApi, MusicProvider as _, PlaybackConfig, PlaybackEvent,
-    PlaybackEvents, PlaybackFactory, Player, ProviderSession, SignIn, SignInPrompt, Speed, Track,
-    TrackId, TrackKey, Tuning,
+    Ask, ItemId, LyricsProvider, LyricsQuery, MusicApi, MusicProvider as _, PlaybackConfig,
+    PlaybackEvent, PlaybackEvents, PlaybackFactory, Player, ProviderSession, SignIn, SignInPrompt,
+    Speed, Track, TrackId, TrackKey, Tuning,
 };
 use serde::{Deserialize, Serialize};
 use sound::equalizer::{Curve, EqualizerWriter};
@@ -22,9 +23,9 @@ use youtube::YouTubeProvider;
 use crate::downloads::{self, Downloads};
 use crate::imports::Imports;
 use crate::model::{
-    Account, ArtistPage, Blocked, Card, CardKind, CollectionPage, DownloadProgress, DownloadsPage,
-    Hold, ImportOutcome, ImportProgress, LyricsPage, Now, Phase, Profile, QueueRow, Repeat,
-    SearchPage, Settings, Shelf, Song, cards, songs,
+    Account, Added, ArtistPage, Blocked, Card, CardKind, CollectionPage, DownloadProgress,
+    DownloadsPage, Hold, ImportOutcome, ImportProgress, LocalPlaylist, LyricsPage, Now, Phase,
+    Profile, QueueRow, Repeat, SearchPage, Settings, Shelf, Song, cards, songs,
 };
 
 /// How often the engine says where it is.
@@ -43,6 +44,8 @@ const KEEP_EVERY: Duration = Duration::from_secs(15);
 const LYRICS_PATIENCE: Duration = Duration::from_secs(8);
 /// The provider the saved queue and the lyrics lookups name.
 const PROVIDER: &str = "youtube";
+/// How old the list of liked songs may get before a sign-in asks for it again.
+const LIKED_FOR: Duration = Duration::from_secs(24 * 60 * 60);
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum Failure {
@@ -139,6 +142,9 @@ struct Kept {
 pub struct Inner {
     runtime: tokio::runtime::Runtime,
     provider: YouTubeProvider,
+    /// Reads the files on the phone, and the playlists made of them.
+    files: LocalProvider,
+    shelf: ProviderSession,
     lyrics: Vec<Arc<dyn LyricsProvider>>,
     pub listener: Arc<dyn Listener>,
     pub downloads: Downloads,
@@ -147,6 +153,8 @@ pub struct Inner {
     /// What the sign-in under way reads its answers from.
     answers: Mutex<Option<UnboundedSender<String>>>,
     kept: PathBuf,
+    /// Where the ids of the liked songs are kept, so the hearts are right without asking for them.
+    likes: PathBuf,
     state: Mutex<State>,
 }
 
@@ -183,6 +191,14 @@ impl Core {
         let folder = PathBuf::from(&data).join("fuka");
         std::fs::create_dir_all(&folder).map_err(anyhow::Error::from)?;
         let kept = folder.join("mobile.json");
+        let likes = folder.join("liked.json");
+        let home = folder.join("local");
+        std::fs::create_dir_all(&home).map_err(anyhow::Error::from)?;
+        let files = LocalProvider::at(&home);
+        let liked = std::fs::read(&likes)
+            .ok()
+            .and_then(|body| serde_json::from_slice(&body).ok())
+            .unwrap_or_default();
         let Kept {
             settings,
             shuffle,
@@ -207,8 +223,11 @@ impl Core {
         let http = music::tls::client();
         let inner = Arc::new(Inner {
             runtime,
-            provider: YouTubeProvider::new(),
+            provider: YouTubeProvider::new().beside(local::files()),
+            shelf: files.unscanned(),
+            files,
             lyrics: vec![
+                Arc::new(local::LocalLyrics),
                 Arc::new(lyric_sources::lrcred::LrcRed::new(http.clone())),
                 Arc::new(lyric_sources::lrclib::LrcLib::new(http)),
                 Arc::new(youtube::YouTubeLyrics::new()),
@@ -219,6 +238,7 @@ impl Core {
             equalizer: EqualizerWriter::new(false, Curve::bands(&[])),
             answers: Mutex::new(None),
             kept,
+            likes,
             state: Mutex::new(State {
                 session: None,
                 playback: None,
@@ -237,7 +257,7 @@ impl Core {
                 loaded: false,
                 radio: None,
                 asking_radio: false,
-                liked: HashSet::new(),
+                liked,
                 kept_at: Instant::now(),
                 last: false,
                 speed: Speed::NORMAL,
@@ -309,6 +329,7 @@ impl Core {
         state.radio = None;
         state.liked.clear();
         drop(state);
+        std::fs::remove_file(&self.inner.likes).ok();
         self.inner.announce();
         self.inner.listener.on_queue();
     }
@@ -602,6 +623,13 @@ impl Core {
         true
     }
 
+    /// Gets ready to play the files on the phone for someone who has not signed in.
+    pub fn open_files(&self) {
+        let mut state = self.inner.state();
+        self.inner.start_engine(&mut state);
+        self.inner.take_up(&mut state);
+    }
+
     pub fn downloads(&self) -> DownloadsPage {
         self.inner.downloads.page()
     }
@@ -612,7 +640,9 @@ impl Core {
         self.inner.downloads.progress(hold)
     }
 
-    pub fn download(&self, songs: Vec<Song>) {
+    /// Downloads `songs`, leaving out the ones that are files on the phone already.
+    pub fn download(&self, mut songs: Vec<Song>) {
+        songs.retain(|song| !song.local);
         self.inner.downloads.add(songs);
         self.inner.listener.on_downloads();
     }
@@ -822,6 +852,7 @@ impl Core {
                     subtitle: card.subtitle,
                     songs: songs(&detail.tracks),
                     editable: false,
+                    local: false,
                 })
             })
             .await
@@ -830,8 +861,9 @@ impl Core {
 
     pub async fn playlist(&self, id: String) -> Result<CollectionPage, Failure> {
         let kept = id.clone();
+        let local = is_local(&id);
         self.inner
-            .ask(|_, api| async move {
+            .ask_about(&kept, |_, api| async move {
                 let mut detail = api.playlist(&id).await?;
                 while let Some(from) = detail.continuation.take() {
                     let more = api.playlist_continuation(&from).await;
@@ -851,6 +883,7 @@ impl Core {
                     cover: playlist.cover.clone(),
                     songs: songs(&detail.tracks),
                     editable: playlist.takes_tracks(),
+                    local,
                     id,
                 })
             })
@@ -911,12 +944,7 @@ impl Core {
     /// The liked songs, newest first.
     pub async fn liked_songs(&self) -> Result<Vec<Song>, Failure> {
         self.inner
-            .ask(|inner, api| async move {
-                let tracks = api.saved_tracks().await?;
-                inner.state().liked = tracks.iter().filter_map(|track| track.id.clone()).collect();
-                inner.announce();
-                Ok(songs(&tracks))
-            })
+            .ask(|inner, api| async move { Ok(songs(&inner.read_liked(&api).await?)) })
             .await
     }
 
@@ -931,6 +959,7 @@ impl Core {
                     false => state.liked.remove(&id),
                 };
                 drop(state);
+                inner.keep_liked();
                 inner.announce();
                 Ok(())
             })
@@ -949,8 +978,11 @@ impl Core {
         playlist: String,
         songs: Vec<String>,
     ) -> Result<(), Failure> {
+        let about = playlist.clone();
         self.inner
-            .ask(|_, api| async move { api.add_tracks_to_playlist(&playlist, &songs).await })
+            .ask_about(&about, |_, api| async move {
+                api.add_tracks_to_playlist(&playlist, &songs).await
+            })
             .await
     }
 
@@ -959,8 +991,75 @@ impl Core {
         playlist: String,
         song: String,
     ) -> Result<(), Failure> {
+        let about = playlist.clone();
         self.inner
-            .ask(|_, api| async move { api.remove_track_from_playlist(&playlist, &song).await })
+            .ask_about(&about, |_, api| async move {
+                api.remove_track_from_playlist(&playlist, &song).await
+            })
+            .await
+    }
+
+    /// The playlists of files on the phone, which need neither an account nor a network.
+    pub async fn local_playlists(&self) -> Result<Vec<LocalPlaylist>, Failure> {
+        self.inner
+            .run(|inner| async move {
+                let playlists = inner.shelf.api.playlists().await?;
+                Ok(playlists.iter().map(LocalPlaylist::from).collect())
+            })
+            .await
+    }
+
+    /// Makes a playlist of the music files at `paths`, which may be none yet.
+    pub async fn create_local_playlist(
+        &self,
+        name: String,
+        paths: Vec<String>,
+    ) -> Result<Added, Failure> {
+        self.inner
+            .run(|inner| async move {
+                let id = inner.shelf.api.create_playlist(&name).await?;
+                inner.add_files(id, paths).await
+            })
+            .await
+    }
+
+    /// Adds the music files at `paths` to a local playlist, at its end. One it holds already
+    /// stays where it is.
+    pub async fn add_files(&self, playlist: String, paths: Vec<String>) -> Result<Added, Failure> {
+        self.inner
+            .run(|inner| async move { inner.add_files(playlist, paths).await })
+            .await
+    }
+
+    pub async fn rename_local_playlist(&self, id: String, name: String) -> Result<(), Failure> {
+        self.inner
+            .run(|inner| async move { inner.shelf.api.rename_playlist(&id, &name).await })
+            .await
+    }
+
+    /// Deletes a local playlist. Its files stay on the phone.
+    pub async fn delete_local_playlist(&self, id: String) -> Result<(), Failure> {
+        self.inner
+            .run(|inner| async move { inner.shelf.api.delete_playlist(&id).await })
+            .await
+    }
+
+    /// Puts the songs of a local playlist, which the screen shows in the order `seen`, into the
+    /// order `wanted`.
+    pub async fn reorder_local_playlist(
+        &self,
+        id: String,
+        seen: Vec<String>,
+        wanted: Vec<String>,
+    ) -> Result<(), Failure> {
+        self.inner
+            .run(|inner| async move {
+                let order = inner.shelf.features.get::<dyn PlaylistOrder>();
+                match order {
+                    Some(order) => order.reorder_playlist(&id, &seen, &wanted).await,
+                    None => anyhow::bail!("local playlists cannot be put in order"),
+                }
+            })
             .await
     }
 
@@ -968,9 +1067,13 @@ impl Core {
     pub async fn lyrics(&self, song: Song) -> Result<Option<LyricsPage>, Failure> {
         self.inner
             .run(|inner| async move {
+                let owner = match song.local {
+                    true => lyrics::LOCAL,
+                    false => PROVIDER,
+                };
                 let key = song.id.clone().map(|id| TrackKey {
-                    provider: PROVIDER,
-                    kind: PROVIDER,
+                    provider: owner,
+                    kind: owner,
                     id,
                 });
                 let query = LyricsQuery {
@@ -1093,7 +1196,8 @@ impl State {
 
     /// Why downloads would not go on now.
     fn hold(&self) -> Hold {
-        if !self.online || self.player.is_none() {
+        // an engine without a provider's playback plays only files
+        if !self.online || self.player.is_none() || self.playback.is_none() {
             Hold::Offline
         } else if self.metered && self.settings.download_on_wifi_only {
             Hold::Metered
@@ -1150,6 +1254,82 @@ impl Inner {
         self.run(|inner| work(inner, api)).await
     }
 
+    /// Runs `work` with the api of whoever keeps the playlist `id`, the phone or YouTube.
+    async fn ask_about<T, F>(
+        self: &Arc<Self>,
+        id: &str,
+        work: impl FnOnce(Arc<Self>, Arc<dyn MusicApi>) -> F,
+    ) -> Result<T, Failure>
+    where
+        T: Send + 'static,
+        F: Future<Output = anyhow::Result<T>> + Send + 'static,
+    {
+        match is_local(id) {
+            true => {
+                let api = self.shelf.api.clone();
+                self.run(|inner| work(inner, api)).await
+            }
+            false => self.ask(work).await,
+        }
+    }
+
+    /// Adds files to the local playlist `id`, leaving out what is gone or is no music.
+    async fn add_files(self: &Arc<Self>, id: String, paths: Vec<String>) -> anyhow::Result<Added> {
+        let inner = self.clone();
+        let asked = paths.len();
+        let ids = tokio::task::spawn_blocking(move || {
+            paths
+                .iter()
+                .filter_map(|path| inner.files.track_from_path(Path::new(path)))
+                .filter_map(|track| Some(track.id?.to_string()))
+                .collect::<Vec<_>>()
+        })
+        .await?;
+        self.shelf.api.add_tracks_to_playlist(&id, &ids).await?;
+        Ok(Added {
+            id,
+            added: ids.len() as u32,
+            skipped: (asked - ids.len()) as u32,
+        })
+    }
+
+    /// Reads the liked songs and remembers which they are.
+    async fn read_liked(&self, api: &Arc<dyn MusicApi>) -> anyhow::Result<Vec<Track>> {
+        let tracks = api.saved_tracks().await?;
+        self.state().liked = tracks.iter().filter_map(|track| track.id.clone()).collect();
+        self.announce();
+        self.keep_liked();
+        Ok(tracks)
+    }
+
+    fn keep_liked(&self) {
+        let liked = self.state().liked.clone();
+        let kept = serde_json::to_vec(&liked)
+            .map_err(anyhow::Error::from)
+            .and_then(|body| Ok(std::fs::write(&self.likes, body)?));
+        if let Err(error) = kept {
+            log::warn!("mobile: cannot keep the liked songs: {error:#}");
+        }
+    }
+
+    /// Asks for the liked songs once a day, so the heart of a song says whether it is one.
+    fn refresh_liked(self: &Arc<Self>, api: Arc<dyn MusicApi>) {
+        let fresh = std::fs::metadata(&self.likes)
+            .and_then(|file| file.modified())
+            .ok()
+            .and_then(|at| SystemTime::now().duration_since(at).ok())
+            .is_some_and(|age| age < LIKED_FOR);
+        if fresh {
+            return;
+        }
+        let inner = self.clone();
+        self.runtime.spawn(async move {
+            if let Err(error) = inner.read_liked(&api).await {
+                log::warn!("mobile: cannot read the liked songs: {error:#}");
+            }
+        });
+    }
+
     /// Takes a fresh session and starts its engine.
     fn open(self: &Arc<Self>, session: ProviderSession) -> Profile {
         let profile = Profile {
@@ -1157,6 +1337,9 @@ impl Inner {
             avatar: session.profile.avatar.clone(),
             guest: !session.authenticated,
         };
+        if session.authenticated {
+            self.refresh_liked(session.api.clone());
+        }
         let mut state = self.state();
         state.playback = Some(session.playback.clone());
         state.session = Some(Arc::new(session));
@@ -1209,9 +1392,11 @@ impl Inner {
     /// Starts an engine of the session in place of the running one. The current song has to be
     /// loaded into it again.
     fn start_engine(self: &Arc<Self>, state: &mut State) {
-        let Some(playback) = state.playback.clone() else {
-            return;
-        };
+        // files play without YouTube
+        let playback = state
+            .playback
+            .clone()
+            .unwrap_or_else(|| self.shelf.playback.clone());
         let _runtime = self.runtime.enter();
         let (player, events) = playback.start(PlaybackConfig {
             tuning: state.tuning(),
@@ -1237,7 +1422,8 @@ impl Inner {
         state.phase = Phase::Loading;
         state.settle(at);
         state.lined_up = None;
-        if state.outdated && !seamless {
+        let file = track.id.as_ref().is_some_and(|id| id.local().is_some());
+        if (state.outdated && !seamless) || (state.player.is_none() && file) {
             self.start_engine(state);
         }
         let (Some(player), Some(id)) = (state.player.clone(), track.id.clone()) else {
@@ -1440,7 +1626,12 @@ impl Inner {
         else {
             return;
         };
-        let current = state.order.current().and_then(|track| track.id.clone());
+        // a file is nothing YouTube could find songs like
+        let current = state
+            .order
+            .current()
+            .and_then(|track| track.id.clone())
+            .filter(|id| id.provider().is_some());
         let Some((seed, from)) = state
             .radio
             .clone()
@@ -1454,9 +1645,7 @@ impl Inner {
 
         let inner = self.clone();
         self.runtime.spawn(async move {
-            let Some(id) = seed.provider() else {
-                return;
-            };
+            let id = seed.provider().unwrap_or_default();
             let answer = radio.track_radio(id, from.as_deref()).await;
             let mut state = inner.state();
             state.asking_radio = false;
@@ -1636,7 +1825,7 @@ impl Inner {
                 track
                     .id
                     .as_ref()
-                    .is_some_and(|id| self.downloads.holds(&id.to_string()))
+                    .is_some_and(|id| id.local().is_some() || self.downloads.holds(&id.to_string()))
             })
             .map(QueuePosition::Upcoming)
     }
@@ -1684,6 +1873,11 @@ async fn watch_tokens(inner: Weak<Inner>) {
             inner.listener.on_token_wanted(binding);
         }
     }
+}
+
+/// Whether the playlist `id` is one of files on the phone.
+fn is_local(id: &str) -> bool {
+    ItemId::read(id).is_local()
 }
 
 /// The lock, whatever became of the thread that held it last.

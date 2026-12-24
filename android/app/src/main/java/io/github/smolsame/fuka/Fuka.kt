@@ -2,6 +2,7 @@ package io.github.smolsame.fuka
 
 import android.content.Context
 import android.os.SystemClock
+import androidx.core.content.edit
 import io.github.smolsame.fuka.core.Native
 import io.github.smolsame.fuka.core.TokenPage
 import io.github.smolsame.fuka.play.AudioGuard
@@ -50,7 +51,7 @@ sealed interface Session {
     /** The stored sign-in could not be tried, since there is no network. */
     data object Unreachable : Session
 
-    /** YouTube is out of reach, but there are downloads to play. */
+    /** YouTube is out of reach or not wanted, but there is music on the phone to play. */
     data object Offline : Session
 
     data class In(val profile: Profile) : Session
@@ -79,6 +80,9 @@ data class Imported(val outcome: ImportOutcome?)
 
 /** How long a sign-in may take before the downloads open without it. */
 private const val PATIENCE = 6_000L
+
+/** Where the wish to stay with the music on the phone is kept. */
+private const val ALONE = "alone"
 
 /** The core and what it says, for every screen and the playback service alike. */
 object Fuka {
@@ -115,6 +119,14 @@ object Fuka {
     private val _imported = MutableStateFlow<Imported?>(null)
     val imported = _imported.asStateFlow()
 
+    /** Counts the edits to playlists, for the pages that show them to ask again. */
+    private val _edits = MutableStateFlow(0)
+    val edits = _edits.asStateFlow()
+
+    /** Whether the listener wants the music on the phone alone, without signing in. */
+    private val _alone = MutableStateFlow(false)
+    val alone = _alone.asStateFlow()
+
     /** Whether the app is on screen. */
     var visible = false
 
@@ -129,6 +141,7 @@ object Fuka {
         _playing.value = Playing(core.now())
         _queue.value = core.queue()
         _downloads.value = core.downloads()
+        _alone.value = kept().getBoolean(ALONE, false)
         Network.watch(context)
         restore()
         Updates.look(context)
@@ -153,19 +166,51 @@ object Fuka {
             }
             waiting.cancel()
             when {
+                session is Session.Out && _alone.value -> openFiles()
                 session != null -> _session.value = session
                 !goOffline() -> _session.value = Session.Unreachable
             }
         }
     }
 
-    /** Opens the downloads without YouTube. Answers whether there is anything to open. */
-    private fun goOffline(): Boolean {
+    /** Opens what is on the phone without YouTube. Answers whether there is anything to open. */
+    private suspend fun goOffline(): Boolean {
         if (_session.value == Session.Offline) return true
-        if (_downloads.value.songs.isEmpty() || !core.openOffline()) return false
+        val files = asking { localPlaylists() }.orEmpty().isNotEmpty()
+        if (_downloads.value.songs.isEmpty() && !files) return false
+        if (!core.openOffline()) return false
         _session.value = Session.Offline
         return true
     }
+
+    /** Opens the app for the music on the phone alone, now and each time it starts. */
+    fun stayAlone() {
+        wantAlone(true)
+        openFiles()
+    }
+
+    /** Opens what is on the phone for now, while YouTube cannot be reached. */
+    fun openPhone() {
+        if (!core.openOffline()) core.openFiles()
+        _session.value = Session.Offline
+    }
+
+    private fun openFiles() {
+        // a song that plays already goes on
+        if (_session.value == Session.Offline) return
+        core.openFiles()
+        _session.value = Session.Offline
+    }
+
+    private fun wantAlone(on: Boolean) {
+        _alone.value = on
+        kept().edit { putBoolean(ALONE, on) }
+    }
+
+    private fun kept() = app.getSharedPreferences("session", Context.MODE_PRIVATE)
+
+    /** Says a playlist was made, changed or deleted. */
+    fun edited() = _edits.update { it + 1 }
 
     /** Takes up what the lack of a network stopped, now that there is one. */
     fun reconnected() {
@@ -190,6 +235,7 @@ object Fuka {
             val outcome = asking { importSpotify(source, app.getString(R.string.import_liked)) }
             _importing.value = false
             if (outcome !is ImportOutcome.Cancelled) _imported.value = Imported(outcome)
+            edited()
         }
         Errand.Import.run(app)
     }
@@ -221,6 +267,7 @@ object Fuka {
         audio.release()
         SleepTimer.cancel()
         core.signOut()
+        wantAlone(false)
         _home.value = emptyList()
         _session.value = Session.Out()
     }
@@ -236,6 +283,25 @@ object Fuka {
 
     fun jumpTo(uid: String) {
         if (audio.acquire()) core.jumpTo(uid)
+    }
+
+    /** Queues songs, which plays them when nothing is there to play after. */
+    fun enqueue(songs: List<Song>, next: Boolean) {
+        val work = { core.enqueue(songs, next) }
+        // another app's music goes on unless this starts some
+        if (_playing.value?.now?.song == null) moving(work) else work()
+    }
+
+    fun next() = moving(core::next)
+
+    fun previous() = moving(core::previous)
+
+    /** Runs what may start the music, holding the speaker only if it did. */
+    private fun moving(work: () -> Unit) {
+        if (!audio.acquire()) return
+        work()
+        val phase = core.now().phase
+        if (phase != Phase.PLAYING && phase != Phase.LOADING) audio.release()
     }
 
     fun resume() {

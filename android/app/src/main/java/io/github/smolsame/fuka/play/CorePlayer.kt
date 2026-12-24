@@ -91,8 +91,8 @@ class CorePlayer(scope: CoroutineScope) : SimpleBasePlayer(Looper.getMainLooper(
 
     override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int) = done {
         when (seekCommand) {
-            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> Fuka.core.next()
-            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> Fuka.core.previous()
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> Fuka.next()
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> Fuka.previous()
             else -> when (val row = Fuka.queue.value.getOrNull(mediaItemIndex - 1)) {
                 null -> Fuka.core.seek(positionMs.coerceAtLeast(0).toULong())
                 else -> Fuka.jumpTo(row.uid)

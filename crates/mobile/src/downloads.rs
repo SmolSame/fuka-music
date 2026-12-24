@@ -325,6 +325,7 @@ impl Downloads {
                 .map(|entry| self.at_home(&entry.song))
                 .collect(),
             editable: false,
+            local: false,
         })
     }
 
@@ -676,6 +677,7 @@ mod tests {
             playable: true,
             explicit: false,
             credits: Vec::new(),
+            local: false,
         }
     }
 
@@ -687,6 +689,7 @@ mod tests {
             cover: None,
             songs: songs.iter().map(|id| song(id)).collect(),
             editable: false,
+            local: false,
         }
     }
 
