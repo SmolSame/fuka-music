@@ -40,8 +40,8 @@ Free and open source · no ads · no account needed for YouTube Music
   everything yourself. Settings that work the computer harder say so.
 - **You decide what plays.** Block a song or an artist, and radio, shuffle and playlists pass over
   them. Playback runs from 0.5× to 2× with the pitch kept, except on Spotify.
-- **It goes with you.** The Android app has the same look, liquid glass and crossfade, and plays
-  downloads offline.
+- **It goes with you.** The Android app has the same look, liquid glass and crossfade. It plays
+  downloads offline, and playlists of the music files on your phone without any account.
 
 <div align="center">
   <img src="./.github/screenshots/android-player.webp" alt="The Android player in the colours of the cover" width="26%">

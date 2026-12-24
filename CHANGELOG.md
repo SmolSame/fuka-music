@@ -5,6 +5,31 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Playlists of the music files on an Android phone, with no account and no network needed. Library → On this phone lists them. Pick songs one by one or a whole folder, put them in order, rename or delete the playlist. The files stay where they are, and the playlists stay on that phone.
+- On Android, "Only play music on this phone" on the first page opens Fuka without signing in to anything.
+- Add music files or whole folders to a local playlist from its menu, from its page while it is empty, or by dropping them on its page or its row in the sidebar. Files outside your music folders work too.
+- Drop files or folders anywhere in the window to queue them, not only on the queue.
+
+### Changed
+
+- A playlist can always be saved to Local files. Fuka asks for a music folder when you have none yet.
+- Opening, dropping or importing a folder takes the music in the folders inside it as well.
+
+### Fixed
+
+- Creating a playlist on Android no longer closes the app.
+- On Android, a song you take out of a playlist leaves the page at once, adding a song to a new playlist names that playlist, and turning the phone keeps the dialog you were in.
+- On Android, Next and Previous on a paused song take the speaker from the app that has it, instead of playing over it.
+- A playlist brought over from Spotify shows in the library without a restart.
+- Songs taken out of a playlist, unliked or moved right before Fuka closes stay that way.
+- Adding a folder that holds one of your music folders takes its place, and adding one that is already covered says so.
+- WavPack and Monkey's Audio files are no longer offered, since Fuka cannot play them.
+- A file that names no artist no longer offers to block "Unknown Artist", which would have silenced every such file.
+
 ## [1.3.1] - 2026-12-23
 
 ### Fixed
